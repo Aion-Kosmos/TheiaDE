@@ -603,6 +603,9 @@ impl InputBackend for EvdevInput {
                             touchpad::Out::Scroll(v120) => {
                                 let _ = tx.send(InputCmd::Scroll { v120 });
                             }
+                            touchpad::Out::Gesture(g) => {
+                                let _ = tx.send(InputCmd::Gesture(g));
+                            }
                             touchpad::Out::Tap => {
                                 // Position first so the click lands where
                                 // the pointer is.

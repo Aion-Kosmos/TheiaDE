@@ -168,7 +168,10 @@ impl LayerShellManager {
             + 'static,
     {
         Self {
-            state: WlrLayerShellState::new::<D>(dh),
+            state: WlrLayerShellState::new_with_filter::<D, _>(
+                dh,
+                crate::server::client_is_trusted,
+            ),
             policy: LayerPolicy::default(),
             active_watchdog: None,
             revoked: HashSet::new(),

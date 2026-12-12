@@ -94,6 +94,11 @@ fn read_ramp(fd: std::os::fd::OwnedFd, size: u32) -> Option<Vec<u16>> {
 }
 
 impl GlobalDispatch<ZwlrGammaControlManagerV1, (), State> for State {
+    /// Privileged: not offered to sandboxed (security-context) clients.
+    fn can_view(client: smithay::reexports::wayland_server::Client, &(): &()) -> bool {
+        client_is_trusted(&client)
+    }
+
     fn bind(
         _state: &mut State,
         _dh: &DisplayHandle,

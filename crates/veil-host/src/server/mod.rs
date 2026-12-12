@@ -117,7 +117,10 @@ use crate::layout::{Layout, LayoutMode, Rect};
 use crate::powermenu::{PowerAction, PowerMenu};
 use crate::supervisor::Supervisor;
 use crate::wallpaper_chooser::WallpaperChooser;
-use crate::{input::InputCmd, sink::Frame};
+use crate::{
+    input::{GestureCmd, InputCmd},
+    sink::Frame,
+};
 use smithay::desktop::{layer_map_for_output, LayerSurface, WindowSurfaceType};
 use smithay::wayland::shell::wlr_layer::KeyboardInteractivity as WlrKbd;
 use smithay::wayland::shell::wlr_layer::{
@@ -285,27 +288,39 @@ pub fn run(
     // clk_id 1 = CLOCK_MONOTONIC.
     let _presentation = PresentationState::new::<State>(&dh, 1);
     let _text_input = TextInputManagerState::new::<State>(&dh);
+    // Sees every key the user types into a text field: unsandboxed clients only.
+    let _input_method = smithay::wayland::input_method::InputMethodManagerState::new::<State, _>(
+        &dh,
+        client_is_trusted,
+    );
     let _primary_sel = PrimarySelectionState::new::<State>(&dh);
-    // Clipboard managers / wl-copy / wl-paste. Open to every client, like sway:
+    // Clipboard managers / wl-copy / wl-paste. Open to every unsandboxed client:
     // selection traffic still goes through `SelectionHandler for State`.
     let _wlr_data_control = smithay::wayland::selection::wlr_data_control::DataControlState::new::<
         State,
         _,
-    >(&dh, Some(&_primary_sel), |_| true);
+    >(&dh, Some(&_primary_sel), client_is_trusted);
     let _ext_data_control = smithay::wayland::selection::ext_data_control::DataControlState::new::<
         State,
         _,
-    >(&dh, Some(&_primary_sel), |_| true);
+    >(&dh, Some(&_primary_sel), client_is_trusted);
     let _cursor_shape = CursorShapeManagerState::new::<State>(&dh);
     let _xdg_dialog = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<State>(&dh);
     let _content_type = smithay::wayland::content_type::ContentTypeState::new::<State>(&dh);
-    // Any client may inject keys (wtype, on-screen keyboards, IMEs), as on sway:
+    // Any unsandboxed client may inject keys (wtype, on-screen keyboards, IMEs):
     // the keys go straight to the focused client, past Veil's own keybinds.
     let _virtual_kb = smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState::new::<
         State,
         _,
-    >(&dh, |_client| true);
+    >(&dh, client_is_trusted);
     let xdg_foreign = smithay::wayland::xdg_foreign::XdgForeignState::new::<State>(&dh);
+    let _pointer_gestures =
+        smithay::wayland::pointer_gestures::PointerGesturesState::new::<State>(&dh);
+    // Sandboxed clients (Flatpak) must not see this global themselves.
+    let _security_context = smithay::wayland::security_context::SecurityContextState::new::<State, _>(
+        &dh,
+        client_is_trusted,
+    );
     let _single_pixel =
         smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<State>(&dh);
     let _pointer_constraints = PointerConstraintsState::new::<State>(&dh);
@@ -471,6 +486,7 @@ pub fn run(
         _fractional,
         _presentation,
         _text_input,
+        _input_method,
         _primary_sel,
         _wlr_data_control,
         _ext_data_control,
@@ -478,7 +494,9 @@ pub fn run(
         _xdg_dialog,
         _content_type,
         _virtual_kb,
+        _security_context,
         xdg_foreign,
+        _pointer_gestures,
         _single_pixel,
         _pointer_constraints,
         _relative_pointer,

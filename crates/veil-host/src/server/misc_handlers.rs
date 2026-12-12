@@ -216,6 +216,83 @@ impl smithay::wayland::xdg_foreign::XdgForeignHandler for State {
     }
 }
 
+impl smithay::wayland::security_context::SecurityContextHandler for State {
+    /// A sandbox engine (Flatpak) made a listening socket for one app: accept
+    /// its connections as `sandbox` clients, which are denied every privileged
+    /// global.
+    fn context_created(
+        &mut self,
+        source: smithay::wayland::security_context::SecurityContextListenerSource,
+        context: smithay::wayland::security_context::SecurityContext,
+    ) {
+        let Some(handle) = self.loop_handle.clone() else {
+            return;
+        };
+        let info = SandboxInfo {
+            engine: context.sandbox_engine,
+            app_id: context.app_id,
+            instance_id: context.instance_id,
+        };
+        tracing::info!("security context: {info:?}");
+        let res = handle.insert_source(source, move |stream, (), data| {
+            let state = ClientState {
+                sandbox: Some(info.clone()),
+                ..Default::default()
+            };
+            let _ = data.display.handle().insert_client(stream, Arc::new(state));
+        });
+        if let Err(e) = res {
+            tracing::warn!("security context: cannot watch its socket: {e}");
+        }
+    }
+}
+
+/// Where an input-method popup (the candidate window) goes: just below the
+/// text cursor rectangle, so it never covers what is being typed. Smithay
+/// puts it on the rectangle's top-left. It is not clamped to the screen.
+fn place_im_popup(popup: &smithay::wayland::input_method::PopupSurface) {
+    let r = popup.text_input_rectangle();
+    popup.set_location((r.loc.x, r.loc.y + r.size.h).into());
+}
+
+impl smithay::wayland::input_method::InputMethodHandler for State {
+    fn new_popup(&mut self, surface: smithay::wayland::input_method::PopupSurface) {
+        place_im_popup(&surface);
+        if let Err(e) = self.popups.track_popup(PopupKind::from(surface)) {
+            tracing::warn!("input method: cannot track its popup: {e:?}");
+        }
+        mark_dirty_full(self);
+    }
+
+    fn dismiss_popup(&mut self, surface: smithay::wayland::input_method::PopupSurface) {
+        if let Some(parent) = surface.get_parent().map(|p| p.surface.clone()) {
+            let _ = PopupManager::dismiss_popup(&parent, &PopupKind::from(surface));
+        }
+        mark_dirty_full(self);
+    }
+
+    fn popup_repositioned(&mut self, surface: smithay::wayland::input_method::PopupSurface) {
+        place_im_popup(&surface);
+        mark_dirty_full(self);
+    }
+
+    /// The text cursor rectangle is relative to the surface's origin, while
+    /// popups are placed from the window geometry: this is the offset between
+    /// the two (see `popup_pos`).
+    fn parent_geometry(
+        &self,
+        parent: &WlSurface,
+    ) -> smithay::utils::Rectangle<i32, smithay::utils::Logical> {
+        with_states(parent, |s| {
+            s.cached_state
+                .get::<SurfaceCachedState>()
+                .current()
+                .geometry
+        })
+        .unwrap_or_default()
+    }
+}
+
 delegate_compositor!(State);
 delegate_cursor_shape!(State);
 delegate_data_device!(State);
@@ -241,4 +318,7 @@ smithay::delegate_content_type!(State);
 smithay::delegate_single_pixel_buffer!(State);
 smithay::delegate_virtual_keyboard_manager!(State);
 smithay::delegate_xdg_foreign!(State);
+smithay::delegate_pointer_gestures!(State);
+smithay::delegate_input_method_manager!(State);
+smithay::delegate_security_context!(State);
 smithay::delegate_layer_shell!(State);

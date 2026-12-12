@@ -137,9 +137,11 @@ pub fn init(dh: &DisplayHandle) -> (SessionLockManagerState, LockController) {
 }
 
 fn new_manager(dh: &DisplayHandle, visible: Arc<AtomicBool>) -> SessionLockManagerState {
-    // Any same-user client may lock (third-party lockers work); only the
+    // Any same-user, unsandboxed client may lock (third-party lockers work); only the
     // holder of the lock can unlock it.
-    SessionLockManagerState::new::<State, _>(dh, move |_client| visible.load(Ordering::Relaxed))
+    SessionLockManagerState::new::<State, _>(dh, move |client| {
+        visible.load(Ordering::Relaxed) && crate::server::client_is_trusted(client)
+    })
 }
 
 /// Forget Smithay's list of locked outputs (see the module docs).

@@ -344,6 +344,7 @@ pub struct State {
     pub _fractional: FractionalScaleManagerState,
     pub _presentation: PresentationState,
     pub _text_input: TextInputManagerState,
+    pub _input_method: smithay::wayland::input_method::InputMethodManagerState,
     pub _primary_sel: PrimarySelectionState,
     pub _wlr_data_control: smithay::wayland::selection::wlr_data_control::DataControlState,
     pub _ext_data_control: smithay::wayland::selection::ext_data_control::DataControlState,
@@ -351,7 +352,9 @@ pub struct State {
     pub _xdg_dialog: smithay::wayland::shell::xdg::dialog::XdgDialogState,
     pub _content_type: smithay::wayland::content_type::ContentTypeState,
     pub _virtual_kb: smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState,
+    pub _security_context: smithay::wayland::security_context::SecurityContextState,
     pub xdg_foreign: smithay::wayland::xdg_foreign::XdgForeignState,
+    pub _pointer_gestures: smithay::wayland::pointer_gestures::PointerGesturesState,
     pub _single_pixel: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
     pub _pointer_constraints: PointerConstraintsState,
     pub _relative_pointer: RelativePointerManagerState,
@@ -728,9 +731,30 @@ impl State {
     }
 }
 
+/// Who is behind a wp_security_context socket (Flatpak and friends).
+#[derive(Clone, Debug)]
+pub struct SandboxInfo {
+    pub engine: Option<String>,
+    pub app_id: Option<String>,
+    pub instance_id: Option<String>,
+}
+
 #[derive(Default)]
 pub struct ClientState {
     pub compositor_state: CompositorClientState,
+    /// `Some` for a client that connected through a security-context socket:
+    /// it gets no privileged globals (see `client_is_trusted`).
+    pub sandbox: Option<SandboxInfo>,
+}
+
+/// `false` for a sandboxed client. Every privileged global (screen capture,
+/// clipboard managers, key injection, layer shell, session lock, output and
+/// gamma control, window lists, idle) filters on this. XWayland and ordinary
+/// socket clients are trusted.
+pub fn client_is_trusted(client: &Client) -> bool {
+    client
+        .get_data::<ClientState>()
+        .is_none_or(|c| c.sandbox.is_none())
 }
 impl ClientData for ClientState {
     fn initialized(&self, _id: ClientId) {

@@ -466,6 +466,10 @@ impl OutputManagement {
 }
 
 impl GlobalDispatch<ZwlrOutputManagerV1, (), State> for State {
+    /// Privileged: not offered to sandboxed (security-context) clients.
+    fn can_view(client: smithay::reexports::wayland_server::Client, &(): &()) -> bool {
+        crate::server::client_is_trusted(&client)
+    }
     fn bind(
         state: &mut State,
         dh: &DisplayHandle,

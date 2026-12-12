@@ -171,6 +171,10 @@ impl IdleNotify {
 }
 
 impl GlobalDispatch<ExtIdleNotifierV1, (), State> for State {
+    /// Privileged: not offered to sandboxed (security-context) clients.
+    fn can_view(client: smithay::reexports::wayland_server::Client, &(): &()) -> bool {
+        crate::server::client_is_trusted(&client)
+    }
     fn bind(
         _state: &mut State,
         _dh: &DisplayHandle,
