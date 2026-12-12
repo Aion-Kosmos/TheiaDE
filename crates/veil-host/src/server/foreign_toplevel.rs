@@ -282,6 +282,11 @@ fn activate(state: &mut State, surface: &WlSurface) {
 }
 
 impl GlobalDispatch<ZwlrForeignToplevelManagerV1, (), State> for State {
+    /// Privileged: not offered to sandboxed (security-context) clients.
+    fn can_view(client: smithay::reexports::wayland_server::Client, &(): &()) -> bool {
+        client_is_trusted(&client)
+    }
+
     fn bind(
         state: &mut State,
         dh: &DisplayHandle,

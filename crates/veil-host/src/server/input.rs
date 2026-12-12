@@ -15,6 +15,7 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             | InputCmd::PointerMotionAbs { .. }
             | InputCmd::PointerButton { .. }
             | InputCmd::Scroll { .. }
+            | InputCmd::Gesture(_)
     ) {
         state.idle_notify.activity(state.loop_handle.as_ref());
         state.idle_suspended = false;
@@ -761,6 +762,110 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             let ptr = state.pointer.clone();
             ptr.axis(state, f);
             ptr.frame(state);
+        }
+
+        InputCmd::Gesture(g) => {
+            // The launcher, power menu and wallpaper chooser own the pointer
+            // while open; their gestures would only confuse the app below.
+            if state.wallpaper_chooser.is_some()
+                || state.launcher.is_some()
+                || state.power_menu.is_some()
+            {
+                return;
+            }
+            use smithay::input::pointer::{
+                GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
+                GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent,
+                GestureSwipeEndEvent, GestureSwipeUpdateEvent,
+            };
+            let ptr = state.pointer.clone();
+            match g {
+                GestureCmd::SwipeBegin { fingers } => {
+                    ptr.gesture_swipe_begin(
+                        state,
+                        &GestureSwipeBeginEvent {
+                            serial,
+                            time,
+                            fingers,
+                        },
+                    );
+                }
+                GestureCmd::SwipeUpdate { dx, dy } => {
+                    ptr.gesture_swipe_update(
+                        state,
+                        &GestureSwipeUpdateEvent {
+                            time,
+                            delta: (dx, dy).into(),
+                        },
+                    );
+                }
+                GestureCmd::SwipeEnd { cancelled } => {
+                    ptr.gesture_swipe_end(
+                        state,
+                        &GestureSwipeEndEvent {
+                            serial,
+                            time,
+                            cancelled,
+                        },
+                    );
+                }
+                GestureCmd::PinchBegin { fingers } => {
+                    ptr.gesture_pinch_begin(
+                        state,
+                        &GesturePinchBeginEvent {
+                            serial,
+                            time,
+                            fingers,
+                        },
+                    );
+                }
+                GestureCmd::PinchUpdate {
+                    dx,
+                    dy,
+                    scale,
+                    rotation,
+                } => {
+                    ptr.gesture_pinch_update(
+                        state,
+                        &GesturePinchUpdateEvent {
+                            time,
+                            delta: (dx, dy).into(),
+                            scale,
+                            rotation,
+                        },
+                    );
+                }
+                GestureCmd::PinchEnd { cancelled } => {
+                    ptr.gesture_pinch_end(
+                        state,
+                        &GesturePinchEndEvent {
+                            serial,
+                            time,
+                            cancelled,
+                        },
+                    );
+                }
+                GestureCmd::HoldBegin { fingers } => {
+                    ptr.gesture_hold_begin(
+                        state,
+                        &GestureHoldBeginEvent {
+                            serial,
+                            time,
+                            fingers,
+                        },
+                    );
+                }
+                GestureCmd::HoldEnd { cancelled } => {
+                    ptr.gesture_hold_end(
+                        state,
+                        &GestureHoldEndEvent {
+                            serial,
+                            time,
+                            cancelled,
+                        },
+                    );
+                }
+            }
         }
 
         InputCmd::Osd {

@@ -15,6 +15,7 @@
 //! It is pure (time is passed in), so it is unit-tested without a device.
 
 use super::dwt::Typing;
+use crate::input::GestureCmd;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -25,6 +26,10 @@ pub const BTN_TOOL_FINGER: u16 = 0x145;
 pub const BTN_TOOL_DOUBLETAP: u16 = 0x14d;
 pub const BTN_TOOL_TRIPLETAP: u16 = 0x14e;
 pub const BTN_TOOL_QUADTAP: u16 = 0x14f;
+pub const ABS_MT_SLOT: u16 = 0x2f;
+pub const ABS_MT_POSITION_X: u16 = 0x35;
+pub const ABS_MT_POSITION_Y: u16 = 0x36;
+pub const ABS_MT_TRACKING_ID: u16 = 0x39;
 
 /// Pointer acceleration, driven by finger speed in mm/s (not mm per report,
 /// which depended on the pad's report rate). Slow = precise, fast = flick
@@ -43,6 +48,21 @@ const DT_MAX: f32 = 0.05;
 const MM_PER_NOTCH: f32 = 4.0;
 /// Emit scroll once at least this much of a notch has built up (v120 units).
 const SCROLL_MIN_V120: f32 = 15.0;
+
+// Gestures (wp_pointer_gestures). Distances in mm of finger travel.
+/// Most fingers tracked at once (libinput ignores more than four anyway).
+const MT_SLOTS: usize = 5;
+/// libinput's gesture delta unit: pixels at 1000 dpi.
+const GESTURE_PX_PER_MM: f64 = 1000.0 / 25.4;
+/// Two fingers: spread/rotation or travel needed before scroll-vs-pinch is
+/// decided. Until then scrolling is held back (it is at most a notch).
+const PINCH_DECIDE_MM: f32 = 1.5;
+/// Two fingers that travel this far together are scrolling, whatever else.
+const SCROLL_FORCE_MM: f32 = 6.0;
+/// Three or four fingers: travel that turns a rest into a swipe.
+const SWIPE_START_MM: f32 = 1.5;
+/// Three or four fingers resting this long is a hold.
+const HOLD_AFTER: Duration = Duration::from_millis(180);
 /// Scroll direction, tap-to-click and pointer speed come from `[touchpad]` in
 /// config.toml. The compositor writes them at startup and on every reload and
 /// the input thread reads them per report (the two run on different threads,
@@ -89,7 +109,65 @@ const TAP_MAX_TRAVEL_MM: f32 = 1.5;
 const PALM_LOOKBACK: Duration = Duration::from_millis(200);
 const PALM_LOOKBACK_TRAVEL_MM: f32 = 3.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Default)]
+struct Slot {
+    active: bool,
+    x: i32,
+    y: i32,
+    have_x: bool,
+    have_y: bool,
+}
+
+type Pt = (f32, f32);
+
+/// Where a multi-finger touch is in being a gesture.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+enum Gest {
+    #[default]
+    Idle,
+    /// Two fingers, scroll or pinch not decided yet (start distance, angle
+    /// and centroid).
+    Two {
+        d0: f32,
+        a0: f32,
+        c0: Pt,
+    },
+    /// Two fingers, decided: scroll (handled by the normal scroll path), or
+    /// no finger positions to tell them apart.
+    Scroll,
+    Pinch {
+        d0: f32,
+        a_prev: f32,
+        rot: f32,
+        c_prev: Pt,
+    },
+    /// Three or four fingers, rest or swipe not decided yet.
+    Multi {
+        n: u32,
+        since: Instant,
+        c_start: Pt,
+    },
+    Hold {
+        n: u32,
+        c_start: Pt,
+    },
+    Swipe {
+        n: u32,
+        c_prev: Pt,
+    },
+}
+
+impl Gest {
+    fn fingers(self) -> usize {
+        match self {
+            Gest::Idle => 0,
+            Gest::Two { .. } | Gest::Scroll | Gest::Pinch { .. } => 2,
+            Gest::Multi { n, .. } | Gest::Hold { n, .. } | Gest::Swipe { n, .. } => n as usize,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Out {
     /// Pointer motion in compositor pixels.
     Motion(i32, i32),
@@ -97,6 +175,8 @@ pub enum Out {
     Scroll(i32),
     /// A tap: send a left press + release.
     Tap,
+    /// A swipe, pinch or hold for the focused client.
+    Gesture(GestureCmd),
 }
 
 pub struct Touchpad {
@@ -129,6 +209,11 @@ pub struct Touchpad {
     palm_touch: bool,
     /// The current touch was a palm at some point: it must never tap.
     no_tap: bool,
+    /// Per-finger slots (ABS_MT_*), when the pad reports them.
+    slots: [Slot; MT_SLOTS],
+    cur_slot: usize,
+    mt_seen: bool,
+    gesture: Gest,
     /// Tests pin the settings here; `None` reads the published config.
     fixed: Option<Settings>,
 }
@@ -160,6 +245,10 @@ impl Touchpad {
             typing: Typing::default(),
             palm_touch: false,
             no_tap: false,
+            slots: [Slot::default(); MT_SLOTS],
+            cur_slot: 0,
+            mt_seen: false,
+            gesture: Gest::Idle,
             fixed: None,
         }
     }
@@ -212,6 +301,191 @@ impl Touchpad {
     pub fn reset(&mut self) {
         let (rx, ry) = (self.res_x, self.res_y);
         *self = Self::new(rx, ry);
+    }
+
+    /// Active fingers with a known position, in mm (needs ABS_MT_* slots).
+    fn points_mm(&self) -> ([Pt; MT_SLOTS], usize) {
+        let mut a = [(0.0, 0.0); MT_SLOTS];
+        let mut n = 0;
+        for s in self
+            .slots
+            .iter()
+            .filter(|s| s.active && s.have_x && s.have_y)
+        {
+            a[n] = (s.x as f32 / self.res_x, s.y as f32 / self.res_y);
+            n += 1;
+        }
+        (a, n)
+    }
+
+    /// How many fingers the gesture logic sees: the MT slots when the pad
+    /// has them, else the BTN_TOOL_* flags (which cannot tell three from four).
+    fn gesture_fingers(&self) -> usize {
+        if !self.touching {
+            0
+        } else if self.mt_seen {
+            self.slots.iter().filter(|s| s.active).count()
+        } else {
+            usize::from(self.fingers())
+        }
+    }
+
+    /// Close whatever gesture is open.
+    fn gesture_end(&mut self, out: &mut Vec<Out>, cancelled: bool) {
+        out.extend(match self.gesture {
+            Gest::Pinch { .. } => Some(Out::Gesture(GestureCmd::PinchEnd { cancelled })),
+            Gest::Swipe { .. } => Some(Out::Gesture(GestureCmd::SwipeEnd { cancelled })),
+            Gest::Hold { .. } => Some(Out::Gesture(GestureCmd::HoldEnd { cancelled })),
+            _ => None,
+        });
+        self.gesture = Gest::Idle;
+    }
+
+    /// Recognise swipe, pinch and hold from this frame. Two fingers stay a
+    /// scroll unless they clearly spread, close or rotate (libinput's rule of
+    /// thumb: parallel travel is scroll, relative travel is pinch).
+    fn gesture_step(&mut self, out: &mut Vec<Out>, now: Instant) {
+        let n = match self.gesture_fingers() {
+            n @ 2..=4 => n,
+            _ => 0,
+        };
+        if self.gesture.fingers() != n {
+            self.gesture_end(out, false);
+        }
+        let (pts, np) = self.points_mm();
+        let centroid = |pts: &[Pt], np: usize, fallback: Pt| -> Pt {
+            if np == 0 {
+                return fallback;
+            }
+            let (sx, sy) = pts[..np]
+                .iter()
+                .fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
+            (sx / np as f32, sy / np as f32)
+        };
+        let aggregate = (self.x as f32 / self.res_x, self.y as f32 / self.res_y);
+        let c = centroid(&pts, np, aggregate);
+        let px = |a: Pt, b: Pt| {
+            (
+                f64::from(a.0 - b.0) * GESTURE_PX_PER_MM,
+                f64::from(a.1 - b.1) * GESTURE_PX_PER_MM,
+            )
+        };
+
+        if self.gesture == Gest::Idle && n != 0 {
+            self.gesture = if n == 2 {
+                if np == 2 {
+                    let (d, a) = Self::dist_angle(pts[0], pts[1]);
+                    Gest::Two {
+                        d0: d,
+                        a0: a,
+                        c0: c,
+                    }
+                } else {
+                    Gest::Scroll
+                }
+            } else {
+                Gest::Multi {
+                    n: n as u32,
+                    since: now,
+                    c_start: c,
+                }
+            };
+        }
+
+        match self.gesture {
+            Gest::Two { d0, a0, c0 } if np == 2 => {
+                let (d, a) = Self::dist_angle(pts[0], pts[1]);
+                let spread = (d - d0)
+                    .abs()
+                    .max(((d + d0) / 2.0) * Self::wrap(a - a0).abs());
+                let travel = (c.0 - c0.0).hypot(c.1 - c0.1);
+                if spread >= PINCH_DECIDE_MM && spread > travel * 1.2 {
+                    // It is a pinch: drop the scroll held back so far.
+                    self.scroll_acc_mm = 0.0;
+                    out.push(Out::Gesture(GestureCmd::PinchBegin { fingers: 2 }));
+                    self.gesture = Gest::Pinch {
+                        d0: d,
+                        a_prev: a,
+                        rot: 0.0,
+                        c_prev: c,
+                    };
+                } else if (travel >= PINCH_DECIDE_MM && travel > spread * 1.2)
+                    || travel >= SCROLL_FORCE_MM
+                {
+                    self.gesture = Gest::Scroll;
+                }
+            }
+            Gest::Pinch {
+                d0,
+                a_prev,
+                rot,
+                c_prev,
+            } if np == 2 => {
+                let (d, a) = Self::dist_angle(pts[0], pts[1]);
+                let rot = rot + Self::wrap(a - a_prev);
+                let (dx, dy) = px(c, c_prev);
+                out.push(Out::Gesture(GestureCmd::PinchUpdate {
+                    dx,
+                    dy,
+                    scale: f64::from(d / d0.max(1.0)),
+                    rotation: f64::from(rot.to_degrees()),
+                }));
+                self.gesture = Gest::Pinch {
+                    d0,
+                    a_prev: a,
+                    rot,
+                    c_prev: c,
+                };
+            }
+            Gest::Multi { n, since, c_start } => {
+                let moved = (c.0 - c_start.0).hypot(c.1 - c_start.1);
+                if moved >= SWIPE_START_MM {
+                    out.push(Out::Gesture(GestureCmd::SwipeBegin { fingers: n }));
+                    let (dx, dy) = px(c, c_start);
+                    out.push(Out::Gesture(GestureCmd::SwipeUpdate { dx, dy }));
+                    self.gesture = Gest::Swipe { n, c_prev: c };
+                } else if now.saturating_duration_since(since) >= HOLD_AFTER {
+                    out.push(Out::Gesture(GestureCmd::HoldBegin { fingers: n }));
+                    self.gesture = Gest::Hold { n, c_start };
+                }
+            }
+            Gest::Hold { n, c_start } => {
+                if (c.0 - c_start.0).hypot(c.1 - c_start.1) >= SWIPE_START_MM {
+                    out.push(Out::Gesture(GestureCmd::HoldEnd { cancelled: true }));
+                    out.push(Out::Gesture(GestureCmd::SwipeBegin { fingers: n }));
+                    let (dx, dy) = px(c, c_start);
+                    out.push(Out::Gesture(GestureCmd::SwipeUpdate { dx, dy }));
+                    self.gesture = Gest::Swipe { n, c_prev: c };
+                }
+            }
+            Gest::Swipe { n, c_prev } => {
+                let (dx, dy) = px(c, c_prev);
+                if dx != 0.0 || dy != 0.0 {
+                    out.push(Out::Gesture(GestureCmd::SwipeUpdate { dx, dy }));
+                }
+                self.gesture = Gest::Swipe { n, c_prev: c };
+            }
+            _ => {}
+        }
+    }
+
+    /// Distance (mm) and angle (radians, clockwise on screen) between two fingers.
+    fn dist_angle(a: Pt, b: Pt) -> (f32, f32) {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        (dx.hypot(dy), dy.atan2(dx))
+    }
+
+    /// An angle difference folded into -pi..pi.
+    fn wrap(a: f32) -> f32 {
+        let tau = std::f32::consts::TAU;
+        let a = a % tau;
+        if a > std::f32::consts::PI {
+            a - tau
+        } else if a < -std::f32::consts::PI {
+            a + tau
+        } else {
+            a
+        }
     }
 
     fn fingers(&self) -> u8 {
@@ -278,7 +552,7 @@ impl Touchpad {
         true
     }
 
-    /// An ABS_X / ABS_Y event. Returns true if it was one of ours.
+    /// An ABS_X / ABS_Y (or ABS_MT_*) event. Returns true if it was one of ours.
     pub fn abs(&mut self, axis: u16, value: i32) -> bool {
         match axis {
             ABS_X => {
@@ -289,6 +563,30 @@ impl Touchpad {
             ABS_Y => {
                 self.y = value;
                 self.have_y = true;
+                true
+            }
+            ABS_MT_SLOT => {
+                self.cur_slot = (value.max(0) as usize).min(MT_SLOTS - 1);
+                true
+            }
+            ABS_MT_TRACKING_ID => {
+                self.mt_seen = true;
+                self.slots[self.cur_slot] = Slot {
+                    active: value >= 0,
+                    ..Slot::default()
+                };
+                true
+            }
+            ABS_MT_POSITION_X => {
+                let s = &mut self.slots[self.cur_slot];
+                s.x = value;
+                s.have_x = true;
+                true
+            }
+            ABS_MT_POSITION_Y => {
+                let s = &mut self.slots[self.cur_slot];
+                s.y = value;
+                s.have_y = true;
                 true
             }
             _ => false,
@@ -315,6 +613,7 @@ impl Touchpad {
         if self.typing.blocked || self.palm_touch {
             // Typing (or a palm that landed while typing): emit nothing, and
             // forget the finger position so motion resumes without a jump.
+            self.gesture_end(out, true);
             self.pending_tap = false;
             self.last = None;
             self.rem_x = 0.0;
@@ -327,6 +626,7 @@ impl Touchpad {
             out.push(Out::Tap);
         }
         let fingers = self.fingers();
+        self.gesture_step(out, now);
         if !(self.touching && fingers >= 1 && self.have_x && self.have_y) {
             return;
         }
@@ -365,8 +665,10 @@ impl Touchpad {
             }
             2 => {
                 self.scroll_acc_mm += dy_mm;
+                // Held back while scroll-vs-pinch is undecided, and for a pinch.
+                let held = matches!(self.gesture, Gest::Two { .. } | Gest::Pinch { .. });
                 let v120 = self.scroll_acc_mm * (120.0 / MM_PER_NOTCH);
-                if v120.abs() >= SCROLL_MIN_V120 {
+                if v120.abs() >= SCROLL_MIN_V120 && !held {
                     self.scroll_acc_mm -= v120.trunc() / (120.0 / MM_PER_NOTCH);
                     let signed = if self.settings().natural_scroll {
                         -v120
@@ -413,6 +715,241 @@ mod tests {
             true,
             now,
         );
+    }
+
+    // --- gestures (MT slots at 10 units/mm) ---
+
+    /// One frame with finger `i` at `pts[i]`, `ms` after `t0`.
+    fn mt(tp: &mut Touchpad, t0: Instant, ms: u64, pts: &[(i32, i32)]) -> Vec<Out> {
+        let now = t0 + Duration::from_millis(ms);
+        for (i, &(x, y)) in pts.iter().enumerate() {
+            tp.abs(ABS_MT_SLOT, i as i32);
+            if !tp.slots[i].active {
+                tp.abs(ABS_MT_TRACKING_ID, 100 + i as i32);
+            }
+            tp.abs(ABS_MT_POSITION_X, x);
+            tp.abs(ABS_MT_POSITION_Y, y);
+        }
+        if let Some(&(x, y)) = pts.first() {
+            tp.abs(ABS_X, x);
+            tp.abs(ABS_Y, y);
+        }
+        if !tp.touching {
+            tp.key(BTN_TOUCH, true, now);
+        }
+        tp.key(BTN_TOOL_FINGER, pts.len() == 1, now);
+        tp.key(BTN_TOOL_DOUBLETAP, pts.len() == 2, now);
+        tp.key(BTN_TOOL_TRIPLETAP, pts.len() >= 3, now);
+        let mut out = Vec::new();
+        tp.sync_at(&mut out, now);
+        out
+    }
+
+    /// Every finger up.
+    fn lift_all(tp: &mut Touchpad, t0: Instant, ms: u64) -> Vec<Out> {
+        let now = t0 + Duration::from_millis(ms);
+        for i in 0..MT_SLOTS {
+            if tp.slots[i].active {
+                tp.abs(ABS_MT_SLOT, i as i32);
+                tp.abs(ABS_MT_TRACKING_ID, -1);
+            }
+        }
+        for code in [
+            BTN_TOUCH,
+            BTN_TOOL_FINGER,
+            BTN_TOOL_DOUBLETAP,
+            BTN_TOOL_TRIPLETAP,
+        ] {
+            tp.key(code, false, now);
+        }
+        let mut out = Vec::new();
+        tp.sync_at(&mut out, now);
+        out
+    }
+
+    fn gestures(out: &[Out]) -> Vec<GestureCmd> {
+        out.iter()
+            .filter_map(|o| match o {
+                Out::Gesture(g) => Some(*g),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fingers_moving_apart_pinch_and_do_not_scroll() {
+        let mut tp = pad();
+        let t0 = Instant::now();
+        let mut all = mt(&mut tp, t0, 0, &[(100, 200), (400, 200)]);
+        for i in 1..=8 {
+            let o = i * 10;
+            all.extend(mt(
+                &mut tp,
+                t0,
+                i as u64 * 8,
+                &[(100 - o, 200), (400 + o, 200)],
+            ));
+        }
+        all.extend(lift_all(&mut tp, t0, 200));
+        assert!(!all.iter().any(|o| matches!(o, Out::Scroll(_))));
+        let g = gestures(&all);
+        assert_eq!(g.first(), Some(&GestureCmd::PinchBegin { fingers: 2 }));
+        let scale = g
+            .iter()
+            .rev()
+            .find_map(|c| match c {
+                GestureCmd::PinchUpdate { scale, .. } => Some(*scale),
+                _ => None,
+            })
+            .expect("pinch updates");
+        assert!(scale > 1.3, "scale grew: {scale}");
+        assert_eq!(g.last(), Some(&GestureCmd::PinchEnd { cancelled: false }));
+    }
+
+    #[test]
+    fn fingers_moving_together_scroll_and_do_not_pinch() {
+        let mut tp = pad();
+        let t0 = Instant::now();
+        let mut all = mt(&mut tp, t0, 0, &[(100, 200), (400, 200)]);
+        for i in 1..=8 {
+            let y = 200 + i * 20;
+            all.extend(mt(&mut tp, t0, i as u64 * 8, &[(100, y), (400, y)]));
+        }
+        all.extend(lift_all(&mut tp, t0, 200));
+        assert!(all.iter().any(|o| matches!(o, Out::Scroll(_))));
+        assert!(gestures(&all).is_empty());
+    }
+
+    #[test]
+    fn fingers_rotating_pinch_with_rotation_and_no_zoom() {
+        let mut tp = pad();
+        let t0 = Instant::now();
+        let at = |th: f32| {
+            let (c, r) = (250.0_f32, 150.0_f32);
+            ([
+                ((c - r * th.cos()) as i32, (200.0 - r * th.sin()) as i32),
+                ((c + r * th.cos()) as i32, (200.0 + r * th.sin()) as i32),
+            ],)
+        };
+        let mut all = mt(&mut tp, t0, 0, &at(0.0).0);
+        for i in 1..=8 {
+            all.extend(mt(&mut tp, t0, i as u64 * 8, &at(0.08 * i as f32).0));
+        }
+        let g = gestures(&all);
+        assert_eq!(g.first(), Some(&GestureCmd::PinchBegin { fingers: 2 }));
+        let (scale, rot) = g
+            .iter()
+            .rev()
+            .find_map(|c| match c {
+                GestureCmd::PinchUpdate {
+                    scale, rotation, ..
+                } => Some((*scale, *rotation)),
+                _ => None,
+            })
+            .unwrap();
+        assert!((scale - 1.0).abs() < 0.05, "scale stayed ~1: {scale}");
+        assert!(rot > 10.0, "rotation is clockwise and positive: {rot}");
+    }
+
+    #[test]
+    fn three_and_four_fingers_swipe() {
+        for n in [3usize, 4] {
+            let mut tp = pad();
+            let t0 = Instant::now();
+            let row = |dx: i32| -> Vec<(i32, i32)> {
+                (0..n as i32).map(|k| (100 + k * 100 + dx, 300)).collect()
+            };
+            let mut all = mt(&mut tp, t0, 0, &row(0));
+            for i in 1..=5 {
+                all.extend(mt(&mut tp, t0, i as u64 * 8, &row(i * 20)));
+            }
+            all.extend(lift_all(&mut tp, t0, 100));
+            let g = gestures(&all);
+            assert_eq!(
+                g.first(),
+                Some(&GestureCmd::SwipeBegin { fingers: n as u32 })
+            );
+            assert!(g
+                .iter()
+                .any(|c| matches!(c, GestureCmd::SwipeUpdate { dx, .. } if *dx > 0.0)));
+            assert_eq!(g.last(), Some(&GestureCmd::SwipeEnd { cancelled: false }));
+            assert!(!all
+                .iter()
+                .any(|o| matches!(o, Out::Motion(..) | Out::Scroll(_))));
+        }
+    }
+
+    #[test]
+    fn resting_three_fingers_hold_and_motion_turns_it_into_a_swipe() {
+        let row = |dx: i32| [(100 + dx, 300), (200 + dx, 300), (300 + dx, 300)];
+        // Rest, then lift: hold begins and ends normally.
+        let mut tp = pad();
+        let t0 = Instant::now();
+        let mut all = mt(&mut tp, t0, 0, &row(0));
+        all.extend(mt(&mut tp, t0, 100, &row(0)));
+        assert!(gestures(&all).is_empty(), "not a hold before the delay");
+        all.extend(mt(&mut tp, t0, 200, &row(0)));
+        all.extend(lift_all(&mut tp, t0, 300));
+        assert_eq!(
+            gestures(&all),
+            vec![
+                GestureCmd::HoldBegin { fingers: 3 },
+                GestureCmd::HoldEnd { cancelled: false }
+            ]
+        );
+        // Rest, then move: the hold is cancelled and a swipe takes over.
+        let mut tp = pad();
+        let mut all = mt(&mut tp, t0, 0, &row(0));
+        all.extend(mt(&mut tp, t0, 200, &row(0)));
+        all.extend(mt(&mut tp, t0, 208, &row(30)));
+        let g = gestures(&all);
+        assert_eq!(g[0], GestureCmd::HoldBegin { fingers: 3 });
+        assert_eq!(g[1], GestureCmd::HoldEnd { cancelled: true });
+        assert_eq!(g[2], GestureCmd::SwipeBegin { fingers: 3 });
+    }
+
+    #[test]
+    fn typing_cancels_a_gesture_in_progress() {
+        let mut tp = pad();
+        let t0 = Instant::now();
+        mt(&mut tp, t0, 0, &[(100, 200), (400, 200)]);
+        let mut all = Vec::new();
+        for i in 1..=4 {
+            let o = i * 10;
+            all.extend(mt(
+                &mut tp,
+                t0,
+                i as u64 * 8,
+                &[(100 - o, 200), (400 + o, 200)],
+            ));
+        }
+        assert_eq!(
+            gestures(&all).first(),
+            Some(&GestureCmd::PinchBegin { fingers: 2 })
+        );
+        tp.set_typing(Typing {
+            blocked: true,
+            ..Typing::default()
+        });
+        let out = mt(&mut tp, t0, 60, &[(40, 200), (460, 200)]);
+        assert_eq!(
+            gestures(&out),
+            vec![GestureCmd::PinchEnd { cancelled: true }]
+        );
+    }
+
+    #[test]
+    fn a_pad_without_slots_still_swipes_with_three_fingers() {
+        let mut tp = pad();
+        let t0 = Instant::now();
+        touch(&mut tp, t0, 3);
+        frame(&mut tp, 500, 500);
+        let mut all = Vec::new();
+        for i in 1..=4 {
+            all.extend(frame(&mut tp, 500 + i * 20, 500));
+        }
+        let g = gestures(&all);
+        assert_eq!(g.first(), Some(&GestureCmd::SwipeBegin { fingers: 3 }));
     }
 
     #[test]
@@ -625,7 +1162,7 @@ mod tests {
     fn unrelated_codes_are_not_swallowed() {
         let mut tp = pad();
         assert!(!tp.key(0x110, true, Instant::now())); // BTN_LEFT: caller's job
-        assert!(!tp.abs(0x35, 1)); // ABS_MT_POSITION_X: ignored, not ours
+        assert!(!tp.abs(0x18, 1)); // ABS_PRESSURE: ignored, not ours
     }
 }
 

@@ -4,6 +4,41 @@
 //! WaylandInput / UInputHandle / Host transparently. Kept independent
 //! to avoid a cross-crate dep cycle.
 
+/// One step of a touchpad swipe, pinch or hold. Deltas are in libinput's
+/// unaccelerated unit (pixels at 1000 dpi); `scale` is relative to the start
+/// of the pinch and `rotation` is cumulative clockwise degrees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GestureCmd {
+    SwipeBegin {
+        fingers: u32,
+    },
+    SwipeUpdate {
+        dx: f64,
+        dy: f64,
+    },
+    SwipeEnd {
+        cancelled: bool,
+    },
+    PinchBegin {
+        fingers: u32,
+    },
+    PinchUpdate {
+        dx: f64,
+        dy: f64,
+        scale: f64,
+        rotation: f64,
+    },
+    PinchEnd {
+        cancelled: bool,
+    },
+    HoldBegin {
+        fingers: u32,
+    },
+    HoldEnd {
+        cancelled: bool,
+    },
+}
+
 #[derive(Clone, Debug)]
 pub enum InputCmd {
     /// Raw evdev keycode + active modifier bitmask + press/release.
@@ -26,6 +61,9 @@ pub enum InputCmd {
 
     /// Vertical scroll in discrete notches (+ = down).
     Scroll { v120: i32 },
+
+    /// A touchpad gesture for the pointer-focused client (wp_pointer_gestures).
+    Gesture(GestureCmd),
 
     /// Terminal window resized — new compositor output dimensions in pixels.
     Resize { width: u32, height: u32 },
