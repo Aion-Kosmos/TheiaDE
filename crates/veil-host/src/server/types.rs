@@ -352,6 +352,9 @@ pub struct State {
     pub _xdg_dialog: smithay::wayland::shell::xdg::dialog::XdgDialogState,
     pub _content_type: smithay::wayland::content_type::ContentTypeState,
     pub _alpha_modifier: smithay::wayland::alpha_modifier::AlphaModifierState,
+    pub _system_bell: smithay::wayland::xdg_system_bell::XdgSystemBellState,
+    pub _toplevel_tag: smithay::wayland::xdg_toplevel_tag::XdgToplevelTagManager,
+    pub _xwayland_kb_grab: smithay::wayland::xwayland_keyboard_grab::XWaylandKeyboardGrabState,
     pub _virtual_kb: smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState,
     pub _security_context: smithay::wayland::security_context::SecurityContextState,
     pub xdg_foreign: smithay::wayland::xdg_foreign::XdgForeignState,
@@ -399,6 +402,8 @@ pub struct State {
     pub(crate) frame_sync: super::frame_sync::FrameSync,
     /// `wlr-output-power-management` controls (see `output_power`).
     pub(crate) output_power: super::output_power::OutputPowerState,
+    /// `xdg-toplevel-drag` objects and the drag in progress (see `toplevel_drag`).
+    pub(crate) toplevel_drag: super::toplevel_drag::ToplevelDragState,
     /// Icons windows set through `xdg_toplevel_icon_v1`, by surface id.
     pub toplevel_icons: super::toplevel_icon::ToplevelIcons,
     /// `wlr-foreign-toplevel-management`: what taskbar clients were told about each window.

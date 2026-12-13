@@ -144,6 +144,7 @@ mod output_power;
 #[allow(unused_imports)]
 pub use handlers::*;
 mod selection;
+mod toplevel_drag;
 mod toplevel_icon;
 #[allow(unused_imports)]
 pub use selection::*;
@@ -312,6 +313,11 @@ pub fn run(
     let _xdg_dialog = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<State>(&dh);
     let _content_type = smithay::wayland::content_type::ContentTypeState::new::<State>(&dh);
     let _alpha_modifier = smithay::wayland::alpha_modifier::AlphaModifierState::new::<State>(&dh);
+    let _system_bell = smithay::wayland::xdg_system_bell::XdgSystemBellState::new::<State>(&dh);
+    let _toplevel_tag =
+        smithay::wayland::xdg_toplevel_tag::XdgToplevelTagManager::new::<State>(&dh);
+    let _xwayland_kb_grab =
+        smithay::wayland::xwayland_keyboard_grab::XWaylandKeyboardGrabState::new::<State>(&dh);
     // Any unsandboxed client may inject keys (wtype, on-screen keyboards, IMEs):
     // the keys go straight to the focused client, past Veil's own keybinds.
     let _virtual_kb = smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState::new::<
@@ -499,6 +505,9 @@ pub fn run(
         _xdg_dialog,
         _content_type,
         _alpha_modifier,
+        _system_bell,
+        _toplevel_tag,
+        _xwayland_kb_grab,
         _virtual_kb,
         _security_context,
         xdg_foreign,
@@ -520,6 +529,7 @@ pub fn run(
         image_capture: crate::image_capture::ImageCapture::new(&dh),
         frame_sync: frame_sync::FrameSync::new(&dh),
         output_power: output_power::OutputPowerState::new(&dh),
+        toplevel_drag: toplevel_drag::ToplevelDragState::new(&dh),
         toplevel_icons: toplevel_icon::ToplevelIcons::new(&dh),
         foreign_toplevel: foreign_toplevel::ForeignToplevelState::new(&dh),
         ext_workspace: ext_workspace::ExtWorkspaceState::new(&dh),

@@ -380,6 +380,10 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                 mark_dirty_rect(state, idx, cursor_bbox((nx, ny)));
             }
 
+            // xdg-toplevel-drag: the dragged window follows the pointer; the
+            // drag itself keeps flowing to the client below.
+            toplevel_drag::motion(state, idx);
+
             // A window drag owns the pointer: move/resize, nothing to the client.
             if state.drag.is_some() {
                 drag_motion(state);
