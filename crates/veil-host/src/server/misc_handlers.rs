@@ -315,6 +315,7 @@ delegate_fractional_scale!(State);
 delegate_presentation!(State);
 smithay::delegate_xdg_dialog!(State);
 smithay::delegate_content_type!(State);
+smithay::delegate_alpha_modifier!(State);
 smithay::delegate_single_pixel_buffer!(State);
 smithay::delegate_virtual_keyboard_manager!(State);
 smithay::delegate_xdg_foreign!(State);

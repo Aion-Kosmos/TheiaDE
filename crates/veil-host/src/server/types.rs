@@ -351,6 +351,7 @@ pub struct State {
     pub _cursor_shape: CursorShapeManagerState,
     pub _xdg_dialog: smithay::wayland::shell::xdg::dialog::XdgDialogState,
     pub _content_type: smithay::wayland::content_type::ContentTypeState,
+    pub _alpha_modifier: smithay::wayland::alpha_modifier::AlphaModifierState,
     pub _virtual_kb: smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState,
     pub _security_context: smithay::wayland::security_context::SecurityContextState,
     pub xdg_foreign: smithay::wayland::xdg_foreign::XdgForeignState,
@@ -392,6 +393,12 @@ pub struct State {
     pub(crate) gamma: gamma_control::GammaControlState,
     /// `wlr-screencopy` requests waiting on a frame (see `screencopy`).
     pub(crate) screencopy: crate::screencopy::Screencopy,
+    /// `ext-image-copy-capture` frames waiting on a shipped frame (see `image_capture`).
+    pub(crate) image_capture: crate::image_capture::ImageCapture,
+    /// `wp_fifo` / `wp_commit_timing` globals and their release sweep (see `frame_sync`).
+    pub(crate) frame_sync: super::frame_sync::FrameSync,
+    /// Icons windows set through `xdg_toplevel_icon_v1`, by surface id.
+    pub toplevel_icons: super::toplevel_icon::ToplevelIcons,
     /// `wlr-foreign-toplevel-management`: what taskbar clients were told about each window.
     pub(crate) foreign_toplevel: foreign_toplevel::ForeignToplevelState,
     /// `ext-workspace-v1`: what workspace-list clients were told about each monitor.

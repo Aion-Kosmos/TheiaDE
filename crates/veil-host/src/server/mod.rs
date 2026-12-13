@@ -136,11 +136,13 @@ pub use types::*;
 mod data_control;
 mod ext_workspace;
 mod foreign_toplevel;
+mod frame_sync;
 mod gamma_control;
 mod handlers;
 #[allow(unused_imports)]
 pub use handlers::*;
 mod selection;
+mod toplevel_icon;
 #[allow(unused_imports)]
 pub use selection::*;
 mod misc_handlers;
@@ -307,6 +309,7 @@ pub fn run(
     let _cursor_shape = CursorShapeManagerState::new::<State>(&dh);
     let _xdg_dialog = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<State>(&dh);
     let _content_type = smithay::wayland::content_type::ContentTypeState::new::<State>(&dh);
+    let _alpha_modifier = smithay::wayland::alpha_modifier::AlphaModifierState::new::<State>(&dh);
     // Any unsandboxed client may inject keys (wtype, on-screen keyboards, IMEs):
     // the keys go straight to the focused client, past Veil's own keybinds.
     let _virtual_kb = smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState::new::<
@@ -493,6 +496,7 @@ pub fn run(
         _cursor_shape,
         _xdg_dialog,
         _content_type,
+        _alpha_modifier,
         _virtual_kb,
         _security_context,
         xdg_foreign,
@@ -511,6 +515,9 @@ pub fn run(
         gamma: Default::default(),
         display_cfg: None,
         screencopy: crate::screencopy::Screencopy::new(&dh),
+        image_capture: crate::image_capture::ImageCapture::new(&dh),
+        frame_sync: frame_sync::FrameSync::new(&dh),
+        toplevel_icons: toplevel_icon::ToplevelIcons::new(&dh),
         foreign_toplevel: foreign_toplevel::ForeignToplevelState::new(&dh),
         ext_workspace: ext_workspace::ExtWorkspaceState::new(&dh),
         idle_notify: crate::idle_notify::IdleNotify::new(&dh),
@@ -993,6 +1000,11 @@ pub fn run(
             }
             // Sector 3: window open fades and focus-border colour fades.
             if window_anim_tick(&mut data.state) {
+                busy = true;
+            }
+            // wp_fifo / wp_commit_timing: release what is due. A pending
+            // commit timer keeps the tick fast so its timestamp is hit.
+            if frame_sync::tick(&mut data.state) {
                 busy = true;
             }
             let t_pre_composite = tick_trace.then(std::time::Instant::now);

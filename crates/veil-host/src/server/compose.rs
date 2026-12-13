@@ -929,7 +929,8 @@ pub(super) fn ship_frame(
     m.prev_frame = Some(outgoing.clone());
     // Serve screencopy requests that were waiting on this frame (cheap
     // `Arc` clone, and only when someone is waiting).
-    let for_capture = state.screencopy.has_pending().then(|| outgoing.clone());
+    let for_capture = (state.screencopy.has_pending() || state.image_capture.has_pending())
+        .then(|| outgoing.clone());
     let _ = state.frame_tx.send(crate::sink::Frame {
         rgba: outgoing,
         width: w,
@@ -940,6 +941,7 @@ pub(super) fn ship_frame(
     });
     if let Some(frame) = for_capture {
         crate::screencopy::on_frame_shipped(state, idx, &frame, w, h);
+        crate::image_capture::on_frame_shipped(state, idx, &frame, w, h);
     }
 }
 
@@ -1031,8 +1033,26 @@ pub(super) fn composite_and_send(state: &mut State) {
     // client's surface belongs to exactly one monitor, but there's no
     // reason to fire its callback more than once per tick regardless.
     let time = state.start_time.elapsed().as_millis() as u32;
+    let surfaces = frame_surfaces(state);
+    let now = monotonic_now();
+    let seq = state.frame_serial;
+    for s in &surfaces {
+        send_frame_callbacks(s, time);
+        send_presentation_feedback(s, &state.output, now, seq);
+        for (popup, _) in PopupManager::popups_for_surface(s) {
+            send_frame_callbacks(popup.wl_surface(), time);
+            send_presentation_feedback(popup.wl_surface(), &state.output, now, seq);
+        }
+    }
+    // wp_fifo / wp_commit_timing: this frame is out, let the held commits go.
+    super::frame_sync::release_after_present(state, &surfaces);
+}
+
+/// Every surface that gets frame callbacks this tick: windows, layer surfaces,
+/// lock surfaces. Nothing but the lock surfaces while locked.
+pub(super) fn frame_surfaces(state: &State) -> Vec<WlSurface> {
     let locked = state.lock.is_active();
-    let surfaces: Vec<WlSurface> = state
+    state
         .toplevels
         .iter()
         .filter(|t| t.alive() && !locked)
@@ -1057,17 +1077,7 @@ pub(super) fn composite_and_send(state: &mut State) {
         }))
         // Lock surfaces, while locked.
         .chain(crate::session_lock::surfaces(state))
-        .collect();
-    let now = monotonic_now();
-    let seq = state.frame_serial;
-    for s in &surfaces {
-        send_frame_callbacks(s, time);
-        send_presentation_feedback(s, &state.output, now, seq);
-        for (popup, _) in PopupManager::popups_for_surface(s) {
-            send_frame_callbacks(popup.wl_surface(), time);
-            send_presentation_feedback(popup.wl_surface(), &state.output, now, seq);
-        }
-    }
+        .collect()
 }
 
 pub(super) fn monotonic_now() -> std::time::Duration {
