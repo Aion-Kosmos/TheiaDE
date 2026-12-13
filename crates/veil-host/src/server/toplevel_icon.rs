@@ -61,11 +61,7 @@ impl ToplevelIcons {
 smithay::delegate_xdg_toplevel_icon!(State);
 
 impl XdgToplevelIconHandler for State {
-    fn set_icon(
-        &mut self,
-        _toplevel: xdg_toplevel::XdgToplevel,
-        wl_surface: WlSurface,
-    ) {
+    fn set_icon(&mut self, _toplevel: xdg_toplevel::XdgToplevel, wl_surface: WlSurface) {
         self.toplevel_icons.pending.insert(wl_surface.id());
     }
 }

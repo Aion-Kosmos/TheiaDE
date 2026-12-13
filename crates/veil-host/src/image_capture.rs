@@ -8,29 +8,40 @@
 //! Source of pixels: the last frame `ship_frame` handed to the render thread
 //! (`Monitor::prev_frame`), so a capture never re-renders.
 //!
+//! Sources: whole outputs, and single windows (`ext-foreign-toplevel-list`
+//! handles, fed by `server/foreign_toplevel.rs`). A window is drawn on demand
+//! from its surface-tree cache into a fresh buffer, cropped to its window
+//! geometry, so it can be captured off-screen or on another workspace.
+//!
 //! Scope, on purpose:
-//! - Output sources only. A toplevel source needs `ext-foreign-toplevel-list`,
-//!   which Veil does not offer yet.
 //! - shm buffers, format `Xrgb8888` (mandatory for every `wl_shm`). No
 //!   dmabuf constraints are sent.
-//! - The first frame of a session completes at once from the last frame, so a
-//!   screenshot of a static screen works. Every later frame waits for the next
-//!   frame shipped for that output (the protocol's "only when something
-//!   changed"), and reports the whole buffer as damaged.
-//! - A resized output re-announces its constraints; frames captured against
+//! - The first frame of a session completes at once (an output from its last
+//!   frame), so a screenshot of a static screen works. Every later frame waits
+//!   for the next frame shipped for that output, or the next commit of that
+//!   window (the protocol's "only when something changed"), and reports the
+//!   whole buffer as damaged.
+//! - A resized output or window re-announces its constraints; frames captured against
 //!   the old ones fail with `buffer_constraints`.
+//! - Popups are not part of a window capture.
 //! - The cursor is drawn by the render side, not part of the shipped frame, so
 //!   `paint_cursors` is accepted and has no effect, and a pointer cursor
 //!   session is created but stopped at once.
 //!
 //! Privileged: not offered to sandboxed (security-context) clients.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use smithay::output::Output;
+use smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle;
 use smithay::wayland::shm::{with_buffer_contents, with_buffer_contents_mut};
+use wayland_protocols::ext::foreign_toplevel_list::v1::server::ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1;
 use wayland_protocols::ext::image_capture_source::v1::server::{
+    ext_foreign_toplevel_image_capture_source_manager_v1::{
+        self, ExtForeignToplevelImageCaptureSourceManagerV1,
+    },
     ext_image_capture_source_v1::{self, ExtImageCaptureSourceV1},
     ext_output_image_capture_source_manager_v1::{self, ExtOutputImageCaptureSourceManagerV1},
 };
@@ -41,7 +52,8 @@ use wayland_protocols::ext::image_copy_capture::v1::server::{
     ext_image_copy_capture_session_v1::{self, ExtImageCopyCaptureSessionV1},
 };
 use wayland_server::{
-    protocol::{wl_buffer::WlBuffer, wl_output, wl_shm},
+    backend::ObjectId,
+    protocol::{wl_buffer::WlBuffer, wl_output, wl_shm, wl_surface::WlSurface},
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
 };
 
@@ -52,10 +64,18 @@ const FORMAT: wl_shm::Format = wl_shm::Format::Xrgb8888;
 
 use ext_image_copy_capture_frame_v1::FailureReason;
 
-/// User data of an output source. `None`: the `wl_output` was inert (its
-/// output is gone), so any session made from it stops at once.
+/// What a source captures.
+#[derive(Clone)]
+enum Target {
+    Output(Output),
+    /// `ext-foreign-toplevel-list` identifier of the window.
+    Toplevel(String),
+}
+
+/// User data of a source. `None`: the output or handle was inert (gone), so
+/// any session made from it stops at once.
 pub struct SourceData {
-    output: Option<Output>,
+    target: Option<Target>,
 }
 
 struct SessionInner {
@@ -65,11 +85,13 @@ struct SessionInner {
     frame: Option<ExtImageCopyCaptureFrameV1>,
     /// A frame was delivered: from here on a capture waits for a new one.
     delivered: bool,
+    /// Window sessions: the window's commit count at the last delivery.
+    last_rev: u64,
     stopped: bool,
 }
 
 pub struct SessionData {
-    output: Option<Output>,
+    target: Option<Target>,
     inner: Mutex<SessionInner>,
 }
 
@@ -91,21 +113,28 @@ struct Pending {
     frame: ExtImageCopyCaptureFrameV1,
     session: ExtImageCopyCaptureSessionV1,
     buffer: WlBuffer,
-    output: Output,
-    /// Output size the buffer was validated against.
+    target: Target,
+    /// Size the buffer was validated against.
     size: (u32, u32),
 }
 
 pub struct ImageCapture {
     pending: Vec<Pending>,
+    /// Commit counts of window root surfaces, kept while a window session
+    /// exists, so "has this window changed" is a compare.
+    revs: HashMap<ObjectId, u64>,
+    toplevel_sessions: Vec<ExtImageCopyCaptureSessionV1>,
 }
 
 impl ImageCapture {
     pub fn new(dh: &DisplayHandle) -> Self {
         dh.create_global::<State, ExtOutputImageCaptureSourceManagerV1, ()>(1, ());
+        dh.create_global::<State, ExtForeignToplevelImageCaptureSourceManagerV1, ()>(1, ());
         dh.create_global::<State, ExtImageCopyCaptureManagerV1, ()>(1, ());
         Self {
             pending: Vec::new(),
+            revs: HashMap::new(),
+            toplevel_sessions: Vec::new(),
         }
     }
 
@@ -120,6 +149,36 @@ fn monitor_for(state: &State, output: &Output) -> Option<usize> {
         .iter()
         .position(|x| x == output)
         .filter(|i| *i < state.monitors.len())
+}
+
+/// Where a target stands right now.
+enum Extent {
+    /// The output or window is gone.
+    Gone,
+    /// A window with nothing drawn yet.
+    NotYet,
+    Size((u32, u32)),
+}
+
+fn extent(state: &State, target: &Target) -> Extent {
+    match target {
+        Target::Output(o) => match monitor_for(state, o) {
+            Some(i) => {
+                let m = &state.monitors[i];
+                if m.output_w > 0 && m.output_h > 0 {
+                    Extent::Size((m.output_w, m.output_h))
+                } else {
+                    Extent::NotYet
+                }
+            }
+            None => Extent::Gone,
+        },
+        Target::Toplevel(id) => match crate::server::surface_for_identifier(state, id) {
+            Some(surface) => crate::server::window_rect(state, &surface)
+                .map_or(Extent::NotYet, |(_, _, w, h)| Extent::Size((w, h))),
+            None => Extent::Gone,
+        },
+    }
 }
 
 fn announce(session: &ExtImageCopyCaptureSessionV1, (w, h): (u32, u32)) {
@@ -139,7 +198,11 @@ fn release_slot(session: &ExtImageCopyCaptureSessionV1, frame: &ExtImageCopyCapt
     }
 }
 
-fn fail(p_session: &ExtImageCopyCaptureSessionV1, frame: &ExtImageCopyCaptureFrameV1, why: FailureReason) {
+fn fail(
+    p_session: &ExtImageCopyCaptureSessionV1,
+    frame: &ExtImageCopyCaptureFrameV1,
+    why: FailureReason,
+) {
     frame.failed(why);
     release_slot(p_session, frame);
 }
@@ -202,6 +265,48 @@ fn complete(p: &Pending, src: &[u8], sw: u32, sh: u32) {
     }
 }
 
+/// Re-announce a session's constraints and fail its frame: the target changed
+/// size since the buffer was validated.
+fn resized(
+    session: &ExtImageCopyCaptureSessionV1,
+    frame: &ExtImageCopyCaptureFrameV1,
+    size: (u32, u32),
+) {
+    if let Some(sd) = session.data::<SessionData>() {
+        sd.inner.lock().unwrap().size = size;
+    }
+    announce(session, size);
+    fail(session, frame, FailureReason::BufferConstraints);
+}
+
+fn set_rev(session: &ExtImageCopyCaptureSessionV1, rev: u64) {
+    if let Some(sd) = session.data::<SessionData>() {
+        sd.inner.lock().unwrap().last_rev = rev;
+    }
+}
+
+/// The commit count of the window `surface`, 0 before any.
+fn rev_of(state: &State, surface: &WlSurface) -> u64 {
+    state
+        .image_capture
+        .revs
+        .get(&surface.id())
+        .copied()
+        .unwrap_or(0)
+}
+
+/// Draw the window behind `p` and finish the frame, or fail it.
+fn complete_window(state: &State, p: &Pending, surface: &WlSurface) {
+    match crate::server::render_window(state, surface) {
+        Some((rgba, w, h)) if (w, h) == p.size => {
+            set_rev(&p.session, rev_of(state, surface));
+            complete(p, &rgba, w, h);
+        }
+        Some((_, w, h)) => resized(&p.session, &p.frame, (w, h)),
+        None => fail(&p.session, &p.frame, FailureReason::Unknown),
+    }
+}
+
 /// Called by `ship_frame` with each finished frame: completes the captures
 /// waiting on that output.
 pub fn on_frame_shipped(state: &mut State, idx: usize, frame: &Arc<Vec<u8>>, w: u32, h: u32) {
@@ -214,20 +319,82 @@ pub fn on_frame_shipped(state: &mut State, idx: usize, frame: &Arc<Vec<u8>>, w: 
             p.frame.failed(FailureReason::Stopped);
             continue;
         }
-        if monitor_for(state, &p.output) != Some(idx) {
+        let Target::Output(output) = &p.target else {
+            state.image_capture.pending.push(p);
+            continue;
+        };
+        if monitor_for(state, output) != Some(idx) {
             state.image_capture.pending.push(p);
             continue;
         }
         if p.size != (w, h) {
             // The output was resized since the capture was asked for.
-            if let Some(sd) = p.session.data::<SessionData>() {
-                sd.inner.lock().unwrap().size = (w, h);
-            }
-            announce(&p.session, (w, h));
-            fail(&p.session, &p.frame, FailureReason::BufferConstraints);
+            resized(&p.session, &p.frame, (w, h));
             continue;
         }
         complete(&p, frame, w, h);
+    }
+}
+
+/// Called from `CompositorHandler::commit` for every commit. For a window
+/// root surface that has a capture session: count the commit and serve the
+/// frames waiting on that window. Cheap otherwise.
+pub fn on_commit(state: &mut State, surface: &WlSurface) {
+    let ic = &mut state.image_capture;
+    ic.toplevel_sessions.retain(Resource::is_alive);
+    if ic.toplevel_sessions.is_empty() {
+        ic.revs.clear();
+        return;
+    }
+    // Only a window's root surface counts: a subsurface commit is its own.
+    if smithay::wayland::compositor::get_parent(surface).is_some() {
+        return;
+    }
+    *ic.revs.entry(surface.id()).or_insert(0) += 1;
+    if !ic
+        .pending
+        .iter()
+        .any(|p| matches!(p.target, Target::Toplevel(_)))
+    {
+        return;
+    }
+    let waiting = std::mem::take(&mut state.image_capture.pending);
+    for p in waiting {
+        let is_this_window = match &p.target {
+            Target::Toplevel(id) => {
+                crate::server::surface_for_identifier(state, id).as_ref() == Some(surface)
+            }
+            Target::Output(_) => false,
+        };
+        if !is_this_window {
+            state.image_capture.pending.push(p);
+        } else if p.frame.is_alive() && p.session.is_alive() {
+            complete_window(state, &p, surface);
+        }
+    }
+}
+
+/// A window closed: stop the sessions and fail the frames that were waiting
+/// on it. Called from the window-list sync.
+pub fn sweep_closed_toplevels(state: &mut State) {
+    let gone = |state: &State, t: &Target| matches!(t, Target::Toplevel(id) if crate::server::surface_for_identifier(state, id).is_none());
+    let waiting = std::mem::take(&mut state.image_capture.pending);
+    for p in waiting {
+        if gone(state, &p.target) {
+            fail(&p.session, &p.frame, FailureReason::Stopped);
+        } else {
+            state.image_capture.pending.push(p);
+        }
+    }
+    let sessions = state.image_capture.toplevel_sessions.clone();
+    for session in sessions {
+        let closed = session
+            .data::<SessionData>()
+            .and_then(|sd| sd.target.as_ref())
+            .is_some_and(|t| gone(state, t));
+        if closed {
+            stop(&session);
+        }
     }
 }
 
@@ -246,24 +413,28 @@ fn handle_capture(
         fail(session, frame, FailureReason::Stopped);
         return;
     }
-    let Some((output, idx)) = sd
-        .output
-        .clone()
-        .and_then(|o| monitor_for(state, &o).map(|i| (o, i)))
-    else {
-        // The output is gone.
+    let Some(target) = sd.target.clone() else {
         fail(session, frame, FailureReason::Stopped);
         stop(session);
         return;
     };
-    let (w, h) = (state.monitors[idx].output_w, state.monitors[idx].output_h);
+    let (w, h) = match extent(state, &target) {
+        Extent::Size(s) => s,
+        Extent::NotYet => {
+            fail(session, frame, FailureReason::Unknown);
+            return;
+        }
+        Extent::Gone => {
+            fail(session, frame, FailureReason::Stopped);
+            stop(session);
+            return;
+        }
+    };
     {
-        let mut inner = sd.inner.lock().unwrap();
+        let inner = sd.inner.lock().unwrap();
         if inner.size != (w, h) {
-            inner.size = (w, h);
             drop(inner);
-            announce(session, (w, h));
-            fail(session, frame, FailureReason::BufferConstraints);
+            resized(session, frame, (w, h));
             return;
         }
     }
@@ -283,18 +454,39 @@ fn handle_capture(
         frame: frame.clone(),
         session: session.clone(),
         buffer,
-        output,
+        target: target.clone(),
         size: (w, h),
     };
-    let first = !sd.inner.lock().unwrap().delivered;
-    if first {
-        if let Some(src) = &state.monitors[idx].prev_frame {
-            complete(&p, src, w, h);
-            return;
+    let (delivered, last_rev) = {
+        let inner = sd.inner.lock().unwrap();
+        (inner.delivered, inner.last_rev)
+    };
+    match &target {
+        Target::Output(output) => {
+            if !delivered {
+                let idx = monitor_for(state, output);
+                if let Some(src) = idx.and_then(|i| state.monitors[i].prev_frame.as_ref()) {
+                    complete(&p, src, w, h);
+                    return;
+                }
+                // Nothing shipped yet: wait for the first frame, and make sure
+                // one is coming.
+                crate::server::mark_dirty_full(state);
+            }
         }
-        // Nothing shipped yet: wait for the first frame, and make sure one is
-        // coming.
-        crate::server::mark_dirty_full(state);
+        Target::Toplevel(id) => {
+            let Some(surface) = crate::server::surface_for_identifier(state, id) else {
+                fail(session, frame, FailureReason::Stopped);
+                stop(session);
+                return;
+            };
+            // First frame at once; later ones only if the window committed
+            // since the last delivery, else wait for its next commit.
+            if !delivered || rev_of(state, &surface) != last_rev {
+                complete_window(state, &p, &surface);
+                return;
+            }
+        }
     }
     state.image_capture.pending.push(p);
 }
@@ -310,6 +502,22 @@ impl GlobalDispatch<ExtOutputImageCaptureSourceManagerV1, (), State> for State {
         _dh: &DisplayHandle,
         _client: &Client,
         resource: New<ExtOutputImageCaptureSourceManagerV1>,
+        (): &(),
+        data_init: &mut DataInit<'_, State>,
+    ) {
+        data_init.init(resource, ());
+    }
+}
+
+impl GlobalDispatch<ExtForeignToplevelImageCaptureSourceManagerV1, (), State> for State {
+    fn can_view(client: Client, &(): &()) -> bool {
+        crate::server::client_is_trusted(&client)
+    }
+    fn bind(
+        _state: &mut State,
+        _dh: &DisplayHandle,
+        _client: &Client,
+        resource: New<ExtForeignToplevelImageCaptureSourceManagerV1>,
         (): &(),
         data_init: &mut DataInit<'_, State>,
     ) {
@@ -353,7 +561,34 @@ impl Dispatch<ExtOutputImageCaptureSourceManagerV1, (), State> for State {
             data_init.init(
                 source,
                 SourceData {
-                    output: Output::from_resource(&output),
+                    target: Output::from_resource(&output).map(Target::Output),
+                },
+            );
+        }
+    }
+}
+
+impl Dispatch<ExtForeignToplevelImageCaptureSourceManagerV1, (), State> for State {
+    fn request(
+        _state: &mut State,
+        _client: &Client,
+        _manager: &ExtForeignToplevelImageCaptureSourceManagerV1,
+        request: ext_foreign_toplevel_image_capture_source_manager_v1::Request,
+        (): &(),
+        _dh: &DisplayHandle,
+        data_init: &mut DataInit<'_, State>,
+    ) {
+        if let ext_foreign_toplevel_image_capture_source_manager_v1::Request::CreateSource {
+            source,
+            toplevel_handle,
+        } = request
+        {
+            let handle: &ExtForeignToplevelHandleV1 = &toplevel_handle;
+            data_init.init(
+                source,
+                SourceData {
+                    target: ForeignToplevelHandle::from_resource(handle)
+                        .map(|h| Target::Toplevel(h.identifier())),
                 },
             );
         }
@@ -377,31 +612,37 @@ impl Dispatch<ExtImageCaptureSourceV1, SourceData, State> for State {
 // ── sessions ───────────────────────────────────────────────────────────────
 
 fn new_session(
-    state: &State,
+    state: &mut State,
     data_init: &mut DataInit<'_, State>,
     id: New<ExtImageCopyCaptureSessionV1>,
-    output: Option<Output>,
+    target: Option<Target>,
     stopped: bool,
 ) -> ExtImageCopyCaptureSessionV1 {
-    let size = output
-        .as_ref()
-        .and_then(|o| monitor_for(state, o))
-        .map(|i| (state.monitors[i].output_w, state.monitors[i].output_h))
-        .filter(|&(w, h)| w > 0 && h > 0);
+    let size = target.as_ref().and_then(|t| match extent(state, t) {
+        Extent::Size(s) => Some(s),
+        _ => None,
+    });
+    let is_window = matches!(target, Some(Target::Toplevel(_)));
     let session = data_init.init(
         id,
         SessionData {
-            output,
+            target,
             inner: Mutex::new(SessionInner {
                 size: size.unwrap_or((0, 0)),
                 frame: None,
                 delivered: false,
+                last_rev: 0,
                 stopped: stopped || size.is_none(),
             }),
         },
     );
     match size {
-        Some(s) if !stopped => announce(&session, s),
+        Some(s) if !stopped => {
+            if is_window {
+                state.image_capture.toplevel_sessions.push(session.clone());
+            }
+            announce(&session, s);
+        }
         _ => session.stopped(),
     }
     session
@@ -423,8 +664,8 @@ impl Dispatch<ExtImageCopyCaptureManagerV1, (), State> for State {
                 source,
                 options,
             } => {
-                let output = source.data::<SourceData>().and_then(|s| s.output.clone());
-                let session = new_session(state, data_init, session, output, false);
+                let target = source.data::<SourceData>().and_then(|s| s.target.clone());
+                let session = new_session(state, data_init, session, target, false);
                 if matches!(options, WEnum::Unknown(_)) {
                     manager.post_error(
                         ext_image_copy_capture_manager_v1::Error::InvalidOption,
@@ -512,9 +753,10 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, SessionData, State> for State {
             }
             ext_image_copy_capture_session_v1::Request::Destroy => {
                 // Frames still waiting on this session can never be served.
-                let (gone, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut state.image_capture.pending)
-                    .into_iter()
-                    .partition(|p| &p.session == session);
+                let (gone, keep): (Vec<_>, Vec<_>) =
+                    std::mem::take(&mut state.image_capture.pending)
+                        .into_iter()
+                        .partition(|p| &p.session == session);
                 state.image_capture.pending = keep;
                 for p in gone {
                     p.frame.failed(FailureReason::Stopped);

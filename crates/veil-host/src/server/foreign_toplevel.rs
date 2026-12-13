@@ -21,6 +21,9 @@
 //! same as screencopy. Privileged globals need a trust policy first.
 
 use super::*;
+use smithay::wayland::foreign_toplevel_list::{
+    ForeignToplevelHandle, ForeignToplevelListHandler, ForeignToplevelListState,
+};
 use wayland_protocols_wlr::foreign_toplevel::v1::server::{
     zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
     zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
@@ -48,20 +51,86 @@ struct Entry {
     snap: Snap,
     /// One handle per bound client.
     resources: Vec<ZwlrForeignToplevelHandleV1>,
+    /// The same window in `ext-foreign-toplevel-list-v1` (one handle, Smithay
+    /// fans it out to every bound client).
+    ext: ForeignToplevelHandle,
 }
 
-#[derive(Default)]
 pub struct ForeignToplevelState {
     managers: Vec<ZwlrForeignToplevelManagerV1>,
     entries: Vec<Entry>,
     last_sync: Option<std::time::Instant>,
+    /// `ext-foreign-toplevel-list-v1`, fed by the same diff as the wlr one.
+    list: ForeignToplevelListState,
 }
 
 impl ForeignToplevelState {
     pub fn new(dh: &DisplayHandle) -> Self {
         dh.create_global::<State, ZwlrForeignToplevelManagerV1, ()>(VERSION, ());
-        Self::default()
+        Self {
+            managers: Vec::new(),
+            entries: Vec::new(),
+            last_sync: None,
+            // Same trust rule as the wlr list: not for sandboxed clients.
+            list: ForeignToplevelListState::new_with_filter::<State>(dh, |c| {
+                crate::server::client_is_trusted(c)
+            }),
+        }
     }
+}
+
+smithay::delegate_foreign_toplevel_list!(State);
+
+impl ForeignToplevelListHandler for State {
+    fn foreign_toplevel_list_state(&mut self) -> &mut ForeignToplevelListState {
+        &mut self.foreign_toplevel.list
+    }
+}
+
+/// The surface of the window whose `ext-foreign-toplevel-list` identifier is
+/// `identifier`, if it is still open.
+pub(crate) fn surface_for_identifier(state: &State, identifier: &str) -> Option<WlSurface> {
+    state
+        .foreign_toplevel
+        .entries
+        .iter()
+        .find(|e| e.ext.identifier() == identifier)
+        .map(|e| e.surface.clone())
+}
+
+/// The window's capture rectangle inside its buffer: the geometry the client
+/// set, else the whole buffer. `None` until the window has a buffer.
+pub(crate) fn window_rect(state: &State, surface: &WlSurface) -> Option<(i32, i32, u32, u32)> {
+    let buf = state.surface_buffers.get(&surface.id())?;
+    let (x, y, w, h) = with_states(surface, |s| {
+        s.cached_state
+            .get::<SurfaceCachedState>()
+            .current()
+            .geometry
+            .map(|g| (g.loc.x, g.loc.y, g.size.w, g.size.h))
+    })
+    .filter(|&(_, _, w, h)| w > 0 && h > 0)
+    .unwrap_or((0, 0, buf.w as i32, buf.h as i32));
+    let (w, h) = (w as u32, h as u32);
+    (w > 0 && h > 0 && surface_size_ok(w as usize, h as usize)).then_some((x, y, w, h))
+}
+
+/// Draw `surface`'s window (its surface tree, cropped to `window_rect`) into a
+/// fresh transparent RGBA buffer. Popups are not part of it.
+pub(crate) fn render_window(state: &State, surface: &WlSurface) -> Option<(Vec<u8>, u32, u32)> {
+    let (gx, gy, w, h) = window_rect(state, surface)?;
+    let mut out = vec![0u8; w as usize * h as usize * 4];
+    let clip = Rect { x: 0, y: 0, w, h };
+    blit_subtree(
+        &mut out,
+        w,
+        h,
+        &state.surface_buffers,
+        surface,
+        (-gx, -gy),
+        clip,
+    );
+    Some((out, w, h))
 }
 
 /// `state` array: a list of native-endian u32 (maximized = 0, minimized = 1,
@@ -183,10 +252,6 @@ pub(super) fn sync(state: &mut State) {
         .foreign_toplevel
         .managers
         .retain(wayland_server::Resource::is_alive);
-    if state.foreign_toplevel.managers.is_empty() {
-        state.foreign_toplevel.entries.clear();
-        return;
-    }
     let now = std::time::Instant::now();
     if state
         .foreign_toplevel
@@ -212,40 +277,65 @@ pub(super) fn sync(state: &mut State) {
     let outputs = &state.layer_outputs;
     let dh = &state.display_handle;
     let ft = &mut state.foreign_toplevel;
+    let ForeignToplevelState {
+        managers,
+        entries,
+        list,
+        ..
+    } = ft;
+    let mut closed = false;
 
     // Windows that are gone.
-    ft.entries.retain(|e| {
+    entries.retain(|e| {
         if live.iter().any(|(wl, _)| *wl == e.surface) {
             return true;
         }
         for r in e.resources.iter().filter(|r| r.is_alive()) {
             r.closed();
         }
+        list.remove_toplevel(&e.ext);
+        closed = true;
         false
     });
-
     for (wl, snap) in live {
-        if let Some(i) = ft.entries.iter().position(|e| e.surface == wl) {
-            let e = &mut ft.entries[i];
+        if let Some(i) = entries.iter().position(|e| e.surface == wl) {
+            let e = &mut entries[i];
             e.resources.retain(wayland_server::Resource::is_alive);
             if e.snap != snap {
+                let text_changed = e.snap.title != snap.title || e.snap.app_id != snap.app_id;
                 update(e, &snap, outputs);
+                if e.snap.title != snap.title {
+                    e.ext.send_title(&snap.title);
+                }
+                if e.snap.app_id != snap.app_id {
+                    e.ext.send_app_id(&snap.app_id);
+                }
+                if text_changed {
+                    e.ext.send_done();
+                }
                 e.snap = snap;
             }
         } else {
             let mut resources = Vec::new();
-            for m in &ft.managers {
+            for m in managers.iter() {
                 if let Some(h) = new_handle(dh, m, &wl) {
                     announce(&h, &snap, outputs);
                     resources.push(h);
                 }
             }
-            ft.entries.push(Entry {
+            let ext = list.new_toplevel::<State>(snap.title.clone(), snap.app_id.clone());
+            ext.send_done();
+            entries.push(Entry {
                 surface: wl,
                 snap,
                 resources,
+                ext,
             });
         }
+    }
+    // Window capture frames waiting on a window that just closed.
+    if closed {
+        crate::image_capture::sweep_closed_toplevels(state);
     }
 }
 

@@ -97,9 +97,8 @@ fn sweep_tree(surface: &WlSurface, fifo: bool, deadline: Time<Monotonic>, out: &
 fn sweep(state: &mut State, surfaces: &[WlSurface], fifo: bool) -> bool {
     // The next frame is due one composite period from now: commits stamped up
     // to then are allowed into it.
-    let deadline = Time::<Monotonic>::from(
-        super::compose::monotonic_now() + state.composite_interval,
-    );
+    let deadline =
+        Time::<Monotonic>::from(super::compose::monotonic_now() + state.composite_interval);
     let mut out = Released::default();
     for s in surfaces {
         sweep_tree(s, fifo, deadline, &mut out);
