@@ -174,7 +174,25 @@ impl DataDeviceHandler for State {
         &self._data_device
     }
 }
-impl ClientDndGrabHandler for State {}
+impl ClientDndGrabHandler for State {
+    fn started(
+        &mut self,
+        source: Option<smithay::reexports::wayland_server::protocol::wl_data_source::WlDataSource>,
+        _icon: Option<WlSurface>,
+        _seat: smithay::input::Seat<Self>,
+    ) {
+        toplevel_drag::started(self, source);
+    }
+
+    fn dropped(
+        &mut self,
+        _target: Option<WlSurface>,
+        _validated: bool,
+        _seat: smithay::input::Seat<Self>,
+    ) {
+        toplevel_drag::ended(self);
+    }
+}
 impl ServerDndGrabHandler for State {}
 
 impl OutputHandler for State {}

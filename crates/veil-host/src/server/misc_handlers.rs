@@ -323,3 +323,42 @@ smithay::delegate_pointer_gestures!(State);
 smithay::delegate_input_method_manager!(State);
 smithay::delegate_security_context!(State);
 smithay::delegate_layer_shell!(State);
+
+// ── xdg-system-bell, xdg-toplevel-tag, xwayland-keyboard-grab ──────────────
+
+/// Bells closer together than this are one bell (a terminal holding a key).
+const BELL_MIN_GAP: std::time::Duration = std::time::Duration::from_millis(250);
+
+impl smithay::wayland::xdg_system_bell::XdgSystemBellHandler for State {
+    /// Play the freedesktop "bell-window-system" sound through libcanberra
+    /// when it is installed; a missing player is a silent no-op.
+    fn ring(&mut self, _surface: Option<WlSurface>) {
+        static LAST: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+        let now = Instant::now();
+        {
+            let mut last = LAST.lock().unwrap();
+            if last.is_some_and(|t| now.duration_since(t) < BELL_MIN_GAP) {
+                return;
+            }
+            *last = Some(now);
+        }
+        spawn_command(&self.socket_name, "canberra-gtk-play -i bell-window-system");
+    }
+}
+
+// Tags and descriptions live on the surface (Smithay's
+// `XdgToplevelTagSurfaceData`); nothing in Veil acts on them yet.
+impl smithay::wayland::xdg_toplevel_tag::XdgToplevelTagHandler for State {}
+
+impl smithay::wayland::xwayland_keyboard_grab::XWaylandKeyboardGrabHandler for State {
+    /// Veil's keyboard focus is the `WlSurface` itself, X11 windows included.
+    /// Compositor chords still run first (the xkb filter sits in front of any
+    /// grab), so a grabbing X11 client cannot lock the user out.
+    fn keyboard_focus_for_xsurface(&self, surface: &WlSurface) -> Option<WlSurface> {
+        Some(surface.clone())
+    }
+}
+
+smithay::delegate_xdg_system_bell!(State);
+smithay::delegate_xdg_toplevel_tag!(State);
+smithay::delegate_xwayland_keyboard_grab!(State);

@@ -95,7 +95,16 @@ pub(super) fn toplevel_at(state: &State, monitor: usize, x: f64, y: f64) -> Opti
             let unplaced = m.layout_floating.get(i).copied().unwrap_or(false)
                 && live_toplevel(state, monitor, i)
                     .is_some_and(|ti| state.toplevels[ti].float_rect.is_none());
-            !unplaced && xi >= r.x && yi >= r.y && xi < r.x + r.w as i32 && yi < r.y + r.h as i32
+            // The window carried by an xdg-toplevel-drag is not under the pointer.
+            let dragged = live_toplevel(state, monitor, i)
+                .and_then(|ti| state.toplevels[ti].wl_surface())
+                .is_some_and(|s| state.toplevel_drag.is_dragged(&s));
+            !unplaced
+                && !dragged
+                && xi >= r.x
+                && yi >= r.y
+                && xi < r.x + r.w as i32
+                && yi < r.y + r.h as i32
         })
 }
 
@@ -169,6 +178,10 @@ pub(super) fn pick_focus(
         let Some(root) = live[i].as_ref() else {
             continue;
         };
+        // Not a drop target of its own drag (xdg-toplevel-drag).
+        if state.toplevel_drag.is_dragged(root) {
+            continue;
+        }
         let (out_w, out_h) = (
             state.monitors[monitor].output_w,
             state.monitors[monitor].output_h,
