@@ -34,6 +34,13 @@ pub struct VeilConfig {
     /// Offer the host compositor's clipboard to clients inside Veil, and push
     /// their copies back out (`clipboard_sync` in config.toml). Turn off for privacy.
     pub clipboard_sync: bool,
+    /// `lite_mode` in config.toml: the master switch for modular components.
+    /// Off (the default) every shell component runs and the per-component
+    /// switches (`bar.shell`, `notify.shell`, `osd.shell`, `polkit.shell`) are
+    /// ignored, so a half-edited file cannot leave a user without a bar. On,
+    /// each switch decides. `parse_config` applies this: the component
+    /// fields of a loaded `VeilConfig` already hold the effective values.
+    pub lite_mode: bool,
     /// Commands to run once at login, in order, each through `sh -c`
     /// (`autostart = ["nm-applet", "foot"]` in config.toml). Changes apply at
     /// the next login; a reload does not start anything.
@@ -104,6 +111,7 @@ impl Default for VeilConfig {
             // 0 = match the display (so a 180 Hz panel is not capped to 60).
             fps: 0,
             clipboard_sync: true,
+            lite_mode: false,
             autostart: Vec::new(),
             autostart_xdg: false,
             refresh: RefreshPref::Preferred,
@@ -238,12 +246,13 @@ pub fn parse_config(src: &str) -> Result<VeilConfig, String> {
     if tbl(&root, "screenshot").is_some() {
         keybinds.chords = screenshot.chords();
     }
-    Ok(VeilConfig {
+    let mut cfg = VeilConfig {
         quality: string(&root, "quality")
             .map(|s| Quality::parse_str(&s))
             .unwrap_or(d.quality),
         fps: uint32(&root, "fps").unwrap_or(d.fps),
         clipboard_sync: get_bool(&root, "clipboard_sync", d.clipboard_sync),
+        lite_mode: get_bool(&root, "lite_mode", d.lite_mode),
         autostart_xdg: get_bool(&root, "autostart_xdg", d.autostart_xdg),
         autostart: strings(&root, "autostart").map_or_else(
             || d.autostart.clone(),
@@ -291,7 +300,22 @@ pub fn parse_config(src: &str) -> Result<VeilConfig, String> {
         screenshot,
         font: parse_font(&root, &d.font),
         wallpaper: parse_wallpaper(&root),
-    })
+    };
+    cfg.apply_lite_gate();
+    Ok(cfg)
+}
+
+impl VeilConfig {
+    /// Outside lite mode every component runs: the per-component switches
+    /// only count when `lite_mode` is on.
+    fn apply_lite_gate(&mut self) {
+        if !self.lite_mode {
+            self.bar.shell = true;
+            self.notify.shell = true;
+            self.osd.shell = true;
+            self.polkit.shell = true;
+        }
+    }
 }
 
 /// Load config from `path`. Falls back to defaults on any error or missing file.

@@ -236,6 +236,33 @@ mod app_bind_tests {
     }
 
     #[test]
+    fn component_switches_only_count_in_lite_mode() {
+        let all_off = "[bar]\nshell = false\n[notify]\nshell = false\n[osd]\nshell = false\n[polkit]\nshell = false\n";
+        // Lite mode off (the default): everything runs whatever the file says.
+        let c = load_str("lite-off", all_off);
+        assert!(!c.lite_mode);
+        assert!(c.bar.shell && c.notify.shell && c.osd.shell && c.polkit.shell);
+        // Lite mode on: each switch decides.
+        let c = load_str("lite-on", &format!("lite_mode = true\n{all_off}"));
+        assert!(c.lite_mode);
+        assert!(!c.bar.shell && !c.notify.shell && !c.osd.shell && !c.polkit.shell);
+        // On, but a component left unset keeps its default (running).
+        let c = load_str("lite-partial", "lite_mode = true\n[bar]\nshell = false\n");
+        assert!(!c.bar.shell && c.notify.shell && c.osd.shell && c.polkit.shell);
+    }
+
+    #[test]
+    fn ignored_component_switches_are_linted() {
+        let w = lint_config(&test_root("[bar]\nshell = false\n"));
+        assert!(
+            w.iter().any(|m| m.contains("bar.shell = false is ignored")),
+            "{w:?}"
+        );
+        assert!(lint_config(&test_root("lite_mode = true\n[bar]\nshell = false\n")).is_empty());
+        assert!(lint_config(&test_root("[bar]\nshell = true\n")).is_empty());
+    }
+
+    #[test]
     fn missing_booleans_keep_their_true_defaults() {
         // An absent key must keep its (true) default, not read as false.
         let c = load_str("bools-absent", "fps = 0");
@@ -644,7 +671,9 @@ mod polkit_tests {
             parse(r#"polkit = { shell = "no" }"#).shell,
             "a non-bool is ignored"
         );
-        assert!(lint_config(&test_root("polkit = { shell = false }")).is_empty());
+        // Only meaningful with lite_mode on; without it the lint says so.
+        assert!(lint_config(&test_root("lite_mode = true\npolkit = { shell = false }")).is_empty());
+        assert!(!lint_config(&test_root("polkit = { shell = false }")).is_empty());
         assert!(
             !lint_config(&test_root("polkit = { shel = false }")).is_empty(),
             "a typo is flagged"

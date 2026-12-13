@@ -1,6 +1,7 @@
 use crate::*;
 
 pub(super) const TOP_KEYS: &[&str] = &[
+    "lite_mode",
     "quality",
     "fps",
     "clipboard_sync",
@@ -161,6 +162,25 @@ pub(super) fn lint_config(root: &Table) -> Vec<String> {
 
     if let Some(kb) = kb {
         lint_table("keybinds", kb, &keybind_keys(), &mut out);
+    }
+    // Component switches only count in lite mode; say so instead of silently
+    // ignoring them.
+    let lite = root
+        .get("lite_mode")
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false);
+    if !lite {
+        for name in ["bar", "notify", "osd", "polkit"] {
+            let off = tbl(root, name)
+                .and_then(|t| t.get("shell"))
+                .and_then(toml::Value::as_bool)
+                == Some(false);
+            if off {
+                out.push(format!(
+                    "{name}.shell = false is ignored: components can only be turned off with lite_mode = true"
+                ));
+            }
+        }
     }
     for (name, known) in [
         ("font", FONT_KEYS),
