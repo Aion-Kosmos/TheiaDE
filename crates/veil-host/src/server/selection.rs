@@ -187,10 +187,10 @@ impl ClientDndGrabHandler for State {
     fn dropped(
         &mut self,
         _target: Option<WlSurface>,
-        _validated: bool,
+        validated: bool,
         _seat: smithay::input::Seat<Self>,
     ) {
-        toplevel_drag::ended(self);
+        toplevel_drag::ended(self, validated);
     }
 }
 impl ServerDndGrabHandler for State {}
