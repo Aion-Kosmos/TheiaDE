@@ -140,12 +140,14 @@ pub(crate) use foreign_toplevel::{render_window, surface_for_identifier, window_
 mod frame_sync;
 mod gamma_control;
 mod handlers;
+mod input_inhibitor;
 mod output_power;
 #[allow(unused_imports)]
 pub use handlers::*;
 mod selection;
 mod toplevel_drag;
 mod toplevel_icon;
+mod virtual_pointer;
 #[allow(unused_imports)]
 pub use selection::*;
 mod misc_handlers;
@@ -313,6 +315,7 @@ pub fn run(
     let _xdg_dialog = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<State>(&dh);
     let _content_type = smithay::wayland::content_type::ContentTypeState::new::<State>(&dh);
     let _alpha_modifier = smithay::wayland::alpha_modifier::AlphaModifierState::new::<State>(&dh);
+    virtual_pointer::create_global(&dh);
     let _system_bell = smithay::wayland::xdg_system_bell::XdgSystemBellState::new::<State>(&dh);
     let _toplevel_tag =
         smithay::wayland::xdg_toplevel_tag::XdgToplevelTagManager::new::<State>(&dh);
@@ -530,6 +533,7 @@ pub fn run(
         frame_sync: frame_sync::FrameSync::new(&dh),
         output_power: output_power::OutputPowerState::new(&dh),
         toplevel_drag: toplevel_drag::ToplevelDragState::new(&dh),
+        input_inhibitor: input_inhibitor::InputInhibitorState::new(&dh),
         toplevel_icons: toplevel_icon::ToplevelIcons::new(&dh),
         foreign_toplevel: foreign_toplevel::ForeignToplevelState::new(&dh),
         ext_workspace: ext_workspace::ExtWorkspaceState::new(&dh),
@@ -877,6 +881,7 @@ pub fn run(
             // throttled, and a no-op while no client has the manager bound.
             foreign_toplevel::sync(&mut data.state);
             output_power::sync(&mut data.state);
+            input_inhibitor::sync(&mut data.state);
             // Workspace list (ext-workspace-v1): same diff-and-notify idea.
             ext_workspace::sync(&mut data.state);
             // An output-management `apply` that never took effect fails.

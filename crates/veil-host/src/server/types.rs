@@ -404,6 +404,8 @@ pub struct State {
     pub(crate) output_power: super::output_power::OutputPowerState,
     /// `xdg-toplevel-drag` objects and the drag in progress (see `toplevel_drag`).
     pub(crate) toplevel_drag: super::toplevel_drag::ToplevelDragState,
+    /// `wlr-input-inhibitor` (see `input_inhibitor`).
+    pub(crate) input_inhibitor: super::input_inhibitor::InputInhibitorState,
     /// Icons windows set through `xdg_toplevel_icon_v1`, by surface id.
     pub toplevel_icons: super::toplevel_icon::ToplevelIcons,
     /// `wlr-foreign-toplevel-management`: what taskbar clients were told about each window.
