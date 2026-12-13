@@ -140,6 +140,7 @@ pub(crate) use foreign_toplevel::{render_window, surface_for_identifier, window_
 mod frame_sync;
 mod gamma_control;
 mod handlers;
+mod output_power;
 #[allow(unused_imports)]
 pub use handlers::*;
 mod selection;
@@ -518,6 +519,7 @@ pub fn run(
         screencopy: crate::screencopy::Screencopy::new(&dh),
         image_capture: crate::image_capture::ImageCapture::new(&dh),
         frame_sync: frame_sync::FrameSync::new(&dh),
+        output_power: output_power::OutputPowerState::new(&dh),
         toplevel_icons: toplevel_icon::ToplevelIcons::new(&dh),
         foreign_toplevel: foreign_toplevel::ForeignToplevelState::new(&dh),
         ext_workspace: ext_workspace::ExtWorkspaceState::new(&dh),
@@ -864,6 +866,7 @@ pub fn run(
             // Taskbar window list (wlr-foreign-toplevel): diff + notify. Cheap,
             // throttled, and a no-op while no client has the manager bound.
             foreign_toplevel::sync(&mut data.state);
+            output_power::sync(&mut data.state);
             // Workspace list (ext-workspace-v1): same diff-and-notify idea.
             ext_workspace::sync(&mut data.state);
             // An output-management `apply` that never took effect fails.
