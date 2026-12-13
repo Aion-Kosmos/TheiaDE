@@ -20,6 +20,7 @@ pub mod detile;
 pub mod float;
 pub mod font5x7;
 pub mod idle_notify;
+pub mod image_capture;
 pub mod input;
 pub mod input_backend;
 pub mod ipc;

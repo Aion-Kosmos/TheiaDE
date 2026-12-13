@@ -606,11 +606,33 @@ pub(super) fn blit_subtree(
                 (parent_origin.0 + loc.x, parent_origin.1 + loc.y)
             };
             if let Some(buf) = cache.get(&surface.id()) {
-                blit(back, back_w, back_h, buf, here.0, here.1, clip);
+                // `blit_with_global_alpha` is plain `blit` at 1.0.
+                blit_with_global_alpha(
+                    back,
+                    back_w,
+                    back_h,
+                    buf,
+                    here.0,
+                    here.1,
+                    clip,
+                    surface_alpha(states),
+                );
             }
             TraversalAction::DoChildren(here)
         },
         |_, _, _| {},
         |_, _, _| true,
     );
+}
+
+/// `wp_alpha_modifier_v1`: this surface's own multiplier, 1.0 when unset. It
+/// scales only the surface it was set on, never its subsurfaces, so the tree
+/// walks read it per surface instead of carrying it down.
+pub(super) fn surface_alpha(states: &smithay::wayland::compositor::SurfaceData) -> f32 {
+    states
+        .cached_state
+        .get::<smithay::wayland::alpha_modifier::AlphaModifierSurfaceCachedState>()
+        .current()
+        .multiplier_f32()
+        .unwrap_or(1.0)
 }

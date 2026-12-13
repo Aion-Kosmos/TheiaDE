@@ -643,7 +643,16 @@ pub(super) fn blit_with_global_alpha_subtree(
                 (parent_origin.0 + loc.x, parent_origin.1 + loc.y)
             };
             if let Some(buf) = cache.get(&surf.id()) {
-                blit_with_global_alpha(back, w, h, buf, here.0, here.1, clip, alpha);
+                blit_with_global_alpha(
+                    back,
+                    w,
+                    h,
+                    buf,
+                    here.0,
+                    here.1,
+                    clip,
+                    alpha * surface_alpha(states),
+                );
             }
             TraversalAction::DoChildren(here)
         },

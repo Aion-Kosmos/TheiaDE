@@ -373,6 +373,9 @@ impl CompositorHandler for State {
             }
         }
 
+        // xdg_toplevel_icon: snapshot a freshly committed icon.
+        toplevel_icon::on_commit(self, surface);
+
         // Let PopupManager update its internal book-keeping.
         self.popups.commit(surface);
 
@@ -409,6 +412,7 @@ impl CompositorHandler for State {
 
     fn destroyed(&mut self, surface: &WlSurface) {
         let id = surface.id();
+        self.toplevel_icons.forget(&id);
         self.layer_rects.remove(&id);
         if self.layer_dying.contains_key(&id) {
             // A destroyed layer surface still fading out: its last buffer is
