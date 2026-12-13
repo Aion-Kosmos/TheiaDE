@@ -397,6 +397,8 @@ pub struct State {
     pub(crate) image_capture: crate::image_capture::ImageCapture,
     /// `wp_fifo` / `wp_commit_timing` globals and their release sweep (see `frame_sync`).
     pub(crate) frame_sync: super::frame_sync::FrameSync,
+    /// `wlr-output-power-management` controls (see `output_power`).
+    pub(crate) output_power: super::output_power::OutputPowerState,
     /// Icons windows set through `xdg_toplevel_icon_v1`, by surface id.
     pub toplevel_icons: super::toplevel_icon::ToplevelIcons,
     /// `wlr-foreign-toplevel-management`: what taskbar clients were told about each window.
