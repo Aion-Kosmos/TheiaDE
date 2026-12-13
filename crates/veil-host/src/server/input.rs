@@ -26,7 +26,7 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
 
     // Locked: the lock screen takes the keyboard only. Pointer, buttons and
     // scroll reach nobody (no window, bar or layer is shown to aim at).
-    if state.lock.is_active()
+    if (state.lock.is_active() || input_inhibitor::active(state))
         && matches!(
             cmd,
             InputCmd::PointerMotionAbs { .. }
@@ -65,7 +65,8 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                     // to the keyboard focus, which is the lock surface.
                     // (VT switching is handled below this layer, in the evdev
                     // reader, and stays available.)
-                    if st.lock.is_active() {
+                    // An input inhibitor holds the keyboard the same way.
+                    if st.lock.is_active() || input_inhibitor::active(st) {
                         return FilterResult::Forward;
                     }
                     // Launcher modal: swallow ALL key input while it's open
