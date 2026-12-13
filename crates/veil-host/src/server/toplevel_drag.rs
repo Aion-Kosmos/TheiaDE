@@ -11,9 +11,11 @@
 //!   (`motion`, called from the input path alongside the normal DnD flow).
 //! - The window is skipped by pointer hit-testing while attached, so it never
 //!   becomes the drop target of its own drag.
-//! - When the drag ends (drop or cancel) the window stays where it is, as a
-//!   floating window, which is what "as if a move ended" asks for. Clients
-//!   delete the window themselves when a drag is cancelled or re-docked.
+//! - When the drag ends the window is handed back to the layout: dropped on
+//!   nothing (not accepted by any target) it pops out as a normal tiled
+//!   window; dropped on a window that accepts it (a browser docking the tab
+//!   into another window) it is left alone, since the client closes it
+//!   itself. A window that was already floating before the drag stays so.
 //!
 //! The offset is taken as where the pointer sits inside the window geometry,
 //! so the window origin is `pointer - offset`. The protocol calls it a hint.
@@ -41,6 +43,8 @@ pub struct ToplevelDragState {
     /// The source of the drag in progress, if a toplevel drag object exists
     /// for it.
     active: Option<WlDataSource>,
+    /// The window we floated for the drag, and whether it floated before.
+    restore: Option<(WlSurface, bool)>,
 }
 
 impl ToplevelDragState {
@@ -49,6 +53,7 @@ impl ToplevelDragState {
         Self {
             entries: Vec::new(),
             active: None,
+            restore: None,
         }
     }
 
@@ -98,6 +103,10 @@ fn prepare(state: &mut State) {
         },
         area,
     );
+    let was_floating = state.toplevels[ti].floating;
+    if state.toplevel_drag.restore.as_ref().map(|(s, _)| s) != Some(&surface) {
+        state.toplevel_drag.restore = Some((surface.clone(), was_floating));
+    }
     let tl = &mut state.toplevels[ti];
     tl.floating = true;
     tl.float_checked = true;
@@ -154,10 +163,32 @@ pub(super) fn started(state: &mut State, source: Option<WlDataSource>) {
     }
 }
 
-/// `ClientDndGrabHandler::dropped` (a cancel arrives here too): the window
-/// stays where the pointer left it.
-pub(super) fn ended(state: &mut State) {
+/// `ClientDndGrabHandler::dropped` (a cancel arrives here too). `validated`:
+/// a target accepted the drop.
+///
+/// Not accepted: the client keeps the window, so it joins the layout as a
+/// tiled window next to the others and takes focus. Accepted: the client
+/// moves its content elsewhere and closes the window; leave it alone.
+pub(super) fn ended(state: &mut State, validated: bool) {
     state.toplevel_drag.active = None;
+    let Some((surface, was_floating)) = state.toplevel_drag.restore.take() else {
+        return;
+    };
+    tracing::info!("[toplevel-drag] ended: validated={validated} was_floating={was_floating}");
+    if validated || was_floating {
+        return;
+    }
+    let Some(ti) = window_index(state, &surface) else {
+        return;
+    };
+    let idx = state.toplevels[ti].monitor;
+    state.toplevels[ti].floating = false;
+    relayout_monitor(state, idx);
+    if let Some(pos) = live_position(state, ti) {
+        state.monitors[idx].layout.focused = pos;
+    }
+    refocus_keyboard(state);
+    mark_dirty_full(state);
 }
 
 impl GlobalDispatch<XdgToplevelDragManagerV1, (), State> for State {

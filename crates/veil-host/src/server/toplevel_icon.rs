@@ -1,15 +1,27 @@
 //! `xdg_toplevel_icon_v1`: windows hand us an icon, by theme name and/or as
-//! shm pixels. Smithay keeps the double-buffered state on the surface; this
-//! snapshots it into `State::toplevel_icons` when the commit that set it is
-//! applied, so the shell side can read an icon without touching protocol
-//! objects, and the pixels outlive the client's `wl_buffer`.
+//! shm pixels, kept in `State::toplevel_icons` for the shell side to read
+//! without touching protocol objects.
+//!
+//! Hand-written on the `wayland-protocols` bindings instead of Smithay's
+//! `xdg_toplevel_icon`: Smithay holds the client's `wl_buffer` for the life of
+//! the icon object and kills the client (`no_buffer`) if the buffer is
+//! destroyed first. Chromium, Electron and Qt destroy it first, so with
+//! Smithay's version every one of them was disconnected at startup ("Fatal
+//! wayland communication error: Broken pipe"). Here the pixels are copied the
+//! moment `add_buffer` arrives, so buffer and icon objects can go in either
+//! order.
+//!
+//! The icon applies at `set_icon`, not at the next commit; nothing here draws
+//! it, so the difference is invisible.
 
 use super::*;
 use smithay::wayland::shm::with_buffer_contents;
-use smithay::wayland::xdg_toplevel_icon::{
-    ToplevelIconCachedState, XdgToplevelIconHandler, XdgToplevelIconManager,
+use std::sync::Mutex;
+use wayland_protocols::xdg::toplevel_icon::v1::server::{
+    xdg_toplevel_icon_manager_v1::{self, XdgToplevelIconManagerV1},
+    xdg_toplevel_icon_v1::{self, XdgToplevelIconV1},
 };
-use std::collections::HashSet;
+use wayland_server::{Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New};
 
 /// Edge sizes (px) announced to clients as the ones we would like.
 const ICON_SIZES: [i32; 5] = [16, 24, 32, 48, 64];
@@ -27,94 +39,176 @@ pub struct IconPixels {
 pub struct ToplevelIcon {
     /// Icon-theme name (`xdg_toplevel_icon_v1.set_name`).
     pub name: Option<String>,
-    /// The largest shm buffer the client added.
+    /// The largest buffer the client added.
     pub pixels: Option<IconPixels>,
 }
 
 pub struct ToplevelIcons {
-    _manager: XdgToplevelIconManager,
     pub icons: HashMap<ObjectId, ToplevelIcon>,
-    /// Surfaces with a `set_icon` that has not been committed yet.
-    pending: HashSet<ObjectId>,
 }
 
 impl ToplevelIcons {
     pub fn new(dh: &DisplayHandle) -> Self {
-        let mut manager = XdgToplevelIconManager::new::<State>(dh);
-        for size in ICON_SIZES {
-            manager.add_icon_size(size);
-        }
+        dh.create_global::<State, XdgToplevelIconManagerV1, ()>(1, ());
         Self {
-            _manager: manager,
             icons: HashMap::new(),
-            pending: HashSet::new(),
         }
     }
 
     /// The window is gone: forget its icon.
     pub fn forget(&mut self, id: &ObjectId) {
         self.icons.remove(id);
-        self.pending.remove(id);
     }
 }
 
-smithay::delegate_xdg_toplevel_icon!(State);
+/// Per `xdg_toplevel_icon_v1` object: collected until `set_icon`.
+#[derive(Default)]
+pub struct IconData {
+    inner: Mutex<IconInner>,
+}
 
-impl XdgToplevelIconHandler for State {
-    fn set_icon(&mut self, _toplevel: xdg_toplevel::XdgToplevel, wl_surface: WlSurface) {
-        self.toplevel_icons.pending.insert(wl_surface.id());
+#[derive(Default)]
+struct IconInner {
+    name: Option<String>,
+    /// Copy of the largest buffer added so far.
+    best: Option<IconPixels>,
+    /// Assigned to a toplevel: no more changes allowed.
+    immutable: bool,
+}
+
+impl GlobalDispatch<XdgToplevelIconManagerV1, (), State> for State {
+    fn bind(
+        _state: &mut State,
+        _dh: &DisplayHandle,
+        _client: &Client,
+        resource: New<XdgToplevelIconManagerV1>,
+        (): &(),
+        data_init: &mut DataInit<'_, State>,
+    ) {
+        let manager = data_init.init(resource, ());
+        for size in ICON_SIZES {
+            manager.icon_size(size);
+        }
+        manager.done();
     }
 }
 
-/// The largest usable shm buffer among `buffers`.
-fn largest_pixels(buffers: &[(wl_buffer::WlBuffer, i32)]) -> Option<IconPixels> {
-    let mut best: Option<IconPixels> = None;
-    for (buffer, _scale) in buffers {
-        let mut rgba = Vec::new();
-        let dims = with_buffer_contents(buffer, |ptr, len, data| {
-            if !(1..=MAX_ICON_SIDE).contains(&data.width)
-                || !(1..=MAX_ICON_SIDE).contains(&data.height)
-            {
-                return None;
+impl Dispatch<XdgToplevelIconManagerV1, (), State> for State {
+    fn request(
+        state: &mut State,
+        _client: &Client,
+        _manager: &XdgToplevelIconManagerV1,
+        request: xdg_toplevel_icon_manager_v1::Request,
+        (): &(),
+        _dh: &DisplayHandle,
+        data_init: &mut DataInit<'_, State>,
+    ) {
+        match request {
+            xdg_toplevel_icon_manager_v1::Request::CreateIcon { id } => {
+                data_init.init(id, IconData::default());
             }
-            // SAFETY: `ptr..ptr + len` is the mapped shm pool smithay hands
-            // us for exactly this call.
-            let raw = unsafe { std::slice::from_raw_parts(ptr, len) };
-            shm_to_rgba_into(raw, &data, &mut rgba)
-        })
-        .ok()
-        .flatten();
-        if let Some((w, h)) = dims {
-            if best.as_ref().is_none_or(|b| w * h > b.w * b.h) {
-                best = Some(IconPixels { w, h, rgba });
+            xdg_toplevel_icon_manager_v1::Request::SetIcon { toplevel, icon } => {
+                let Some(surface) = state.toplevels.iter().find_map(|w| match &w.surface {
+                    WindowSurface::Xdg(t) if *t.xdg_toplevel() == toplevel => {
+                        Some(t.wl_surface().clone())
+                    }
+                    _ => None,
+                }) else {
+                    return;
+                };
+                let id = surface.id();
+                let Some(icon) = icon else {
+                    state.toplevel_icons.icons.remove(&id);
+                    return;
+                };
+                let Some(data) = icon.data::<IconData>() else {
+                    return;
+                };
+                let mut inner = data.inner.lock().unwrap();
+                inner.immutable = true;
+                if inner.name.is_none() && inner.best.is_none() {
+                    state.toplevel_icons.icons.remove(&id);
+                } else {
+                    let icon = ToplevelIcon {
+                        name: inner.name.clone(),
+                        pixels: inner.best.as_ref().map(|p| IconPixels {
+                            w: p.w,
+                            h: p.h,
+                            rgba: p.rgba.clone(),
+                        }),
+                    };
+                    state.toplevel_icons.icons.insert(id, icon);
+                }
             }
+            _ => {}
         }
     }
-    best
 }
 
-/// Called from `CompositorHandler::commit` for every commit. Cheap unless the
-/// surface had a `set_icon` since its last commit.
-pub(super) fn on_commit(state: &mut State, surface: &WlSurface) {
-    let id = surface.id();
-    if !state.toplevel_icons.pending.remove(&id) {
-        return;
-    }
-    let (name, buffers) = with_states(surface, |states| {
-        let mut cached = states.cached_state.get::<ToplevelIconCachedState>();
-        let current = cached.current();
-        (
-            current.icon_name().map(str::to_owned),
-            current.buffers().to_vec(),
-        )
-    });
-    let pixels = largest_pixels(&buffers);
-    if name.is_none() && pixels.is_none() {
-        state.toplevel_icons.icons.remove(&id);
-    } else {
-        state
-            .toplevel_icons
-            .icons
-            .insert(id, ToplevelIcon { name, pixels });
+impl Dispatch<XdgToplevelIconV1, IconData, State> for State {
+    fn request(
+        _state: &mut State,
+        _client: &Client,
+        icon: &XdgToplevelIconV1,
+        request: xdg_toplevel_icon_v1::Request,
+        data: &IconData,
+        _dh: &DisplayHandle,
+        _data_init: &mut DataInit<'_, State>,
+    ) {
+        let immutable = || {
+            icon.post_error(
+                xdg_toplevel_icon_v1::Error::Immutable,
+                "the icon was already assigned to a toplevel",
+            );
+        };
+        match request {
+            xdg_toplevel_icon_v1::Request::SetName { icon_name } => {
+                let mut inner = data.inner.lock().unwrap();
+                if inner.immutable {
+                    drop(inner);
+                    immutable();
+                } else {
+                    inner.name = Some(icon_name);
+                }
+            }
+            xdg_toplevel_icon_v1::Request::AddBuffer { buffer, .. } => {
+                if data.inner.lock().unwrap().immutable {
+                    immutable();
+                    return;
+                }
+                let mut rgba = Vec::new();
+                // Copy now: the client may destroy the buffer at any point.
+                let read = with_buffer_contents(&buffer, |ptr, len, d| {
+                    if d.width != d.height {
+                        return Err("the wl_buffer must be a square");
+                    }
+                    if !(1..=MAX_ICON_SIDE).contains(&d.width) {
+                        // Not an error, just not worth keeping.
+                        return Ok(None);
+                    }
+                    // SAFETY: `ptr..ptr + len` is the mapped shm pool that
+                    // smithay hands us for exactly this call.
+                    let raw = unsafe { std::slice::from_raw_parts(ptr, len) };
+                    Ok(shm_to_rgba_into(raw, &d, &mut rgba))
+                });
+                match read {
+                    Err(_) => icon.post_error(
+                        xdg_toplevel_icon_v1::Error::InvalidBuffer,
+                        "the wl_buffer must be backed by wl_shm",
+                    ),
+                    Ok(Err(why)) => {
+                        icon.post_error(xdg_toplevel_icon_v1::Error::InvalidBuffer, why);
+                    }
+                    Ok(Ok(Some((w, h)))) => {
+                        let mut inner = data.inner.lock().unwrap();
+                        if inner.best.as_ref().is_none_or(|b| w * h > b.w * b.h) {
+                            inner.best = Some(IconPixels { w, h, rgba });
+                        }
+                    }
+                    Ok(Ok(None)) => {}
+                }
+            }
+            _ => {}
+        }
     }
 }

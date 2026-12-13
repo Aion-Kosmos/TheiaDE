@@ -376,9 +376,6 @@ impl CompositorHandler for State {
         // ext-image-copy-capture: window captures follow commits.
         crate::image_capture::on_commit(self, surface);
 
-        // xdg_toplevel_icon: snapshot a freshly committed icon.
-        toplevel_icon::on_commit(self, surface);
-
         // Let PopupManager update its internal book-keeping.
         self.popups.commit(surface);
 
