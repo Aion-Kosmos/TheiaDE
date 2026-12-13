@@ -136,6 +136,7 @@ pub use types::*;
 mod data_control;
 mod ext_workspace;
 mod foreign_toplevel;
+pub(crate) use foreign_toplevel::{render_window, surface_for_identifier, window_rect};
 mod frame_sync;
 mod gamma_control;
 mod handlers;
