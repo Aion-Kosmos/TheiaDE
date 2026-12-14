@@ -1,0 +1,58 @@
+# Maintainer: TheHolyVeil <viewerofall>
+#
+# Veil, the full desktop: compositor plus shell (bar, launcher, notifications,
+# OSD, settings, lock screen, polkit agent). For the compositor alone see
+# veil-bare-git; the two install side by side and show up as two sessions.
+pkgname=veil-git
+pkgver=4.34.4.r11.gef9b4b8
+pkgrel=1
+pkgdesc='Veil Wayland compositor and desktop shell'
+arch=('x86_64')
+url='https://github.com/TheHolyVeil/veilTDC'
+# TODO(before publishing): the repository has no LICENSE file yet; set this to
+# the real license and ship the file.
+license=('custom')
+depends=('libdrm' 'mesa' 'seatd' 'systemd-libs' 'libxkbcommon' 'expat' 'pam')
+makedepends=('git' 'rust' 'pkgconf')
+optdepends=(
+  'xdg-desktop-portal: file choosers and screen sharing'
+  'xdg-desktop-portal-gtk: file chooser and app chooser'
+  'xdg-desktop-portal-wlr: screen sharing and screenshots'
+  'pipewire: audio and screen sharing'
+  'wireplumber: audio session manager'
+  'polkit: privilege prompts'
+  'xorg-xwayland: X11 application support'
+  'ttf-jetbrains-mono-nerd: bar and shell icons'
+)
+provides=("veil=${pkgver}")
+conflicts=('veil')
+source=("${pkgname}::git+${url}.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "${pkgname}"
+  git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+prepare() {
+  cd "${pkgname}"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${pkgname}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --release --frozen -p veil
+}
+
+package() {
+  cd "${pkgname}"
+  install -Dm755 target/release/veil "${pkgdir}/usr/bin/veil"
+  install -Dm755 dist/veil-session "${pkgdir}/usr/bin/veil-session"
+  install -Dm644 dist/veil.desktop "${pkgdir}/usr/share/wayland-sessions/veil.desktop"
+  install -Dm644 dist/veil-portals.conf \
+    "${pkgdir}/usr/share/xdg-desktop-portal/veil-portals.conf"
+  install -Dm644 dist/PACKAGES.md "${pkgdir}/usr/share/doc/${pkgname}/PACKAGES.md"
+}

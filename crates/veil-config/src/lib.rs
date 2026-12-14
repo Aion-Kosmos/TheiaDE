@@ -107,7 +107,22 @@ pub struct VeilConfig {
 }
 
 impl Default for VeilConfig {
+    /// The defaults. In the bare build the compositor's own extras start OFF
+    /// and only the launcher is on: a user opts in to the bar, the power menu
+    /// and the OSD (`[bar] enabled`, `[components] power`, `[osd] enabled`).
     fn default() -> Self {
+        let mut cfg = Self::full_defaults();
+        if is_bare() {
+            cfg.bar.enabled = false;
+            cfg.components.power = false;
+            cfg.osd.enabled = false;
+        }
+        cfg
+    }
+}
+
+impl VeilConfig {
+    fn full_defaults() -> Self {
         Self {
             quality: Quality::Auto,
             // 0 = match the display (so a 180 Hz panel is not capped to 60).

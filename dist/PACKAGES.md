@@ -75,5 +75,11 @@ sudo dist/install-bare.sh
 Pick "Veil (bare)" at login. Its config is `~/.config/veil-bare/config.toml`,
 written on first run with a terminal bind (Super+Enter), and the keybind list
 opens once by itself (Super+/ shows it again). The keys are the same as in
-the full `veil` config; the compositor's own launcher (Super+D) and power menu
-(Super+P) are included. Autostart your bar with `autostart = ["waybar"]`.
+the full `veil` config. Only the compositor's own launcher (Super+D) starts
+on; the built-in bar, power menu (Super+P) and OSD are opt-in in the starter
+config (`[bar] enabled`, `[components] power`, `[osd] enabled`). Autostart
+your own bar with `autostart = ["waybar"]`.
+
+On Arch: `veil-git` (the full desktop) and `veil-bare-git` (compositor only)
+have PKGBUILDs in `dist/aur/`. Both can be installed; each adds its own
+session entry.
