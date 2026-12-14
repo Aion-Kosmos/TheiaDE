@@ -286,9 +286,10 @@ impl SettingsApp {
         let font_cfg = font.cloned().unwrap_or_default();
         let (jobs, results) = system::spawn_worker();
         let (bt_jobs, bt_results) = crate::bluetooth::spawn_worker();
+        let tabs = model::tabs_for(cfg.lite_mode);
         Self {
             cfg,
-            tabs: model::tabs(),
+            tabs,
             tab: 0,
             sel: 0,
             scroll: 0,
@@ -322,6 +323,18 @@ impl SettingsApp {
             results,
             bt_results,
         }
+    }
+
+    /// Show or hide the Components tab to match `lite_mode`, keeping the open
+    /// tab. Called after every save, since toggling modular mode is a save.
+    fn sync_tabs(&mut self) {
+        let want = model::tabs_for(self.cfg.lite_mode);
+        if want.len() == self.tabs.len() {
+            return;
+        }
+        let open = self.tabs[self.tab].name;
+        self.tabs = want;
+        self.tab = self.tabs.iter().position(|t| t.name == open).unwrap_or(0);
     }
 
     pub fn prewarm(&mut self) {

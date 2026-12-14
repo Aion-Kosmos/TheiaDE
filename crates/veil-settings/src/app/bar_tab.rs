@@ -55,6 +55,7 @@ impl SettingsApp {
         match (self.sender)(args) {
             Ok(reply) => {
                 self.cfg = (self.loader)();
+                self.sync_tabs();
                 let shadow = reply
                     .as_ref()
                     .and_then(|r| r.get("shadowed_by"))
