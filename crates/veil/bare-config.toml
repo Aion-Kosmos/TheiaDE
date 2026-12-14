@@ -1,0 +1,49 @@
+# veil-bare configuration: the Veil compositor without the shell.
+#
+# This file is ~/.config/veil-bare/config.toml. It uses the same keys as the
+# full `veil` config (the keybind palette is identical); only the shell parts
+# (bar, notifications, settings app, lock screen) are not in this build.
+#
+# Press <mod_key> + / at any time to see every keybind. Top-level keys must
+# come before the first [table] header.
+
+quality = "auto"            # auto | kitty | pixel | pixel256 | pixel16 | ascii | ascii_edge
+fps = 0                     # frame rate cap; 0 = match the display
+theme = "default"           # default | nord | dracula | catppuccin | gruvbox | everforest | tokyonight | solarized | rosepine | monokai | onedark | deepsage | wallpaper
+default_layout = "dwindle"  # dwindle | scroller
+
+# Programs to start with the session. Bare has no bar or notification daemon:
+# bring your own, e.g. waybar, mako, dunst, or DankMaterialShell.
+# autostart = ["waybar", "mako"]
+
+[keybinds]
+mod_key = "super"           # shift | ctrl | alt | super (alt works best when nested in a terminal)
+focus_left = "m"
+focus_right = "."
+focus_up = "k"
+focus_down = "j"
+swap = "s"
+rotate = "r"
+close = "q"
+resize_grow = "="
+resize_shrink = "-"
+toggle_layout = "w"
+toggle_floating = "n"
+reload_config = ";"
+wallpaper_chooser = "y"
+volume_up = "["
+volume_down = "]"
+
+# <mod_key> + key starts the program. Built in on top of these:
+#   <mod_key>+D  application launcher      <mod_key>+P  power menu
+#   <mod_key>+/  this list of keybinds     Alt+Tab      cycle windows
+apps = [
+    ["enter", "@TERMINAL@"],
+]
+
+[idle]
+enabled = true
+lock_timeout = 0            # veil-bare has no lock screen; run hyprlock/gtklock/swaylock yourself
+dpms_timeout = 600          # seconds until the display blanks (0 = never)
+suspend_timeout = 0         # seconds until auto-suspend (0 = never)
+lid_action = "suspend"      # nothing | suspend

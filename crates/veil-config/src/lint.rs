@@ -171,7 +171,7 @@ pub(super) fn lint_config(root: &Table) -> Vec<String> {
         .get("lite_mode")
         .and_then(toml::Value::as_bool)
         .unwrap_or(false);
-    if !lite {
+    if !lite && !crate::is_bare() {
         for name in ["bar", "notify", "osd", "polkit"] {
             let off = tbl(root, name)
                 .and_then(|t| t.get("shell"))

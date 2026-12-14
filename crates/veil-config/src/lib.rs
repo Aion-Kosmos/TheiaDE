@@ -179,7 +179,33 @@ impl VeilConfig {
     }
 }
 
-/// Canonical config directory `$XDG_CONFIG_HOME/veil` or `~/.config/veil`.
+static BARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Mark this process as the `veil-bare` build (compositor only, no shell
+/// components). Call once, first thing in `main`. It changes three things:
+/// the config lives in `veil-bare` directories instead of `veil`, every
+/// shell component is off whatever the file says, and `lite_mode` means
+/// nothing (there is no shell to modularise).
+pub fn set_bare(on: bool) {
+    BARE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Is this the `veil-bare` build? See `set_bare`.
+pub fn is_bare() -> bool {
+    BARE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The directory name config lives under: `veil`, or `veil-bare`.
+fn app_dir() -> &'static str {
+    if is_bare() {
+        "veil-bare"
+    } else {
+        "veil"
+    }
+}
+
+/// Canonical config directory `$XDG_CONFIG_HOME/veil` or `~/.config/veil`
+/// (`veil-bare` in the bare build).
 fn dirs_config() -> std::path::PathBuf {
     std::env::var("XDG_CONFIG_HOME")
         .map_or_else(
@@ -189,7 +215,7 @@ fn dirs_config() -> std::path::PathBuf {
             },
             std::path::PathBuf::from,
         )
-        .join("veil")
+        .join(app_dir())
 }
 
 /// Resolve the canonical config file path. Precedence:
@@ -201,8 +227,12 @@ pub fn config_path() -> Option<std::path::PathBuf> {
     [
         std::path::PathBuf::from("config.toml"),
         dirs_config().join("config.toml"),
-        std::path::PathBuf::from("/etc/veil/config.toml"),
-        std::path::PathBuf::from("/usr/share/veil-host/config.toml"),
+        std::path::PathBuf::from(format!("/etc/{}/config.toml", app_dir())),
+        std::path::PathBuf::from(if is_bare() {
+            "/usr/share/veil-bare/config.toml"
+        } else {
+            "/usr/share/veil-host/config.toml"
+        }),
     ]
     .into_iter()
     .find(|p| p.exists())
@@ -224,6 +254,16 @@ pub fn try_load(path: &Path) -> Result<VeilConfig, String> {
         Err(e) => return Err(format!("Read error: {e}")),
     };
     parse_config(&src)
+}
+
+/// Warnings `parse_config` would print for `src` (unknown keys, ignored
+/// switches, ...), as strings. Empty for a clean file; a syntax error is
+/// returned as the only entry.
+pub fn lint_source(src: &str) -> Vec<String> {
+    match src.parse::<Table>() {
+        Ok(root) => lint_config(&root),
+        Err(e) => vec![format!("{e}")],
+    }
 }
 
 /// Parse config text. A syntax error is an `Err` (with line and column from
@@ -313,7 +353,17 @@ impl VeilConfig {
     /// Outside lite mode every component runs: the per-component switches
     /// only count when `lite_mode` is on.
     fn apply_lite_gate(&mut self) {
-        if !self.lite_mode {
+        if is_bare() {
+            // No shell in this build: nothing to run, and `lite_mode` has no
+            // meaning. The launcher and power menu stay (the compositor draws
+            // them itself); the settings app and lock screen are shell parts.
+            self.bar.shell = false;
+            self.notify.shell = false;
+            self.osd.shell = false;
+            self.polkit.shell = false;
+            self.components.settings = false;
+            self.components.lock = false;
+        } else if !self.lite_mode {
             self.bar.shell = true;
             self.notify.shell = true;
             self.osd.shell = true;

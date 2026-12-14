@@ -563,7 +563,8 @@ pub fn run(
         xwm: None,
         xwayland_shell_state,
         keybinds,
-        show_help: false,
+        // `veil-bare` sets this on its first run so the keybinds greet a new user.
+        show_help: std::env::var_os("VEIL_SHOW_HELP").is_some(),
         background: [background[0], background[1], background[2], 255],
         palette: crate::palette::initial_tokens(theme_name, &theme),
         theme,

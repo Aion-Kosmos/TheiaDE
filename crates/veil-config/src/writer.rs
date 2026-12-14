@@ -74,7 +74,8 @@ pub struct Report {
     pub shadowed_by: Option<PathBuf>,
 }
 
-/// `$XDG_CONFIG_HOME/veil/config.toml`: the file settings are written to.
+/// `$XDG_CONFIG_HOME/veil/config.toml` (`veil-bare` in the bare build): the
+/// file settings are written to.
 pub fn user_config_path() -> PathBuf {
     crate::dirs_config().join("config.toml")
 }

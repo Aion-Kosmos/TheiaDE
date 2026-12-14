@@ -30,9 +30,12 @@ apps = [
 
 Veil runs its own PolicyKit agent for password prompts. If you use another
 agent (DankMaterialShell, `polkit-gnome`), turn Veil's off in
-`~/.config/veil/config.toml` (or Settings, General):
+`~/.config/veil/config.toml` (or Settings, Components). Components can only
+be switched off while modular mode is on, so both keys are needed:
 
 ```toml
+lite_mode = true
+
 [polkit]
 shell = false
 ```
@@ -56,3 +59,21 @@ the right backends are picked:
 
 A veil nested under another compositor leaves the activation environment
 alone; set `VEIL_NO_ENV_EXPORT=1` to opt out in a real session too.
+
+
+## veil-bare: the compositor without the shell
+
+`veil-bare` is the same compositor built without the shell (no bar,
+notifications, settings app or lock screen), for people who bring their own
+(waybar, mako, DankMaterialShell, hyprlock, ...). About a third smaller.
+
+```
+cargo build --release -p veil --no-default-features --bin veil-bare
+sudo dist/install-bare.sh
+```
+
+Pick "Veil (bare)" at login. Its config is `~/.config/veil-bare/config.toml`,
+written on first run with a terminal bind (Super+Enter), and the keybind list
+opens once by itself (Super+/ shows it again). The keys are the same as in
+the full `veil` config; the compositor's own launcher (Super+D) and power menu
+(Super+P) are included. Autostart your bar with `autostart = ["waybar"]`.

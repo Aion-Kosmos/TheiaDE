@@ -8,6 +8,11 @@ description = "Multi-call binary for the Veil desktop shell and compositor"
 name = "veil"
 path = "src/main.rs"
 
+# The compositor without the shell: build with --no-default-features.
+[[bin]]
+name = "veil-bare"
+path = "src/bare.rs"
+
 [dependencies]
 veil-host   = { path = "../veil-host" }
 veil-bar    = { path = "../veil-bar", optional = true }
