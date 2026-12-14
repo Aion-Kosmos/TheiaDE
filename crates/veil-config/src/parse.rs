@@ -110,6 +110,19 @@ pub(super) fn parse_osd(root: &Table, default: &OsdConfig) -> OsdConfig {
     };
     OsdConfig {
         shell: get_bool(ot, "shell", default.shell),
+        enabled: get_bool(ot, "enabled", default.enabled),
+    }
+}
+
+pub(super) fn parse_components(root: &Table, default: &ComponentsConfig) -> ComponentsConfig {
+    let Some(ct) = tbl(root, "components") else {
+        return default.clone();
+    };
+    ComponentsConfig {
+        launch: get_bool(ct, "launch", default.launch),
+        power: get_bool(ct, "power", default.power),
+        settings: get_bool(ct, "settings", default.settings),
+        lock: get_bool(ct, "lock", default.lock),
     }
 }
 

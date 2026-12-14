@@ -148,11 +148,48 @@ pub struct OsdConfig {
     /// Start the supervised `veil shell osd` with the session. Off, or while
     /// it is down, the compositor draws its built-in OSD instead.
     pub shell: bool,
+    /// The whole OSD, built-in fallback included. Off (lite mode only) means
+    /// no on-screen notices at all: volume, brightness, lock keys, shell
+    /// crash warnings.
+    pub enabled: bool,
 }
 
 impl Default for OsdConfig {
     fn default() -> Self {
-        Self { shell: true }
+        Self {
+            shell: true,
+            enabled: true,
+        }
+    }
+}
+
+/// The `[components]` table: the on-demand shell pieces. Each switch turns
+/// the component *and* the compositor's built-in fallback for it off, so the
+/// key does nothing at all. Only honoured with `lite_mode = true`
+/// (`VeilConfig::lite_mode`); otherwise all of it is on. Screenshots have no
+/// switch: they are always available.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentsConfig {
+    /// Application launcher (Alt+D) and its built-in fallback.
+    pub launch: bool,
+    /// Power menu (Alt+P) and its built-in fallback.
+    pub power: bool,
+    /// The settings app (Alt+,).
+    pub settings: bool,
+    /// Veil's own lock screen: idle lock, lid-close lock, `veil ctl lock`.
+    /// Off, Veil never locks by itself; any `ext-session-lock` client you run
+    /// (hyprlock, gtklock, ...) still can.
+    pub lock: bool,
+}
+
+impl Default for ComponentsConfig {
+    fn default() -> Self {
+        Self {
+            launch: true,
+            power: true,
+            settings: true,
+            lock: true,
+        }
     }
 }
 

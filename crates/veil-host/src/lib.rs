@@ -82,6 +82,8 @@ pub struct HostConfig {
     pub bar: veil_config::BarConfig,
     pub notify: veil_config::NotifyConfig,
     pub osd: veil_config::OsdConfig,
+    /// `[components]` — which on-demand shell pieces exist (lite mode).
+    pub components: veil_config::ComponentsConfig,
     /// `[polkit]` — whether to run the supervised authentication agent.
     pub polkit: veil_config::PolkitConfig,
     /// `blur = { ... }` — see `veil_config::BlurConfig`.
@@ -121,6 +123,7 @@ impl Default for HostConfig {
             bar: veil_config::BarConfig::default(),
             notify: veil_config::NotifyConfig::default(),
             osd: veil_config::OsdConfig::default(),
+            components: veil_config::ComponentsConfig::default(),
             polkit: veil_config::PolkitConfig::default(),
             blur: veil_config::BlurConfig::default(),
             idle: veil_config::IdleConfig::default(),
@@ -173,6 +176,7 @@ impl Host {
                     config.bar,
                     config.notify,
                     config.osd,
+                    config.components,
                     config.polkit,
                     config.blur,
                     config.idle,

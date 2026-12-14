@@ -205,7 +205,7 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                             mark_dirty_full(st);
                             return FilterResult::Intercept(());
                         }
-                        if ch == 'd' {
+                        if ch == 'd' && st.components.launch {
                             // The built-in launcher is the fallback: it shows
                             // when the component cannot start, and a second
                             // press closes whichever is open.
@@ -222,7 +222,7 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                             }
                             return FilterResult::Intercept(());
                         }
-                        if ch == ',' {
+                        if ch == ',' && st.components.settings {
                             // Settings. Started by the supervisor on purpose: a
                             // component launched any other way is untrusted, so
                             // its overlay layer and exclusive keyboard are
@@ -241,7 +241,7 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                             }
                             return FilterResult::Intercept(());
                         }
-                        if ch == 'p' {
+                        if ch == 'p' && st.components.power {
                             if st
                                 .supervisor
                                 .toggle_component("power", Instant::now())

@@ -90,6 +90,17 @@ pub(super) fn ipc_command(
                 .ok_or("toggle needs a component name")?;
             // The launcher and power menu are supervised components with the
             // built-in overlays as the fallback. Anything else does not exist yet.
+            let disabled = match name {
+                "launch" => !state.components.launch,
+                "power" => !state.components.power,
+                "settings" => !state.components.settings,
+                _ => false,
+            };
+            if disabled {
+                return Err(format!(
+                    "{name} is turned off (components.{name} = false with lite_mode = true)"
+                ));
+            }
             match name {
                 "launch" => {
                     if state.launcher.is_some() {
@@ -260,7 +271,9 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
     // component cannot start.
     if state.shell_ready && state.launcher_on_ready {
         state.launcher_on_ready = false;
-        if state.supervisor.toggle_component("launch", now).is_err() {
+        if !state.components.launch {
+            // turned off: `veil-host start` opens no launcher
+        } else if state.supervisor.toggle_component("launch", now).is_err() {
             state.launcher = Some(Launcher::new());
             mark_dirty_full(state);
         }

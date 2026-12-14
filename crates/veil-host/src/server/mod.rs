@@ -223,6 +223,7 @@ pub fn run(
     bar: veil_config::BarConfig,
     notify: veil_config::NotifyConfig,
     osd_cfg: veil_config::OsdConfig,
+    components: veil_config::ComponentsConfig,
     polkit_cfg: veil_config::PolkitConfig,
     blur_cfg: veil_config::BlurConfig,
     idle_cfg: veil_config::IdleConfig,
@@ -582,6 +583,7 @@ pub fn run(
         float_defaults: true,
         polkit_started: false,
         osd_cfg,
+        components,
         polkit_cfg,
         blur_cfg,
         idle_cfg,
@@ -680,6 +682,7 @@ pub fn run(
     if let Some(exe) = shell_opts.shell_exe.clone() {
         data.state.supervisor.set_exe(exe);
     }
+    config::apply_components(&mut data.state);
     data.state
         .layer_shell
         .policy

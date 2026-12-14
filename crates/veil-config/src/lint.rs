@@ -2,6 +2,7 @@ use crate::*;
 
 pub(super) const TOP_KEYS: &[&str] = &[
     "lite_mode",
+    "components",
     "quality",
     "fps",
     "clipboard_sync",
@@ -43,7 +44,8 @@ pub(super) const BAR_KEYS: &[&str] = &[
 ];
 pub(super) const WIDGET_KEYS: &[&str] = &["clock", "disk", "weather", "custom"];
 pub(super) const NOTIFY_KEYS: &[&str] = &["shell", "timeout", "max_visible", "dnd_critical"];
-pub(super) const OSD_KEYS: &[&str] = &["shell"];
+pub(super) const OSD_KEYS: &[&str] = &["shell", "enabled"];
+pub(super) const COMPONENTS_KEYS: &[&str] = &["launch", "power", "settings", "lock"];
 pub(super) const POLKIT_KEYS: &[&str] = &["shell"];
 pub(super) const BLUR_KEYS: &[&str] = &["enabled", "radius", "windows", "namespaces"];
 pub(super) const IDLE_KEYS: &[&str] = &[
@@ -181,6 +183,22 @@ pub(super) fn lint_config(root: &Table) -> Vec<String> {
                 ));
             }
         }
+        let off = |t: Option<&Table>, key: &str| {
+            t.and_then(|t| t.get(key)).and_then(toml::Value::as_bool) == Some(false)
+        };
+        for key in COMPONENTS_KEYS {
+            if off(tbl(root, "components"), key) {
+                out.push(format!(
+                    "components.{key} = false is ignored: components can only be turned off with lite_mode = true"
+                ));
+            }
+        }
+        if off(tbl(root, "osd"), "enabled") {
+            out.push(
+                "osd.enabled = false is ignored: components can only be turned off with lite_mode = true"
+                    .to_string(),
+            );
+        }
     }
     for (name, known) in [
         ("font", FONT_KEYS),
@@ -188,6 +206,7 @@ pub(super) fn lint_config(root: &Table) -> Vec<String> {
         ("notify", NOTIFY_KEYS),
         ("windows", WINDOWS_KEYS),
         ("osd", OSD_KEYS),
+        ("components", COMPONENTS_KEYS),
         ("polkit", POLKIT_KEYS),
         ("blur", BLUR_KEYS),
         ("idle", IDLE_KEYS),

@@ -269,6 +269,10 @@ pub fn request(state: &mut State) -> bool {
     if state.lock.is_active() {
         return true;
     }
+    if !state.components.lock {
+        tracing::info!("session-lock: Veil's lock is turned off (components.lock); not locking");
+        return false;
+    }
     if !available(state) {
         tracing::error!("session-lock: no lock client is available; not locking");
         return false;
