@@ -20,7 +20,12 @@ const CONFIG_TAB_ORDER: &[&str] = &[
     "Notifications",
     "Power and lock",
     "General",
+    // Only offered while `lite_mode` is on (see `tabs_for`).
+    COMPONENTS_TAB,
 ];
+
+/// The tab of component switches; hidden until modular mode is on.
+pub const COMPONENTS_TAB: &str = "Components";
 
 /// The config tab the bar-layout editor sits right after.
 const BAR_LAYOUT_AFTER: &str = "Bar";
@@ -70,6 +75,13 @@ impl TabDef {
 /// widget; there is no single row for those) and `wallpaper.path` (the
 /// `wallpaper.paths` row covers it and clears it on save).
 pub fn tabs() -> Vec<TabDef> {
+    tabs_for(true)
+}
+
+/// `tabs()` as the user sees them: the Components tab (which parts of the
+/// shell run) only exists while `lite_mode` is on; off, everything runs and
+/// there is nothing to choose.
+pub fn tabs_for(lite_mode: bool) -> Vec<TabDef> {
     let mut result: Vec<TabDef> = CONFIG_TAB_ORDER
         .iter()
         .map(|name| {
@@ -83,6 +95,7 @@ pub fn tabs() -> Vec<TabDef> {
             }
         })
         .filter(|t| !t.defs().is_empty())
+        .filter(|t| lite_mode || t.name != COMPONENTS_TAB)
         .collect();
 
     // The bar editor sits right after the Bar tab's raw rows.
@@ -573,6 +586,38 @@ mod tests {
 
     fn def(path: &str) -> &'static SettingDef {
         find(path).unwrap_or_else(|| panic!("{path}"))
+    }
+
+    #[test]
+    fn the_components_tab_only_exists_in_modular_mode() {
+        let names = |lite| -> Vec<&'static str> { tabs_for(lite).iter().map(|t| t.name).collect() };
+        assert!(!names(false).contains(&COMPONENTS_TAB));
+        assert!(names(true).contains(&COMPONENTS_TAB));
+        // Everything else is identical either way.
+        let mut on = names(true);
+        on.retain(|n| *n != COMPONENTS_TAB);
+        assert_eq!(on, names(false));
+        // It holds every switch: the four persistent parts, the OSD's full off
+        // switch and the four on-demand ones. Screenshots have none.
+        let tab = tabs_for(true)
+            .into_iter()
+            .find(|t| t.name == COMPONENTS_TAB)
+            .unwrap();
+        let paths: Vec<&str> = tab.defs().iter().map(|d| d.path).collect();
+        for want in [
+            "bar.shell",
+            "notify.shell",
+            "osd.shell",
+            "osd.enabled",
+            "polkit.shell",
+            "components.launch",
+            "components.power",
+            "components.settings",
+            "components.lock",
+        ] {
+            assert!(paths.contains(&want), "{want} missing: {paths:?}");
+        }
+        assert!(!paths.iter().any(|p| p.starts_with("screenshot")));
     }
 
     #[test]

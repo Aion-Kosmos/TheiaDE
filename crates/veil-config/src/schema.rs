@@ -147,6 +147,8 @@ const TAB_BAR_LAYOUT: &str = "Bar layout";
 const TAB_NOTIFY: &str = "Notifications";
 const TAB_POWER: &str = "Power and lock";
 const TAB_GENERAL: &str = "General";
+/// Shown by the settings app only while `lite_mode` is on.
+const TAB_COMPONENTS: &str = "Components";
 /// Edited on its own tab (a list with add/edit/reorder), so in no row list.
 const TAB_STARTUP: &str = "Startup apps";
 
@@ -240,7 +242,7 @@ pub static SETTINGS: &[SettingDef] = &[
     // ── Bar ─────────────────────────────────────────────────────────────────
     def!("bar.enabled", Kind::Bool, TAB_BAR, "Show the bar."),
     def!("bar.position", Kind::Choice(&["top", "bottom"]), TAB_BAR, "Which screen edge the bar sits on."),
-    def!("bar.shell", Kind::Bool, TAB_BAR, "Use the Veil shell bar rather than an external one."),
+    def!("bar.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil shell bar rather than an external one."),
     def!("bar.height", Kind::Int { min: 24, max: 64 }, TAB_BAR, "Bar height in pixels."),
     def!("bar.left", Kind::TextList, TAB_BAR_LAYOUT, "Widgets on the left, in order."),
     def!("bar.center", Kind::TextList, TAB_BAR_LAYOUT, "Widgets in the middle, in order."),
@@ -260,12 +262,12 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     def!("bar.widgets.custom.*.interval", Kind::Int { min: 1, max: 86_400 }, TAB_BAR, "Seconds between runs of the command."),
     // ── Notifications ───────────────────────────────────────────────────────
-    def!("notify.shell", Kind::Bool, TAB_NOTIFY, "Use the Veil notification daemon."),
+    def!("notify.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil notification daemon."),
     def!("notify.timeout", Kind::Int { min: 0, max: 3_600_000 }, TAB_NOTIFY, "Default on-screen time in milliseconds; 0 never expires."),
     def!("notify.max_visible", Kind::Int { min: 1, max: 10 }, TAB_NOTIFY, "How many notifications show at once."),
     def!("notify.dnd_critical", Kind::Bool, TAB_NOTIFY, "Show critical notifications even in do-not-disturb."),
-    def!("polkit.shell", Kind::Bool, TAB_GENERAL, "Use the Veil password prompt for privilege requests. Turn off if another agent (DankMaterialShell, polkit-gnome) handles them."),
-    def!("osd.shell", Kind::Bool, TAB_NOTIFY, "Use the Veil on-screen display for volume and brightness."),
+    def!("polkit.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil password prompt for privilege requests. Turn off if another agent (DankMaterialShell, polkit-gnome) handles them."),
+    def!("osd.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil on-screen display for volume and brightness."),
     // ── Power and lock ──────────────────────────────────────────────────────
     def!("idle.enabled", Kind::Bool, TAB_POWER, "Master switch for the idle timers."),
     def!("idle.lock_timeout", Kind::Int { min: 0, max: 86_400 }, TAB_POWER, "Seconds idle before locking; 0 disables."),
@@ -288,11 +290,11 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("refresh", Kind::Text, TAB_GENERAL, "Display refresh: `preferred`, `max`, or a number of Hz."),
     def!("autostart_xdg", Kind::Bool, TAB_GENERAL, "Also start the apps in ~/.config/autostart and /etc/xdg/autostart that are meant for this desktop (nm-applet, Steam, ...). Applies at the next login; your Startup apps list runs first."),
     def!("lite_mode", Kind::Bool, TAB_GENERAL, "Modular mode: lets you turn individual shell components (bar, notifications, OSD, auth agent) on or off. Off, everything runs."),
-    def!("components.launch", Kind::Bool, TAB_GENERAL, "Application launcher (Alt+D). Off removes the built-in one too. Needs modular mode."),
-    def!("components.power", Kind::Bool, TAB_GENERAL, "Power menu (Alt+P). Off removes the built-in one too. Needs modular mode."),
-    def!("components.settings", Kind::Bool, TAB_GENERAL, "This settings app (Alt+,). Turn it off and you edit config.toml by hand. Needs modular mode."),
-    def!("components.lock", Kind::Bool, TAB_GENERAL, "Veil's lock screen: idle lock and lid-close lock. Off, Veil never locks the session by itself. Needs modular mode."),
-    def!("osd.enabled", Kind::Bool, TAB_NOTIFY, "Show on-screen notices (volume, brightness). Off disables the built-in one too. Needs modular mode."),
+    def!("components.launch", Kind::Bool, TAB_COMPONENTS, "Application launcher (Alt+D). Off removes the built-in one too. Needs modular mode."),
+    def!("components.power", Kind::Bool, TAB_COMPONENTS, "Power menu (Alt+P). Off removes the built-in one too. Needs modular mode."),
+    def!("components.settings", Kind::Bool, TAB_COMPONENTS, "This settings app (Alt+,). Turn it off and you edit config.toml by hand. Needs modular mode."),
+    def!("components.lock", Kind::Bool, TAB_COMPONENTS, "Veil's lock screen: idle lock and lid-close lock. Off, Veil never locks the session by itself. Needs modular mode."),
+    def!("osd.enabled", Kind::Bool, TAB_COMPONENTS, "Show on-screen notices (volume, brightness). Off disables the built-in one too. Needs modular mode."),
     def!("clipboard_sync", Kind::Bool, TAB_GENERAL, "Share the host clipboard with clients. Turn off for privacy."),
     def!("gpu_render", Kind::Bool, TAB_GENERAL, "Use GPU compute shaders for frame encoding."),
     def!("gpu_power", Kind::Choice(&["high", "low"]), TAB_GENERAL, "Which GPU to prefer; `low` picks the integrated one."),

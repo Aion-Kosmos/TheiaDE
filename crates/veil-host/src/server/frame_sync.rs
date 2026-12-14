@@ -24,17 +24,22 @@ use smithay::wayland::commit_timing::{CommitTimerBarrierStateUserData, CommitTim
 use smithay::wayland::fifo::{FifoBarrierCachedState, FifoManagerState};
 
 pub struct FrameSync {
-    _fifo: FifoManagerState,
-    _commit_timing: CommitTimingManagerState,
+    _fifo: Option<FifoManagerState>,
+    _commit_timing: Option<CommitTimingManagerState>,
     /// Last idle sweep, so the 8 ms tick does not walk every surface each time.
     last_sweep: Instant,
 }
 
 impl FrameSync {
+    /// `VEIL_NO_FIFO=1` / `VEIL_NO_COMMIT_TIMING=1` leave the matching global
+    /// out. Both change how clients pace their commits, so these are the
+    /// switches for an A/B when frame rate or CPU use looks off.
     pub fn new(dh: &DisplayHandle) -> Self {
+        let off = |var: &str| std::env::var_os(var).is_some_and(|v| v != "0");
         Self {
-            _fifo: FifoManagerState::new::<State>(dh),
-            _commit_timing: CommitTimingManagerState::new::<State>(dh),
+            _fifo: (!off("VEIL_NO_FIFO")).then(|| FifoManagerState::new::<State>(dh)),
+            _commit_timing: (!off("VEIL_NO_COMMIT_TIMING"))
+                .then(|| CommitTimingManagerState::new::<State>(dh)),
             last_sweep: Instant::now(),
         }
     }
