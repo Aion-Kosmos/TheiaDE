@@ -98,8 +98,40 @@ mod tests {
         // No shell in this build, whatever a user writes.
         assert!(!cfg.bar.shell && !cfg.notify.shell && !cfg.osd.shell && !cfg.polkit.shell);
         assert!(!cfg.components.settings && !cfg.components.lock);
-        // The compositor's own launcher and power menu stay.
-        assert!(cfg.components.launch && cfg.components.power);
+        // The compositor's own launcher is the one extra that starts on.
+        assert!(cfg.components.launch && !cfg.components.power);
+    }
+
+    #[test]
+    fn only_the_launcher_is_on_until_the_user_opts_in() {
+        veil_config::set_bare(true);
+        let starter = STARTER.replace("@TERMINAL@", "foot");
+        // The starter says so explicitly...
+        let cfg = veil_config::parse_config(&starter).unwrap();
+        assert!(cfg.components.launch);
+        assert!(!cfg.bar.enabled && !cfg.components.power && !cfg.osd.enabled);
+        // ...and so do the built-in defaults (no file, or the keys deleted).
+        let bare_default = veil_config::VeilConfig::default();
+        assert!(bare_default.components.launch);
+        assert!(!bare_default.bar.enabled);
+        assert!(!bare_default.components.power && !bare_default.osd.enabled);
+        // Opting in works, with no `lite_mode` and no warning.
+        let on = starter
+            .replace(
+                "enabled = false             # built-in",
+                "enabled = true              # built-in",
+            )
+            .replace("power = false", "power = true")
+            .replace(
+                "enabled = false             # on-screen",
+                "enabled = true              # on-screen",
+            );
+        assert!(veil_config::lint_source(&on).is_empty());
+        let cfg = veil_config::parse_config(&on).unwrap();
+        assert!(cfg.bar.enabled && cfg.components.power && cfg.osd.enabled);
+        // And the launcher can still be switched off.
+        let off = starter.replace("launch = true ", "launch = false");
+        assert!(!veil_config::parse_config(&off).unwrap().components.launch);
     }
 
     #[test]

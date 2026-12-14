@@ -41,6 +41,20 @@ apps = [
     ["enter", "@TERMINAL@"],
 ]
 
+# What veil-bare can draw itself. Only the launcher is on; everything else is
+# opt-in, so it never fights with the bar, notifications or menus you run
+# yourself (waybar, mako, rofi, wlogout, DankMaterialShell, ...). An off switch
+# removes the feature and its keybind completely.
+[bar]
+enabled = false             # built-in status bar: workspaces, clock, app tiles
+
+[components]
+launch = true               # <mod_key>+D application launcher
+power = false               # <mod_key>+P power menu
+
+[osd]
+enabled = false             # on-screen notices: volume, brightness, caps lock
+
 [idle]
 enabled = true
 lock_timeout = 0            # veil-bare has no lock screen; run hyprlock/gtklock/swaylock yourself
