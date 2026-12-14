@@ -188,9 +188,15 @@ const MONO_PATHS: &[&str] = &[
     "/usr/share/fonts/TTF/Inconsolata-Regular.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
 ];
+// Mono variants first: their icons are scaled to fit one cell. The plain
+// variants draw icons about twice as wide as their advance, so they only come
+// after (`fit_advance` stops them overlapping the next character anyway).
 const ICON_PREFS: &[&str] = &[
     "Symbols Nerd Font Mono",
     "Symbols Nerd Font",
+    "JetBrainsMono Nerd Font Mono",
+    "JetBrainsMonoNL Nerd Font Mono",
+    "MesloLGS Nerd Font Mono",
     "JetBrainsMono Nerd Font",
     "JetBrainsMonoNL Nerd Font",
     "MesloLGS Nerd Font",
@@ -198,11 +204,26 @@ const ICON_PREFS: &[&str] = &[
 const ICON_PATHS: &[&str] = &[
     "/usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf",
     "/usr/share/fonts/TTF/SymbolsNerdFont-Regular.ttf",
+    "/usr/share/fonts/TTF/JetBrainsMonoNerdFontMono-Regular.ttf",
+    "/usr/share/fonts/TTF/JetBrainsMonoNLNerdFontMono-Regular.ttf",
     "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
     "/usr/share/fonts/TTF/JetBrainsMonoNLNerdFont-Regular.ttf",
     "/usr/share/fonts/TTF/MesloLGSDZNerdFontPropo-Regular.ttf",
     "/usr/share/fonts/TTF/MesloLGLDZNerdFontMono-Regular.ttf",
 ];
+
+/// Private-use and symbol glyphs (Nerd Font icons) are often drawn wider than
+/// the advance their font gives them, by design, so a terminal can let them
+/// spill into a following blank cell. Here nothing is blank, so the icon would
+/// paint over the next character. An icon claims the room it actually needs.
+fn fit_advance(ch: char, advance: f32, xmin: i32, width: usize) -> f32 {
+    let is_icon = matches!(ch as u32, 0xE000..=0xF8FF | 0xF0000..=0xFFFFD | 0x100000..=0x10FFFD);
+    if is_icon {
+        advance.max(xmin.max(0) as f32 + width as f32)
+    } else {
+        advance
+    }
+}
 
 impl TextSystem {
     /// Production constructor: uses the cached font index right away and
@@ -463,7 +484,10 @@ impl TextSystem {
             return g.advance;
         }
         match self.select_font(ch, role) {
-            Some(font) => font.metrics(ch, size).advance_width,
+            Some(font) => {
+                let m = font.metrics(ch, size);
+                fit_advance(ch, m.advance_width, m.xmin, m.width)
+            }
             None => 6.0 * bitmap_scale(size) as f32,
         }
     }
@@ -521,7 +545,7 @@ impl TextSystem {
                     height: m.height,
                     left: m.xmin,
                     top: m.ymin,
-                    advance: m.advance_width,
+                    advance: fit_advance(ch, m.advance_width, m.xmin, m.width),
                     bitmap,
                     fixed: false,
                 }
@@ -740,6 +764,16 @@ fn over_straight(dst: &mut [u8], color: [u8; 4], alpha: u32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wide_icons_claim_their_full_width_and_text_is_untouched() {
+        // A Nerd Font icon: advance 8, but the glyph is 14 wide.
+        assert_eq!(fit_advance('\u{f2db}', 8.0, 0, 14), 14.0);
+        // An icon that fits keeps its advance.
+        assert_eq!(fit_advance('\u{f2db}', 8.0, 0, 7), 8.0);
+        // Ordinary text never changes, however wide its bitmap.
+        assert_eq!(fit_advance('M', 8.0, 0, 14), 8.0);
+    }
+
     use super::*;
     use fontindex::Entry;
 

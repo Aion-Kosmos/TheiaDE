@@ -489,6 +489,8 @@ pub struct State {
     /// `osd = { ... }` — see `veil_config::OsdConfig`. (`osd` below is the
     /// built-in fallback OSD.)
     pub osd_cfg: veil_config::OsdConfig,
+    /// `[components]`: launcher, power menu, settings and lock switches.
+    pub components: veil_config::ComponentsConfig,
     pub polkit_cfg: veil_config::PolkitConfig,
     /// `blur = { ... }` — see `veil_config::BlurConfig`.
     pub blur_cfg: veil_config::BlurConfig,
@@ -675,6 +677,9 @@ impl State {
         progress: Option<u8>,
         duration: Duration,
     ) {
+        if !self.osd_cfg.enabled {
+            return;
+        }
         let (title, body) = (title.into(), body.into());
         // A connected OSD component draws it; with none listening (starting,
         // restarting, crashed, turned off) the built-in OSD below does, so a

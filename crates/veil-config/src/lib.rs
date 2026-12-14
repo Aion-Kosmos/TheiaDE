@@ -87,6 +87,8 @@ pub struct VeilConfig {
     pub windows: WindowsConfig,
     /// The `[osd]` table — see `OsdConfig`.
     pub osd: OsdConfig,
+    /// The `[components]` table — see `ComponentsConfig`.
+    pub components: ComponentsConfig,
     /// The `[polkit]` table — see `PolkitConfig`.
     pub polkit: PolkitConfig,
     /// The `[blur]` table — see `BlurConfig`.
@@ -131,6 +133,7 @@ impl Default for VeilConfig {
             notify: NotifyConfig::default(),
             windows: WindowsConfig::default(),
             osd: OsdConfig::default(),
+            components: ComponentsConfig::default(),
             polkit: PolkitConfig::default(),
             blur: BlurConfig::default(),
             idle: IdleConfig::default(),
@@ -291,6 +294,7 @@ pub fn parse_config(src: &str) -> Result<VeilConfig, String> {
         notify: parse_notify(&root, &d.notify),
         windows: parse_windows(&root, &d.windows),
         osd: parse_osd(&root, &d.osd),
+        components: parse_components(&root, &d.components),
         polkit: parse_polkit(&root, &d.polkit),
         blur: parse_blur(&root, &d.blur),
         idle: parse_idle(&root, &d.idle),
@@ -313,7 +317,12 @@ impl VeilConfig {
             self.bar.shell = true;
             self.notify.shell = true;
             self.osd.shell = true;
+            self.osd.enabled = true;
             self.polkit.shell = true;
+            self.components = ComponentsConfig::default();
+        } else if !self.osd.enabled {
+            // No OSD at all: do not even start the component.
+            self.osd.shell = false;
         }
     }
 }

@@ -252,6 +252,28 @@ mod app_bind_tests {
     }
 
     #[test]
+    fn on_demand_components_follow_the_same_gate() {
+        let off = "[components]\nlaunch = false\npower = false\nsettings = false\nlock = false\n[osd]\nenabled = false\n";
+        let c = load_str("comp-off", off);
+        assert_eq!(c.components, ComponentsConfig::default());
+        assert!(c.osd.enabled && c.osd.shell);
+        let c = load_str("comp-on", &format!("lite_mode = true\n{off}"));
+        assert!(!c.components.launch && !c.components.power);
+        assert!(!c.components.settings && !c.components.lock);
+        // No OSD at all also stops the OSD component.
+        assert!(!c.osd.enabled && !c.osd.shell);
+        let w = lint_config(&test_root(off));
+        for key in ["components.launch", "components.lock", "osd.enabled"] {
+            assert!(
+                w.iter()
+                    .any(|m| m.contains(&format!("{key} = false is ignored"))),
+                "{key}: {w:?}"
+            );
+        }
+        assert!(lint_config(&test_root(&format!("lite_mode = true\n{off}"))).is_empty());
+    }
+
+    #[test]
     fn ignored_component_switches_are_linted() {
         let w = lint_config(&test_root("[bar]\nshell = false\n"));
         assert!(
@@ -1064,6 +1086,7 @@ mod input_tests {
                 "bar" => BAR_KEYS,
                 "notify" => NOTIFY_KEYS,
                 "osd" => OSD_KEYS,
+                "components" => COMPONENTS_KEYS,
                 "polkit" => POLKIT_KEYS,
                 "windows" => WINDOWS_KEYS,
                 "blur" => BLUR_KEYS,

@@ -186,6 +186,26 @@ impl Supervisor {
         self.register("screenshot", ComponentKind::OneShot, true);
     }
 
+    /// Turn a component on or off at runtime (`[components]`, lite mode). Off
+    /// kills a running child and makes `start_component` refuse; on makes it
+    /// startable again (it does not start by itself).
+    pub fn set_enabled(&mut self, name: &str, enabled: bool) {
+        let Some(r) = self.components.get_mut(name) else {
+            return;
+        };
+        if enabled {
+            if r.state == SupervisorState::Disabled {
+                r.state = SupervisorState::Stopped;
+            }
+        } else {
+            if let Some(mut child) = r.child.take() {
+                kill_group(&mut child);
+            }
+            r.pid = None;
+            r.state = SupervisorState::Disabled;
+        }
+    }
+
     pub fn register(&mut self, name: &str, kind: ComponentKind, enabled: bool) {
         self.components
             .insert(name.to_string(), ComponentRecord::new(name, kind, enabled));

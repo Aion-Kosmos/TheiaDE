@@ -19,6 +19,26 @@ pub(super) fn xkb_config(cfg: &veil_config::KeyboardConfig) -> XkbConfig<'_> {
 
 /// Apply a changed `[keyboard]` to the live seat. The keymap is only rebuilt
 /// (and re-sent to every client) when layout, variant or options changed.
+/// Make the supervisor and any open overlay agree with `[components]`.
+pub(super) fn apply_components(state: &mut State) {
+    let c = state.components.clone();
+    for (name, on) in [
+        ("launch", c.launch),
+        ("power", c.power),
+        ("settings", c.settings),
+        ("lock", c.lock),
+    ] {
+        state.supervisor.set_enabled(name, on);
+    }
+    if !c.launch {
+        state.launcher = None;
+    }
+    if !c.power {
+        state.power_menu = None;
+    }
+    mark_dirty_full(state);
+}
+
 pub(super) fn apply_keyboard_config(state: &mut State, new: &veil_config::KeyboardConfig) {
     if state.keyboard_cfg == *new {
         return;
@@ -131,6 +151,8 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
     }
     state.display_cfg = Some(new_cfg.displays.clone());
     state.osd_cfg = new_cfg.osd;
+    state.components = new_cfg.components;
+    apply_components(state);
     state.polkit_cfg = new_cfg.polkit;
     state.notify = new_cfg.notify;
     state.bar = new_cfg.bar;
