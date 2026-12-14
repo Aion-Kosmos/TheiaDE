@@ -848,7 +848,8 @@ pub(super) fn composite_one_monitor(
     let on_active = idx == active_idx;
     if show_help && on_active {
         let keybinds = state.keybinds.clone();
-        draw_help_overlay(&keybinds, &theme, &mut state.text, back, w, h);
+        let components = state.components.clone();
+        draw_help_overlay(&keybinds, &components, &theme, &mut state.text, back, w, h);
     }
     if launcher_present && on_active {
         if let Some(ref l) = state.launcher {

@@ -218,6 +218,7 @@ pub(super) fn draw_bar(
 
 pub(super) fn draw_help_overlay(
     keybinds: &veil_config::Keybinds,
+    components: &veil_config::ComponentsConfig,
     theme: &veil_config::Theme,
     ts: &mut veil_text::TextSystem,
     back: &mut [u8],
@@ -248,8 +249,16 @@ pub(super) fn draw_help_overlay(
     }
     lines.push(String::new());
     lines.push(format!("{mod_label}+/  TOGGLE THIS MENU"));
-    lines.push(format!("{mod_label}+D  APP LAUNCHER"));
-    lines.push(format!("{mod_label}+P  POWER MENU"));
+    // Only what is switched on: a key that does nothing should not be listed.
+    if components.launch {
+        lines.push(format!("{mod_label}+D  APP LAUNCHER"));
+    }
+    if components.power {
+        lines.push(format!("{mod_label}+P  POWER MENU"));
+    }
+    if components.settings {
+        lines.push(format!("{mod_label}+,  SETTINGS"));
+    }
     lines.push("ALT+TAB  CYCLE WINDOWS".to_string());
     lines.push("SHIFT+ALT+E  QUIT (GRACEFUL)".to_string());
 
