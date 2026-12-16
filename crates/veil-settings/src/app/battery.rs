@@ -183,8 +183,7 @@ impl SettingsApp {
             Some(b) => {
                 let pct_text = b
                     .percent
-                    .map(|p| format!("{p}%"))
-                    .unwrap_or_else(|| "Battery".into());
+                    .map_or_else(|| "Battery".into(), |p| format!("{p}%"));
                 let source = match b.on_ac {
                     Some(true) => "Plugged in",
                     Some(false) => "On battery",

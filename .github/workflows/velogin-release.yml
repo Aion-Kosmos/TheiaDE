@@ -20,7 +20,7 @@ jobs:
     name: Build and package velogin
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install system deps
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libseat-dev libgbm-dev libdrm-dev libegl1-mesa-dev libfontconfig1-dev libfreetype6-dev libinput-dev libpam0g-dev libudev-dev libwayland-dev pkg-config build-essential
       - name: Install Rust
@@ -43,7 +43,7 @@ jobs:
           cd release
           tar -czf velogin.tar.gz velogin
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: velogin-release-artifact
           path: release/velogin.tar.gz
@@ -72,7 +72,7 @@ jobs:
             echo "release_name=$release_name"
           } >> "$GITHUB_OUTPUT"
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release_target.outputs.tag_name }}
           name: ${{ steps.release_target.outputs.release_name }}
