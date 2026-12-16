@@ -23,8 +23,8 @@ pub(super) fn xkb_config(cfg: &veil_config::KeyboardConfig) -> XkbConfig<'_> {
 pub(super) fn apply_components(state: &mut State) {
     let c = state.components.clone();
     // The bare build has no components to run: the supervisor refuses all of
-    // them, so Alt+D / Alt+P fall straight back to the compositor's own
-    // launcher and power menu instead of trying to spawn a missing shell.
+    // them, so the configured launcher and power-menu keys fall back to the
+    // compositor's own overlays instead of trying to spawn a missing shell.
     let bare = veil_config::is_bare();
     for (name, on) in [
         ("launch", c.launch),

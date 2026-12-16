@@ -109,6 +109,55 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
     let idx = active_monitor_idx(state);
     let ws = state.monitors[idx].active_workspace; // pulled out once; every filter below needs it
     match action {
+        ToggleLauncher => {
+            if !state.components.launch {
+                return;
+            }
+            if state.launcher.is_some() {
+                state.launcher = None;
+                mark_dirty_full(state);
+            } else if state
+                .supervisor
+                .toggle_component("launch", Instant::now())
+                .is_err()
+            {
+                state.launcher = Some(Launcher::new());
+                mark_dirty_full(state);
+            }
+            return;
+        }
+        TogglePower => {
+            if !state.components.power {
+                return;
+            }
+            if state
+                .supervisor
+                .toggle_component("power", Instant::now())
+                .is_err()
+            {
+                state.power_menu = Some(PowerMenu::new());
+                mark_dirty_full(state);
+            }
+            return;
+        }
+        ToggleSettings => {
+            if !state.components.settings {
+                return;
+            }
+            if let Err(e) = state
+                .supervisor
+                .toggle_component("settings", Instant::now())
+            {
+                eprintln!("[veil-host] could not start the settings app: {e}");
+                state.show_osd(
+                    "SETTINGS",
+                    "Could not start the settings app",
+                    None,
+                    Duration::from_secs(3),
+                );
+            }
+            return;
+        }
         FocusLeft => {
             let r = state.monitors[idx].layout_rects.clone();
             state.monitors[idx]
@@ -348,15 +397,19 @@ pub(super) fn handle_launcher_key(
     keysym: KeysymHandle<'_>,
 ) {
     let sym = keysym.modified_sym().raw();
+    let cp = smithay::input::keyboard::xkb::keysym_to_utf32(keysym.modified_sym());
 
-    // <mod_key>+D closes the launcher too — same chord opens and closes it.
     let mod_held = match state.keybinds.mod_key {
         veil_config::ModKey::Super => mods.logo,
         veil_config::ModKey::Ctrl => mods.ctrl,
         veil_config::ModKey::Alt => mods.alt,
         veil_config::ModKey::Shift => mods.shift,
     };
-    if mod_held && matches!(sym, keysyms::KEY_d | keysyms::KEY_D) {
+    if mod_held
+        && keysym_char(keysym).is_some_and(|key| {
+            state.keybinds.action_for(key) == Some(veil_config::Action::ToggleLauncher)
+        })
+    {
         state.launcher = None;
         mark_dirty_full(state);
         return;
@@ -431,7 +484,6 @@ pub(super) fn handle_launcher_key(
         return;
     }
 
-    let cp = smithay::input::keyboard::xkb::keysym_to_utf32(keysym.modified_sym());
     if let Some(c) = char::from_u32(cp) {
         if !c.is_control() {
             if let Some(l) = state.launcher.as_mut() {
@@ -485,7 +537,11 @@ pub(super) fn handle_power_menu_key(
         veil_config::ModKey::Alt => mods.alt,
         veil_config::ModKey::Shift => mods.shift,
     };
-    if mod_held && matches!(sym, keysyms::KEY_p | keysyms::KEY_P) {
+    if mod_held
+        && keysym_char(keysym).is_some_and(|key| {
+            state.keybinds.action_for(key) == Some(veil_config::Action::TogglePower)
+        })
+    {
         state.power_menu = None;
         mark_dirty_full(state);
         return;

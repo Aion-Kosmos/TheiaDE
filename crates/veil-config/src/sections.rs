@@ -170,11 +170,11 @@ impl Default for OsdConfig {
 /// switch: they are always available.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentsConfig {
-    /// Application launcher (Alt+D) and its built-in fallback.
+    /// Application launcher (`keybinds.launcher`) and its built-in fallback.
     pub launch: bool,
-    /// Power menu (Alt+P) and its built-in fallback.
+    /// Power menu (`keybinds.power_menu`) and its built-in fallback.
     pub power: bool,
-    /// The settings app (Alt+,).
+    /// The settings app (`keybinds.settings`).
     pub settings: bool,
     /// Veil's own lock screen: idle lock, lid-close lock, `veil ctl lock`.
     /// Off, Veil never locks by itself; any `ext-session-lock` client you run

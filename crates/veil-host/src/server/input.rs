@@ -204,67 +204,24 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                         veil_config::ModKey::Shift => mods.shift,
                     };
                     if mod_held {
-                        // Help overlay and the launcher both ride whatever
-                        // mod_key is configured rather than a hardcoded
-                        // Super — neither is a `keybinds` config entry, but
-                        // NOT literally Super: crossterm terminal mode can
-                        // never see the Logo key (the WM eats it before it
-                        // reaches the terminal), so a hardcoded Super+key
-                        // would be dead in terminal mode. Following mod_key
-                        // means it works in whatever mode's actually in use.
+                        // Help overlay rides whatever mod_key is configured,
+                        // rather than a hardcoded Super, so it works in both
+                        // terminal and bare-TTY modes.
                         if ch == '/' {
                             st.show_help = !st.show_help;
                             mark_dirty_full(st);
                             return FilterResult::Intercept(());
                         }
-                        if ch == 'd' && st.components.launch {
-                            // The built-in launcher is the fallback: it shows
-                            // when the component cannot start, and a second
-                            // press closes whichever is open.
-                            if st.launcher.is_some() {
-                                st.launcher = None;
-                                mark_dirty_full(st);
-                            } else if st
-                                .supervisor
-                                .toggle_component("launch", Instant::now())
-                                .is_err()
-                            {
-                                st.launcher = Some(Launcher::new());
-                                mark_dirty_full(st);
-                            }
-                            return FilterResult::Intercept(());
-                        }
-                        if ch == ',' && st.components.settings {
-                            // Settings. Started by the supervisor on purpose: a
-                            // component launched any other way is untrusted, so
-                            // its overlay layer and exclusive keyboard are
-                            // downgraded and it never gets the keys. There is
-                            // no built-in fallback; say so if it cannot start.
-                            if let Err(e) =
-                                st.supervisor.toggle_component("settings", Instant::now())
-                            {
-                                eprintln!("[veil-host] could not start the settings app: {e}");
-                                st.show_osd(
-                                    "SETTINGS",
-                                    "Could not start the settings app",
-                                    None,
-                                    Duration::from_secs(3),
-                                );
-                            }
-                            return FilterResult::Intercept(());
-                        }
-                        if ch == 'p' && st.components.power {
-                            if st
-                                .supervisor
-                                .toggle_component("power", Instant::now())
-                                .is_err()
-                            {
-                                st.power_menu = Some(PowerMenu::new());
-                                mark_dirty_full(st);
-                            }
-                            return FilterResult::Intercept(());
-                        }
                         if let Some(action) = st.keybinds.action_for(ch) {
+                            let enabled = match action {
+                                veil_config::Action::ToggleLauncher => st.components.launch,
+                                veil_config::Action::TogglePower => st.components.power,
+                                veil_config::Action::ToggleSettings => st.components.settings,
+                                _ => true,
+                            };
+                            if !enabled {
+                                return FilterResult::Forward;
+                            }
                             dispatch_action(st, action);
                             return FilterResult::Intercept(());
                         }

@@ -45,6 +45,9 @@ impl Default for Keybinds {
             // has a `screenshot` table.
             chords: Vec::new(),
             binds: vec![
+                ('d', Action::ToggleLauncher),
+                ('p', Action::TogglePower),
+                (',', Action::ToggleSettings),
                 ('h', Action::FocusLeft),
                 ('l', Action::FocusRight),
                 ('k', Action::FocusUp),
@@ -98,7 +101,10 @@ pub(super) fn bind_key(s: &str) -> Option<char> {
 }
 
 /// (config key, Action): order here is the help-menu display order.
-pub static KEYBIND_FIELDS: [(&str, Action); 22] = [
+pub static KEYBIND_FIELDS: [(&str, Action); 25] = [
+    ("launcher", Action::ToggleLauncher),
+    ("power_menu", Action::TogglePower),
+    ("settings", Action::ToggleSettings),
     ("focus_left", Action::FocusLeft),
     ("focus_right", Action::FocusRight),
     ("focus_up", Action::FocusUp),

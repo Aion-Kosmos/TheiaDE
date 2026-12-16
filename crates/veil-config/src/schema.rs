@@ -189,6 +189,9 @@ pub static SETTINGS: &[SettingDef] = &[
     // One row per `KEYBIND_FIELDS` entry (a test keeps the two in step). The
     // parser takes a single character, so these are single keys, held with
     // the mod key. App launchers (`keybinds.apps`) are not editable here.
+    def!("keybinds.launcher", Kind::Key, TAB_KEYS, "Open or close the application launcher."),
+    def!("keybinds.power_menu", Kind::Key, TAB_KEYS, "Open or close the power menu."),
+    def!("keybinds.settings", Kind::Key, TAB_KEYS, "Open the settings app."),
     def!("keybinds.mod_key", Kind::Choice(&["super", "ctrl", "alt", "shift"]), TAB_KEYS, "Held down with every key below."),
     def!("keybinds.focus_left", Kind::Key, TAB_KEYS, "Focus the window to the left."),
     def!("keybinds.focus_right", Kind::Key, TAB_KEYS, "Focus the window to the right."),
@@ -293,9 +296,9 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("refresh", Kind::Text, TAB_GENERAL, "Display refresh: `preferred`, `max`, or a number of Hz."),
     def!("autostart_xdg", Kind::Bool, TAB_GENERAL, "Also start the apps in ~/.config/autostart and /etc/xdg/autostart that are meant for this desktop (nm-applet, Steam, ...). Applies at the next login; your Startup apps list runs first."),
     def!("lite_mode", Kind::Bool, TAB_GENERAL, "Modular mode: lets you turn individual shell components (bar, notifications, OSD, auth agent) on or off. Off, everything runs."),
-    def!("components.launch", Kind::Bool, TAB_COMPONENTS, "Application launcher (Alt+D). Off removes the built-in one too. Needs modular mode."),
-    def!("components.power", Kind::Bool, TAB_COMPONENTS, "Power menu (Alt+P). Off removes the built-in one too. Needs modular mode."),
-    def!("components.settings", Kind::Bool, TAB_COMPONENTS, "This settings app (Alt+,). Turn it off and you edit config.toml by hand. Needs modular mode."),
+    def!("components.launch", Kind::Bool, TAB_COMPONENTS, "Application launcher. Off removes the built-in one too. Needs modular mode."),
+    def!("components.power", Kind::Bool, TAB_COMPONENTS, "Power menu. Off removes the built-in one too. Needs modular mode."),
+    def!("components.settings", Kind::Bool, TAB_COMPONENTS, "This settings app. Turn it off and you edit config.toml by hand. Needs modular mode."),
     def!("components.lock", Kind::Bool, TAB_COMPONENTS, "Veil's lock screen: idle lock and lid-close lock. Off, Veil never locks the session by itself. Needs modular mode."),
     def!("osd.enabled", Kind::Bool, TAB_COMPONENTS, "Show on-screen notices (volume, brightness). Off disables the built-in one too. Needs modular mode."),
     def!("clipboard_sync", Kind::Bool, TAB_GENERAL, "Share the host clipboard with clients. Turn off for privacy."),
