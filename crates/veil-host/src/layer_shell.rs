@@ -28,6 +28,19 @@ pub const GRAB_IDLE_PROBE: Duration = Duration::from_secs(1);
 /// An unanswered probe older than this means the client is stalled.
 pub const GRAB_PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 
+/// `sanitize` runs on every commit, so a client that keeps asking would log
+/// the same line dozens of times a second. Once per (namespace, request).
+fn warn_once(namespace: &str, what: &'static str) {
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashSet<(String, &'static str)>>> = OnceLock::new();
+    let seen = SEEN.get_or_init(|| Mutex::new(HashSet::new()));
+    if let Ok(mut s) = seen.lock() {
+        if s.insert((namespace.to_owned(), what)) {
+            tracing::warn!("Untrusted namespace '{namespace}' requested {what}");
+        }
+    }
+}
+
 /// Trust policy for layer shell surfaces (section 15).
 ///
 /// A client is trusted when the supervisor spawned it (checked by PID, never
@@ -56,9 +69,7 @@ impl LayerPolicy {
     ) -> (Layer, KeyboardInteractivity) {
         let layer = match requested_layer {
             Layer::Overlay if !trusted => {
-                tracing::warn!(
-                    "Untrusted namespace '{namespace}' requested Overlay layer; downgrading to Top"
-                );
+                warn_once(namespace, "Overlay layer; downgrading to Top");
                 Layer::Top
             }
             other => other,
@@ -66,7 +77,7 @@ impl LayerPolicy {
 
         let kbd = match requested_kbd {
             KeyboardInteractivity::Exclusive if !trusted => {
-                tracing::warn!("Untrusted namespace '{namespace}' requested Exclusive keyboard; downgrading to OnDemand");
+                warn_once(namespace, "Exclusive keyboard; downgrading to OnDemand");
                 KeyboardInteractivity::OnDemand
             }
             KeyboardInteractivity::Exclusive

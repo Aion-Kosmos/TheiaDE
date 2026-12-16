@@ -178,6 +178,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
         }
         ToggleFloating => toggle_floating(state, idx),
         ToggleLayout => state.monitors[idx].layout.toggle_mode(),
+        veil_config::Action::ToggleMonocle => state.monitors[idx].layout.toggle_monocle(),
         ToggleFakeFullscreen => state.monitors[idx].layout.toggle_zoom(),
         ToggleFullscreen => {
             let focused = state.monitors[idx].layout.focused;
@@ -327,7 +328,10 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
             return;
         }
         Launch(cmd) => spawn_command(&state.socket_name, &cmd),
-        veil_config::Action::ToggleOverview => todo!(),
+        veil_config::Action::ToggleOverview => {
+            super::overview::toggle(state);
+            return;
+        }
     }
     relayout(state);
     refocus_keyboard(state);

@@ -189,6 +189,8 @@ pub struct Layout {
     /// Follows `focused`; every other window is parked off-screen at its
     /// normal size so toggling doesn't resize them.
     pub zoomed: bool,
+    /// Layout to return to when `toggle_monocle` leaves monocle.
+    pub before_monocle: LayoutMode,
 }
 
 impl Default for Layout {
@@ -201,6 +203,7 @@ impl Default for Layout {
             view_x: 0,
             skip_reveal: false,
             zoomed: false,
+            before_monocle: LayoutMode::Dwindle,
         }
     }
 }
@@ -282,6 +285,16 @@ impl Layout {
             LayoutMode::Scroll => LayoutMode::Monocle,
             LayoutMode::Monocle => LayoutMode::Dwindle,
         };
+    }
+
+    /// Enter monocle (remembering where we were), or leave it again.
+    pub fn toggle_monocle(&mut self) {
+        if self.mode == LayoutMode::Monocle {
+            self.mode = self.before_monocle;
+        } else {
+            self.before_monocle = self.mode;
+            self.mode = LayoutMode::Monocle;
+        }
     }
 
     fn rects_monocle(&self, n: usize, w: u32, h: u32) -> Vec<Rect> {
@@ -471,7 +484,7 @@ impl Layout {
         if rects.is_empty() {
             return;
         }
-        if self.zoomed {
+        if self.zoomed || self.mode == LayoutMode::Monocle {
             // Everything but the focused window is parked off-screen, so
             // geometric search is meaningless: step through windows instead.
             let cur = self.focused.min(rects.len() - 1);
@@ -809,6 +822,36 @@ mod tests {
         assert!(r[0].x < -1920);
         assert!(r[2].x < -1920);
         assert_eq!((r[0].w, r[0].h), (1920, 1080));
+    }
+
+    #[test]
+    fn toggle_monocle_returns_to_previous_layout() {
+        let mut l = Layout {
+            mode: LayoutMode::Scroll,
+            ..Layout::default()
+        };
+        l.toggle_monocle();
+        assert_eq!(l.mode, LayoutMode::Monocle);
+        l.toggle_monocle();
+        assert_eq!(l.mode, LayoutMode::Scroll);
+    }
+
+    #[test]
+    fn monocle_focus_steps_by_index() {
+        let mut l = Layout {
+            mode: LayoutMode::Monocle,
+            focused: 1,
+            ..Layout::default()
+        };
+        let r = l.rects(3, 1920, 1080);
+        l.focus(&r, Dir::Right);
+        assert_eq!(l.focused, 2);
+        let r = l.rects(3, 1920, 1080);
+        l.focus(&r, Dir::Left);
+        l.focus(&r, Dir::Left);
+        assert_eq!(l.focused, 0);
+        l.focus(&r, Dir::Down);
+        assert_eq!(l.focused, 1);
     }
 
     #[test]

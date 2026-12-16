@@ -200,6 +200,7 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("keybinds.resize_grow", Kind::Key, TAB_KEYS, "Make the focused window bigger."),
     def!("keybinds.resize_shrink", Kind::Key, TAB_KEYS, "Make the focused window smaller."),
     def!("keybinds.toggle_layout", Kind::Key, TAB_KEYS, "Cycle between dwindle, scroller, and monocle."),
+    def!("keybinds.monocle", Kind::Key, TAB_KEYS, "Toggle monocle: the focused window fills the work area. Press again to return to the previous layout."),
     def!("keybinds.overview", Kind::Key, TAB_KEYS, "Toggle per-monitor window overview."),
     def!("keybinds.fullscreen", Kind::Key, TAB_KEYS, "Real fullscreen for the focused window."),
     def!("keybinds.fake_fullscreen", Kind::Key, TAB_KEYS, "Fill the work area; the bar stays."),

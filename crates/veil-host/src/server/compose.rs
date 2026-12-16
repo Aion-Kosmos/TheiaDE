@@ -293,6 +293,7 @@ pub(super) fn composite_one_monitor(
     // Decided before `m` below borrows state.monitors: whole-state reads
     // (layer maps) can't overlap that borrow.
     let legacy_bar = legacy_bar_visible(state, idx);
+    let ov_area = tiling_area(state, idx);
     // Output-space rectangles that will be blurred this frame (phase 6c).
     let blur_fp = blur_footprints(state, idx);
     // One `&mut Monitor` borrow, reused for every monitor-scoped field
@@ -455,6 +456,7 @@ pub(super) fn composite_one_monitor(
         .map(super::types::Window::wl_surface)
         .collect();
     let anim_now = std::time::Instant::now();
+    let overview_sel = m.overview;
 
     // Sector 4: during a workspace slide the incoming workspace's windows are
     // drawn `in_dx` to the side of their place, and the workspace being left
@@ -521,7 +523,12 @@ pub(super) fn composite_one_monitor(
     }
     let mut seen: Vec<ObjectId> = Vec::new();
     // Tiled windows first, floating ones above them.
-    for i in crate::float::stacking_order(&m.layout_floating, toplevels.len()) {
+    // Overview replaces the normal window pass (it draws thumbnails below).
+    let normal_pass = if overview_sel.is_some() { 0 } else { usize::MAX };
+    for i in crate::float::stacking_order(&m.layout_floating, toplevels.len())
+        .into_iter()
+        .take(normal_pass)
+    {
         let Some(surf) = toplevels[i].as_ref() else {
             continue;
         };
@@ -658,7 +665,7 @@ pub(super) fn composite_one_monitor(
     // fullscreen window on a workspace you've since switched away from (on
     // this monitor) correctly stops matching here and this block becomes a
     // no-op until you switch back.
-    if let Some(fs) = &m.fullscreen {
+    if let Some(fs) = m.fullscreen.as_ref().filter(|_| overview_sel.is_none()) {
         if let Some(surf) = state
             .toplevels
             .iter()
@@ -681,6 +688,28 @@ pub(super) fn composite_one_monitor(
                 );
             }
         }
+    }
+
+    if let Some(sel) = overview_sel {
+        let es = super::overview::entries(
+            &state.toplevels,
+            idx,
+            ws,
+            &m.layout_rects,
+            &state.surface_buffers,
+            (w, h),
+        );
+        super::overview::draw(
+            back,
+            w,
+            h,
+            &state.surface_buffers,
+            &es,
+            ov_area,
+            sel,
+            &state.theme,
+            clip,
+        );
     }
 
     // Sector 5: windows that were just closed fade out over what is left. The
