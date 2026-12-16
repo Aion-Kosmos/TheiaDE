@@ -364,7 +364,7 @@ pub struct State {
     pub _relative_pointer: RelativePointerManagerState,
     pub _idle_inhibit: IdleInhibitManagerState,
     pub _kb_inhibit: KeyboardShortcutsInhibitState,
-    pub _tablet: TabletManagerState,
+    pub(super) tablet_pad: super::tablet_pad::TabletPadState,
     pub seat: Seat<Self>,
     pub keyboard: KeyboardHandle<Self>,
     pub pointer: PointerHandle<Self>,

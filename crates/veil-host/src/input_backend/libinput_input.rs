@@ -32,7 +32,7 @@ use super::evdev_input::{
 use super::touchpad;
 use super::touchscreen::{self, Touchscreen};
 use super::{InputBackend, InputCtx, InputGeometry};
-use crate::input::{GestureCmd, InputCmd};
+use crate::input::{GestureCmd, InputCmd, TabletPadCmd};
 use input::event::device::DeviceEvent;
 use input::event::gesture::{
     GestureEndEvent, GestureEvent, GestureEventCoordinates, GestureEventTrait, GestureHoldEvent,
@@ -41,6 +41,10 @@ use input::event::gesture::{
 use input::event::keyboard::{KeyState, KeyboardEvent, KeyboardEventTrait};
 use input::event::pointer::{Axis, ButtonState, PointerEvent, PointerScrollEvent};
 use input::event::switch::{Switch, SwitchEvent, SwitchState};
+use input::event::tablet_pad::{RingAxisSource, StripAxisSource, TabletPadEvent};
+use input::event::tablet_tool::{
+    ProximityState, TabletToolEvent, TabletToolEventTrait, TipState,
+};
 use input::event::touch::{TouchEvent, TouchEventPosition, TouchEventSlot};
 use input::event::{Event, EventTrait};
 use input::{ClickMethod, Device, DeviceCapability, Libinput, LibinputInterface};
@@ -54,7 +58,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
+const BTN_MIDDLE: u32 = 0x112;
 const BTN_TOUCH: u16 = 0x14a;
+const BTN_STYLUS: u32 = 0x14b;
+const BTN_STYLUS2: u32 = 0x14c;
+
+/// Map stylus barrel buttons to right/middle click, matching `tablet.rs`.
+fn map_tablet_button(button: u32) -> u32 {
+    match button {
+        BTN_STYLUS => BTN_RIGHT,
+        BTN_STYLUS2 => BTN_MIDDLE,
+        other => other,
+    }
+}
 
 /// Touchscreen coordinates are fed to [`Touchscreen`] as 0..=TOUCH_MAX.
 const TOUCH_MAX: i32 = 65535;
@@ -311,6 +328,7 @@ struct State {
     fy: f64,
     moved: bool,
     scroll_rem: f64,
+    scroll_h_rem: f64,
     ctrl: bool,
     alt: bool,
     shift: bool,
@@ -328,6 +346,10 @@ struct State {
     /// The finger driving the touchscreen state machine (others are ignored).
     primary: Option<i64>,
     touch_dirty: bool,
+    /// Whether the tablet tool tip is currently pressed (`BTN_LEFT`).
+    tip_down: bool,
+    /// Mapped tablet tool buttons currently held (for safe release on out/suspend).
+    tablet_buttons: Vec<u32>,
 }
 
 impl State {
@@ -350,6 +372,7 @@ impl State {
             fy: 0.0,
             moved: false,
             scroll_rem: 0.0,
+            scroll_h_rem: 0.0,
             ctrl: false,
             alt: false,
             shift: false,
@@ -363,6 +386,8 @@ impl State {
             ts: Touchscreen::new((0, TOUCH_MAX), (0, TOUCH_MAX)),
             primary: None,
             touch_dirty: false,
+            tip_down: false,
+            tablet_buttons: Vec::new(),
         }
     }
 
@@ -412,13 +437,13 @@ impl State {
             Event::Pointer(p) => self.pointer(p),
             Event::Gesture(g) => self.gesture(g),
             Event::Touch(t) => self.touch(t),
+            Event::Tablet(t) => self.tablet(t),
+            Event::TabletPad(p) => self.tablet_pad(p),
             Event::Switch(SwitchEvent::Toggle(s)) if s.switch() == Some(Switch::Lid) => {
                 self.send(InputCmd::LidSwitch {
                     closed: s.switch_state() == SwitchState::On,
                 });
             }
-            // Tablets and tablet pads are not translated yet; use
-            // `VEIL_INPUT=evdev` for a pen digitizer.
             _ => {}
         }
     }
@@ -440,7 +465,24 @@ impl State {
                     kinds.push("touchscreen");
                 }
                 if dev.has_capability(DeviceCapability::TabletTool) {
-                    kinds.push("tablet (not supported by this backend)");
+                    kinds.push("tablet");
+                }
+                if dev.has_capability(DeviceCapability::TabletPad) {
+                    kinds.push("tablet pad");
+                    let id = dev.sysname().to_owned();
+                    let path = format!("/dev/input/{id}");
+                    let buttons = dev.tablet_pad_number_of_buttons().max(0) as u32;
+                    let rings = dev.tablet_pad_number_of_rings().max(0) as u32;
+                    let strips = dev.tablet_pad_number_of_strips().max(0) as u32;
+                    let mode_groups = dev.tablet_pad_number_of_mode_groups().max(0) as u32;
+                    self.send(InputCmd::TabletPad(TabletPadCmd::Added {
+                        id,
+                        path,
+                        buttons,
+                        rings,
+                        strips,
+                        mode_groups,
+                    }));
                 }
                 eprintln!(
                     "[veil-host] libinput: + {} [{}]",
@@ -453,6 +495,11 @@ impl State {
             DeviceEvent::Removed(r) => {
                 let gone = r.device();
                 eprintln!("[veil-host] libinput: - {}", gone.name());
+                if gone.has_capability(DeviceCapability::TabletPad) {
+                    self.send(InputCmd::TabletPad(TabletPadCmd::Removed {
+                        id: gone.sysname().to_owned(),
+                    }));
+                }
                 self.devices.retain(|d| d.sysname() != gone.sysname());
             }
             _ => {}
@@ -545,6 +592,25 @@ impl State {
         }
     }
 
+    fn scroll_h(&mut self, v120: f64) {
+        self.scroll_h_rem += v120;
+        let whole = self.scroll_h_rem.trunc();
+        if whole != 0.0 {
+            self.scroll_h_rem -= whole;
+            self.flush_motion();
+            self.send(InputCmd::ScrollH { v120: whole as i32 });
+        }
+    }
+
+    fn move_abs_transformed(&mut self, x: f64, y: f64) {
+        let (w, h) = self.comp_size();
+        let ix = x.round() as i32;
+        let iy = y.round() as i32;
+        self.cx = ix.clamp(0, (w - 1).max(0));
+        self.cy = iy.clamp(0, (h - 1).max(0));
+        self.moved = true;
+    }
+
     fn pointer(&mut self, p: PointerEvent) {
         let from_pad = is_touchpad(&p.device());
         if from_pad {
@@ -559,11 +625,9 @@ impl State {
             }
             PointerEvent::MotionAbsolute(m) => {
                 let (w, h) = self.comp_size();
-                let x = m.absolute_x_transformed(w.max(1) as u32).round() as i32;
-                let y = m.absolute_y_transformed(h.max(1) as u32).round() as i32;
-                self.cx = x.clamp(0, (w - 1).max(0));
-                self.cy = y.clamp(0, (h - 1).max(0));
-                self.moved = true;
+                let x = m.absolute_x_transformed(w.max(1) as u32);
+                let y = m.absolute_y_transformed(h.max(1) as u32);
+                self.move_abs_transformed(x, y);
             }
             PointerEvent::Button(b) => {
                 self.flush_motion();
@@ -576,14 +640,27 @@ impl State {
                 if s.has_axis(Axis::Vertical) {
                     self.scroll(s.scroll_value_v120(Axis::Vertical));
                 }
-            }
-            PointerEvent::ScrollFinger(s) => {
-                if !held_off && s.has_axis(Axis::Vertical) {
-                    self.scroll(s.scroll_value(Axis::Vertical) * V120_PER_UNIT);
+                if s.has_axis(Axis::Horizontal) {
+                    self.scroll_h(s.scroll_value_v120(Axis::Horizontal));
                 }
             }
-            PointerEvent::ScrollContinuous(s) if s.has_axis(Axis::Vertical) => {
-                self.scroll(s.scroll_value(Axis::Vertical) * V120_PER_UNIT);
+            PointerEvent::ScrollFinger(s) => {
+                if !held_off {
+                    if s.has_axis(Axis::Vertical) {
+                        self.scroll(s.scroll_value(Axis::Vertical) * V120_PER_UNIT);
+                    }
+                    if s.has_axis(Axis::Horizontal) {
+                        self.scroll_h(s.scroll_value(Axis::Horizontal) * V120_PER_UNIT);
+                    }
+                }
+            }
+            PointerEvent::ScrollContinuous(s) => {
+                if s.has_axis(Axis::Vertical) {
+                    self.scroll(s.scroll_value(Axis::Vertical) * V120_PER_UNIT);
+                }
+                if s.has_axis(Axis::Horizontal) {
+                    self.scroll_h(s.scroll_value(Axis::Horizontal) * V120_PER_UNIT);
+                }
             }
             // The legacy axis event is superseded by the three above.
             _ => {}
@@ -745,6 +822,100 @@ impl State {
         self.emit_touch_out(out);
     }
 
+    // --- tablet tool ------------------------------------------------------------
+
+    fn move_tablet(&mut self, e: &impl TabletToolEventTrait) {
+        let (w, h) = self.comp_size();
+        let x = e.x_transformed(w.max(1) as u32);
+        let y = e.y_transformed(h.max(1) as u32);
+        self.move_abs_transformed(x, y);
+    }
+
+    fn release_tablet(&mut self) {
+        if self.tip_down {
+            self.tip_down = false;
+            self.send(InputCmd::PointerButton {
+                button: BTN_LEFT,
+                pressed: false,
+            });
+        }
+        for button in std::mem::take(&mut self.tablet_buttons) {
+            self.send(InputCmd::PointerButton {
+                button,
+                pressed: false,
+            });
+        }
+    }
+
+    fn tablet(&mut self, t: TabletToolEvent) {
+        match t {
+            TabletToolEvent::Proximity(e) => match e.proximity_state() {
+                ProximityState::In => self.move_tablet(&e),
+                ProximityState::Out => self.release_tablet(),
+            },
+            TabletToolEvent::Axis(e) => self.move_tablet(&e),
+            TabletToolEvent::Tip(e) => {
+                self.move_tablet(&e);
+                // Put the pointer under the tip before emitting the button edge.
+                self.flush_motion();
+                let down = e.tip_state() == TipState::Down;
+                if down != self.tip_down {
+                    self.tip_down = down;
+                    self.send(InputCmd::PointerButton {
+                        button: BTN_LEFT,
+                        pressed: down,
+                    });
+                }
+            }
+            TabletToolEvent::Button(e) => {
+                self.flush_motion();
+                let button = map_tablet_button(e.button());
+                let pressed = e.button_state() == ButtonState::Pressed;
+                if pressed {
+                    if !self.tablet_buttons.contains(&button) {
+                        self.tablet_buttons.push(button);
+                    }
+                } else {
+                    self.tablet_buttons.retain(|&b| b != button);
+                }
+                self.send(InputCmd::PointerButton { button, pressed });
+            }
+            _ => {}
+        }
+    }
+
+    // --- tablet pad -------------------------------------------------------------
+
+    fn tablet_pad(&mut self, p: TabletPadEvent) {
+        let id = p.device().sysname().to_owned();
+        match p {
+            TabletPadEvent::Button(b) => {
+                self.send(InputCmd::TabletPad(TabletPadCmd::Button {
+                    id,
+                    button: b.button_number(),
+                    pressed: b.button_state() == ButtonState::Pressed,
+                }));
+            }
+            TabletPadEvent::Ring(r) => {
+                self.send(InputCmd::TabletPad(TabletPadCmd::Ring {
+                    id,
+                    ring: r.number(),
+                    angle_deg: r.position(),
+                    finger: r.source() == RingAxisSource::Finger,
+                }));
+            }
+            TabletPadEvent::Strip(s) => {
+                self.send(InputCmd::TabletPad(TabletPadCmd::Strip {
+                    id,
+                    strip: s.number(),
+                    position: s.position(),
+                    finger: s.source() == StripAxisSource::Finger,
+                }));
+            }
+            _ => {}
+        }
+    }
+
     // --- session ------------------------------------------------------------------
 
     /// Never leave anything held across a VT switch.
@@ -754,6 +925,7 @@ impl State {
         self.pad_blocked = false;
         self.swallow_gesture = false;
         self.hold_open = false;
+        self.release_tablet();
         if self.ts.is_down() {
             self.send(InputCmd::PointerButton {
                 button: BTN_LEFT,
@@ -792,7 +964,7 @@ impl State {
 
 #[cfg(test)]
 mod tests {
-    use super::speed_from_pct;
+    use super::{map_tablet_button, speed_from_pct, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BTN_STYLUS, BTN_STYLUS2};
 
     #[test]
     fn speed_maps_percent_onto_libinput_range() {
@@ -803,6 +975,13 @@ mod tests {
         // Out-of-range input is clamped like the config parser does.
         assert_eq!(speed_from_pct(0), -0.75);
         assert_eq!(speed_from_pct(9999), 1.0);
+    }
+
+    #[test]
+    fn tablet_barrel_buttons_map_to_right_and_middle() {
+        assert_eq!(map_tablet_button(BTN_STYLUS), BTN_RIGHT);
+        assert_eq!(map_tablet_button(BTN_STYLUS2), BTN_MIDDLE);
+        assert_eq!(map_tablet_button(BTN_LEFT), BTN_LEFT);
     }
 
     /// Opens the real libinput context on this machine (read-only: no grab,
