@@ -2,6 +2,8 @@
 name        = "veil-polkit"
 version     = "0.1.0"
 edition     = "2021"
+license.workspace    = true
+repository.workspace = true
 description = "Native Polkit authentication agent for the Veil desktop shell"
 
 [dependencies]

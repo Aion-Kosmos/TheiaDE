@@ -2,6 +2,8 @@
 name        = "veil-palette"
 version     = "0.1.0"
 edition     = "2021"
+license.workspace    = true
+repository.workspace = true
 description = "Wallpaper-to-palette derivation and OKLab mixing shared by every Veil surface"
 
 # Deliberately no dependencies: this runs in the compositor, the shell
