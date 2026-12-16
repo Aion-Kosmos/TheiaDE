@@ -1355,3 +1355,56 @@ fn the_about_tab_renders_empty_and_filled_and_escape_closes_it() {
     assert_eq!(h.app.render(640, 480).len(), 640 * 480 * 4);
     assert!(matches!(h.key(Keysym::Escape), Flow::Close));
 }
+
+// ── Battery tab ────────────────────────────────────────────────────────────
+
+#[test]
+fn the_battery_tab_saves_auto_switch_profiles_and_renders() {
+    let mut h = harness("");
+    h.app.has_battery = true;
+    h.app.tabs = model::tabs_for_host(h.app.cfg.lite_mode, true);
+    h.app.tab = h
+        .app
+        .tabs
+        .iter()
+        .position(|t| matches!(t.kind, TabKind::Battery))
+        .expect("a Battery tab");
+
+    // Empty/loading state renders cleanly.
+    assert_eq!(h.app.render(1280, 800).len(), 1280 * 800 * 4);
+
+    // Populated state renders cleanly at small and large sizes.
+    h.app.battery.battery = Some(system::BatteryStatus {
+        percent: Some(64),
+        status: "Discharging".into(),
+        on_ac: Some(false),
+    });
+    h.app.battery.active_profile = Some("balanced".into());
+    assert_eq!(h.app.render(1280, 800).len(), 1280 * 800 * 4);
+    assert_eq!(h.app.render(640, 480).len(), 640 * 480 * 4);
+
+    // Row 1: On battery -> Unchanged -> Eco (power-saver)
+    h.key(Keysym::Down);
+    h.key(Keysym::Right);
+    assert_eq!(
+        h.sent(),
+        vec![serde_json::json!({
+            "set": { "idle.battery.power_profile": "power-saver" }
+        })]
+    );
+
+    // Row 2: Plugged in -> Unchanged -> Performance (wrapping left from index 0)
+    h.key(Keysym::Down);
+    h.key(Keysym::Left);
+    assert_eq!(
+        h.sent(),
+        vec![
+            serde_json::json!({
+                "set": { "idle.battery.power_profile": "power-saver" }
+            }),
+            serde_json::json!({
+                "set": { "idle.ac.power_profile": "performance" }
+            })
+        ]
+    );
+}

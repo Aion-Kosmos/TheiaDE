@@ -52,6 +52,9 @@ pub enum TabKind {
     /// Monitors: resolution, refresh rate and arrangement (`[display.*]`),
     /// read from the compositor's `display.list`.
     Displays,
+    /// Battery status, live power mode (`powerprofilesctl`), and per-source
+    /// automatic switching (`idle.battery.power_profile`, `idle.ac.power_profile`).
+    Battery,
 }
 
 pub struct TabDef {
@@ -82,6 +85,11 @@ pub fn tabs() -> Vec<TabDef> {
 /// shell run) only exists while `lite_mode` is on; off, everything runs and
 /// there is nothing to choose.
 pub fn tabs_for(lite_mode: bool) -> Vec<TabDef> {
+    tabs_for_host(lite_mode, false)
+}
+
+/// Like `tabs_for`, plus the Battery tab when the machine has a system battery.
+pub fn tabs_for_host(lite_mode: bool, has_battery: bool) -> Vec<TabDef> {
     let mut result: Vec<TabDef> = CONFIG_TAB_ORDER
         .iter()
         .map(|name| {
@@ -147,6 +155,21 @@ pub fn tabs_for(lite_mode: bool) -> Vec<TabDef> {
             kind: TabKind::Displays,
         },
     );
+
+    // Battery sits right after Power and lock, only on machines with a battery.
+    if has_battery {
+        let at = result
+            .iter()
+            .position(|t| t.name == "Power and lock")
+            .map_or(result.len(), |i| i + 1);
+        result.insert(
+            at,
+            TabDef {
+                name: "Battery",
+                kind: TabKind::Battery,
+            },
+        );
+    }
 
     // Append system tabs.
     result.push(TabDef {
@@ -586,6 +609,18 @@ mod tests {
 
     fn def(path: &str) -> &'static SettingDef {
         find(path).unwrap_or_else(|| panic!("{path}"))
+    }
+
+    #[test]
+    fn the_battery_tab_only_exists_with_a_battery() {
+        let without: Vec<&'static str> = tabs_for_host(false, false)
+            .iter()
+            .map(|t| t.name)
+            .collect();
+        let with: Vec<&'static str> = tabs_for_host(false, true).iter().map(|t| t.name).collect();
+        assert!(!without.contains(&"Battery"));
+        let power = with.iter().position(|n| *n == "Power and lock").unwrap();
+        assert_eq!(with[power + 1], "Battery");
     }
 
     #[test]
