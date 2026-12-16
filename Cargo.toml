@@ -32,6 +32,9 @@ toml                  = { version = "1.2", features = ["preserve_order"] }
 toml_edit             = "0.25"
 crossterm             = "0.29"
 evdev                 = "0.13"
+# libinput bindings (system libinput + libudev). Default features cover the
+# libinput 1.21 API, enough for every call the host's input backend makes.
+input                 = "0.10"
 libc                  = "0.2"
 flate2                = "1.1"
 smithay               = { version = "0.7", default-features = false, features = ["wayland_frontend", "xwayland", "desktop", "backend_egl", "backend_gbm", "backend_drm", "renderer_gl"] }

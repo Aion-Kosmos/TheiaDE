@@ -911,7 +911,8 @@ mod input_tests {
                 dwt_timeout_ms: 500,
                 natural_scroll: true,
                 tap_to_click: true,
-                pointer_speed: 100
+                pointer_speed: 100,
+                click_method: "clickfinger".to_owned(),
             }
         );
     }
@@ -1014,6 +1015,24 @@ mod input_tests {
         // A wrong type keeps the default.
         let c = cfg("[touchpad]\nnatural_scroll = \"no\"\n");
         assert!(c.touchpad.natural_scroll);
+    }
+
+    #[test]
+    fn touchpad_click_method_accepts_only_the_two_methods() {
+        let method = |t: &str| cfg(t).touchpad.click_method;
+        assert_eq!(method("[touchpad]\nclick_method = \"areas\"\n"), "areas");
+        // Case and surrounding spaces do not matter.
+        assert_eq!(
+            method("[touchpad]\nclick_method = \" Clickfinger \"\n"),
+            "clickfinger"
+        );
+        // Anything else, or a wrong type, keeps the default.
+        assert_eq!(
+            method("[touchpad]\nclick_method = \"nope\"\n"),
+            "clickfinger"
+        );
+        assert_eq!(method("[touchpad]\nclick_method = 3\n"), "clickfinger");
+        assert_eq!(method(""), "clickfinger");
     }
 
     #[test]

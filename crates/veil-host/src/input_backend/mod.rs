@@ -18,6 +18,7 @@ use std::sync::Arc;
 mod crossterm_input;
 mod dwt;
 mod evdev_input;
+mod libinput_input;
 mod sysrq;
 mod tablet;
 mod touchpad;
@@ -26,6 +27,7 @@ mod touchscreen;
 pub use crossterm_input::CrosstermInput;
 pub use dwt::set_config as set_dwt_config;
 pub use evdev_input::EvdevInput;
+pub use libinput_input::{set_click_method, LibinputInput};
 pub use touchpad::set_config as set_touchpad_config;
 
 /// Shared, mutable view geometry used to map pointer coordinates.
@@ -100,8 +102,10 @@ pub trait InputBackend: Send {
 /// Pick an input backend for the current environment.
 ///
 /// Bare TTY (no `WAYLAND_DISPLAY`/`DISPLAY`, not SSH, and `/dev/input`
-/// readable) → evdev. Anything else → crossterm. evdev construction can
-/// fail (permissions, no devices); we fall back to crossterm in that case.
+/// readable) → libinput, or evdev with `VEIL_INPUT=evdev` (the old reader,
+/// kept as a fallback while libinput proves itself). Anything else →
+/// crossterm. Construction can fail (permissions, no devices); libinput then
+/// falls back to evdev, and evdev falls back to crossterm.
 pub fn detect() -> Box<dyn InputBackend> {
     let ssh = std::env::var("SSH_CLIENT").is_ok() || std::env::var("SSH_TTY").is_ok();
     let wayland = std::env::var("WAYLAND_DISPLAY").is_ok();
@@ -109,6 +113,20 @@ pub fn detect() -> Box<dyn InputBackend> {
     let bare_tty = !ssh && !wayland && !x11;
 
     if bare_tty {
+        let want_evdev =
+            std::env::var("VEIL_INPUT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("evdev"));
+        if !want_evdev {
+            match LibinputInput::open() {
+                Ok(li) => {
+                    eprintln!("[veil-host] input: libinput (bare TTY)");
+                    return Box::new(li);
+                }
+                Err(e) => {
+                    eprintln!("[veil-host] !! input: libinput unavailable: {e}");
+                    eprintln!("[veil-host] !! falling back to evdev");
+                }
+            }
+        }
         match EvdevInput::open() {
             Ok(ev) => {
                 eprintln!("[veil-host] input: evdev (bare TTY)");

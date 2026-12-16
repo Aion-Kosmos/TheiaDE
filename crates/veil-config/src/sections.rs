@@ -549,8 +549,9 @@ impl Default for KeyboardConfig {
     }
 }
 
-/// The `[touchpad]` table. Veil reads evdev directly rather than through
-/// libinput, so only what Veil itself implements is configurable here.
+/// The `[touchpad]` table. On a bare TTY these are applied to every touchpad
+/// through libinput (the `VEIL_INPUT=evdev` fallback reader implements only
+/// part of them: scroll, tap, speed and typing detection).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TouchpadConfig {
     /// Ignore the pad for a moment after typing, so a resting palm does not
@@ -563,9 +564,13 @@ pub struct TouchpadConfig {
     pub natural_scroll: bool,
     /// A quick touch is a left click. Physical clicks always work.
     pub tap_to_click: bool,
-    /// Pointer speed as a percentage of the built-in curve; 100 is unchanged.
+    /// Pointer speed as a percentage of the default; 100 is unchanged.
     /// An integer, not a float, so the config type can stay `Eq`.
     pub pointer_speed: u32,
+    /// How a physical click on the pad picks its button: `"clickfinger"`
+    /// (one finger left, two right, three middle) or `"areas"` (the bottom
+    /// right corner is the right button). Always one of the two.
+    pub click_method: String,
 }
 
 /// One `[display."NAME"]` table, keyed by connector name (`DP-1`, `eDP-1`).
@@ -638,6 +643,7 @@ impl Default for TouchpadConfig {
             natural_scroll: true,
             tap_to_click: true,
             pointer_speed: 100,
+            click_method: "clickfinger".to_owned(),
         }
     }
 }
