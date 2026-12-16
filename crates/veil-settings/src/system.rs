@@ -658,6 +658,139 @@ fn parse_pactl_devices(text: &str, default_name: &str) -> Vec<PactlDevice> {
     devices
 }
 
+// ── Battery & power profiles ─────────────────────────────────────────────────
+
+const POWER_SUPPLY_DIR: &str = "/sys/class/power_supply";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatteryStatus {
+    pub percent: Option<u8>,
+    pub status: String,
+    pub on_ac: Option<bool>,
+}
+
+/// True when the machine has a system battery (ignoring peripheral batteries
+/// like wireless mice where `scope` is `Device`).
+pub fn has_battery() -> bool {
+    has_battery_in(std::path::Path::new(POWER_SUPPLY_DIR))
+}
+
+pub fn has_battery_in(base: &std::path::Path) -> bool {
+    find_system_battery(base).is_some()
+}
+
+/// Read the system battery charge/status and AC online state from sysfs.
+pub fn read_battery_status() -> Option<BatteryStatus> {
+    read_battery_status_in(std::path::Path::new(POWER_SUPPLY_DIR))
+}
+
+pub fn read_battery_status_in(base: &std::path::Path) -> Option<BatteryStatus> {
+    let bat_path = find_system_battery(base)?;
+    let percent = std::fs::read_to_string(bat_path.join("capacity"))
+        .ok()
+        .and_then(|s| s.trim().parse::<u8>().ok())
+        .map(|p| p.min(100));
+    let status = std::fs::read_to_string(bat_path.join("status"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Unknown".to_string());
+    let on_ac = read_ac_online(base);
+    Some(BatteryStatus {
+        percent,
+        status,
+        on_ac,
+    })
+}
+
+fn find_system_battery(base: &std::path::Path) -> Option<std::path::PathBuf> {
+    let mut entries: Vec<_> = std::fs::read_dir(base).ok()?.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    let mut fallback = None;
+    for entry in entries {
+        let path = entry.path();
+        let ty = std::fs::read_to_string(path.join("type")).unwrap_or_default();
+        if ty.trim().eq_ignore_ascii_case("Battery") {
+            let scope = std::fs::read_to_string(path.join("scope")).unwrap_or_default();
+            if scope.trim().eq_ignore_ascii_case("Device") {
+                continue;
+            }
+            return Some(path);
+        }
+        if fallback.is_none()
+            && entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("BAT")
+        {
+            fallback = Some(path);
+        }
+    }
+    fallback
+}
+
+fn read_ac_online(base: &std::path::Path) -> Option<bool> {
+    let mut entries: Vec<_> = std::fs::read_dir(base).ok()?.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    let mut found = false;
+    for entry in entries {
+        let path = entry.path();
+        let ty = std::fs::read_to_string(path.join("type")).unwrap_or_default();
+        if !ty.trim().eq_ignore_ascii_case("Mains") {
+            continue;
+        }
+        if let Ok(online) = std::fs::read_to_string(path.join("online")) {
+            found = true;
+            if online.trim() == "1" {
+                return Some(true);
+            }
+        }
+    }
+    found.then_some(false)
+}
+
+/// Ask `power-profiles-daemon` for the active profile (`power-saver`,
+/// `balanced`, or `performance`).
+pub fn power_profile_get() -> Result<String, String> {
+    let out = run(
+        Command::new("powerprofilesctl").arg("get"),
+        Duration::from_secs(3),
+    )
+    .map_err(|e| format!("powerprofilesctl unavailable: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            "powerprofilesctl get failed".into()
+        } else {
+            err
+        });
+    }
+    let profile = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if profile.is_empty() {
+        return Err("powerprofilesctl returned an empty profile".into());
+    }
+    Ok(profile)
+}
+
+/// Switch `power-profiles-daemon` to `profile` (`power-saver`, `balanced`,
+/// or `performance`).
+pub fn power_profile_set(profile: &str) -> Result<(), String> {
+    let out = run(
+        Command::new("powerprofilesctl").args(["set", profile]),
+        Duration::from_secs(3),
+    )
+    .map_err(|e| format!("powerprofilesctl unavailable: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            format!("could not set power mode to {profile}")
+        } else {
+            err
+        });
+    }
+    Ok(())
+}
+
 // ── Background worker ────────────────────────────────────────────────────────
 
 /// Work for the worker thread. The UI queues these and never waits.
@@ -686,6 +819,10 @@ pub enum Job {
     SourceMute {
         id: u32,
     },
+    PowerRefresh,
+    PowerProfileSet {
+        profile: String,
+    },
 }
 
 /// What the worker hands back; the UI applies it on its next tick.
@@ -703,6 +840,11 @@ pub enum Done {
     },
     /// A volume/mute change failed. Success is silent; an `Audio` snapshot follows.
     AudioError(String),
+    Power {
+        battery: Option<BatteryStatus>,
+        active_profile: Option<String>,
+        error: Option<String>,
+    },
 }
 
 pub type Jobs = Sender<Job>;
@@ -745,6 +887,25 @@ pub fn spawn_worker() -> (Jobs, Receiver<Done>) {
                             audio_dirty = true;
                             toggle_source_mute(id).err().map(Done::AudioError)
                         }
+                        Job::PowerRefresh => {
+                            let battery = read_battery_status();
+                            let active_profile = power_profile_get().ok();
+                            Some(Done::Power {
+                                battery,
+                                active_profile,
+                                error: None,
+                            })
+                        }
+                        Job::PowerProfileSet { profile } => {
+                            let error = power_profile_set(&profile).err();
+                            let battery = read_battery_status();
+                            let active_profile = power_profile_get().ok();
+                            Some(Done::Power {
+                                battery,
+                                active_profile,
+                                error,
+                            })
+                        }
                     };
                     if let Some(m) = msg {
                         if done_tx.send(m).is_err() {
@@ -773,6 +934,7 @@ fn coalesce(batch: Vec<Job>) -> Vec<Job> {
         .filter(|j| match j {
             Job::SinkVolume { id, .. } => seen.insert((0u8, *id)),
             Job::SourceVolume { id, .. } => seen.insert((1u8, *id)),
+            Job::PowerProfileSet { .. } => seen.insert((2u8, 0)),
             _ => true,
         })
         .collect();
@@ -847,6 +1009,42 @@ Video
                 Job::SinkVolume { id: 53, volume: 10 },
                 Job::SourceVolume { id: 52, volume: 5 },
             ]
+        );
+    }
+
+    #[test]
+    fn battery_detection_ignores_device_batteries_and_reads_ac_state() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!has_battery_in(dir.path()));
+        assert_eq!(read_battery_status_in(dir.path()), None);
+
+        // A wireless mouse battery (scope=Device) does not count as a system battery.
+        let mouse = dir.path().join("hidpp_battery_0");
+        std::fs::create_dir_all(&mouse).unwrap();
+        std::fs::write(mouse.join("type"), "Battery\n").unwrap();
+        std::fs::write(mouse.join("scope"), "Device\n").unwrap();
+        std::fs::write(mouse.join("capacity"), "90\n").unwrap();
+        assert!(!has_battery_in(dir.path()));
+
+        // A laptop battery + mains adapter.
+        let bat = dir.path().join("BAT0");
+        std::fs::create_dir_all(&bat).unwrap();
+        std::fs::write(bat.join("type"), "Battery\n").unwrap();
+        std::fs::write(bat.join("capacity"), "72\n").unwrap();
+        std::fs::write(bat.join("status"), "Charging\n").unwrap();
+        let ac = dir.path().join("AC");
+        std::fs::create_dir_all(&ac).unwrap();
+        std::fs::write(ac.join("type"), "Mains\n").unwrap();
+        std::fs::write(ac.join("online"), "1\n").unwrap();
+
+        assert!(has_battery_in(dir.path()));
+        assert_eq!(
+            read_battery_status_in(dir.path()),
+            Some(BatteryStatus {
+                percent: Some(72),
+                status: "Charging".into(),
+                on_ac: Some(true),
+            })
         );
     }
 }

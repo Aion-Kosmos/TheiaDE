@@ -24,12 +24,16 @@ mod about;
 mod apps_tab;
 mod audio;
 mod bar_tab;
+mod battery;
 mod bluetooth;
 mod displays;
 mod startup;
 mod wifi;
 #[allow(unused_imports)]
-use {about::*, apps_tab::*, audio::*, bar_tab::*, bluetooth::*, displays::*, startup::*, wifi::*};
+use {
+    about::*, apps_tab::*, audio::*, bar_tab::*, battery::*, bluetooth::*, displays::*, startup::*,
+    wifi::*,
+};
 #[cfg(test)]
 mod tests;
 
@@ -259,6 +263,10 @@ pub struct SettingsApp {
     startup: StartupState,
     /// Displays tab state (lazy-loaded from the compositor).
     displays: DisplaysState,
+    /// Battery tab state (live power profile + battery status).
+    battery: BatteryState,
+    /// Whether this machine has a system battery (gates the Battery tab).
+    has_battery: bool,
     /// Finished background work (Wi-Fi / audio commands), applied in `tick`.
     results: Receiver<system::Done>,
     /// Finished Bluetooth work, applied in `poll_system`.
@@ -286,7 +294,8 @@ impl SettingsApp {
         let font_cfg = font.cloned().unwrap_or_default();
         let (jobs, results) = system::spawn_worker();
         let (bt_jobs, bt_results) = crate::bluetooth::spawn_worker();
-        let tabs = model::tabs_for(cfg.lite_mode);
+        let has_battery = system::has_battery();
+        let tabs = model::tabs_for_host(cfg.lite_mode, has_battery);
         Self {
             cfg,
             tabs,
@@ -306,7 +315,7 @@ impl SettingsApp {
             blink_on: true,
             size: (0, 0),
             wifi: WifiState::new(jobs.clone()),
-            audio: AudioState::new(jobs),
+            audio: AudioState::new(jobs.clone()),
             bt: BluetoothState::new(bt_jobs),
             about: AboutState::new(),
             bar: BarState::new(),
@@ -320,6 +329,8 @@ impl SettingsApp {
                 xdg: 0,
             },
             displays: DisplaysState::new(),
+            battery: BatteryState::new(jobs),
+            has_battery,
             results,
             bt_results,
         }
@@ -328,7 +339,7 @@ impl SettingsApp {
     /// Show or hide the Components tab to match `lite_mode`, keeping the open
     /// tab. Called after every save, since toggling modular mode is a save.
     fn sync_tabs(&mut self) {
-        let want = model::tabs_for(self.cfg.lite_mode);
+        let want = model::tabs_for_host(self.cfg.lite_mode, self.has_battery);
         if want.len() == self.tabs.len() {
             return;
         }
@@ -576,6 +587,7 @@ impl SettingsApp {
                 self.startup.xdg = veil_config::xdg_autostart::xdg_entries().len();
             }
             TabKind::Displays if !self.displays.loaded => self.displays_load(),
+            TabKind::Battery if self.battery.needs_refresh() => self.battery.refresh(),
             _ => {}
         }
 
@@ -627,6 +639,19 @@ impl SettingsApp {
                     self.audio.last_refresh = Some(Instant::now());
                 }
                 system::Done::AudioError(e) => self.status = Status::Err(e),
+                system::Done::Power {
+                    battery,
+                    active_profile,
+                    error,
+                } => {
+                    self.battery.refreshing = false;
+                    self.battery.battery = battery;
+                    self.battery.active_profile = active_profile;
+                    self.battery.last_refresh = Some(Instant::now());
+                    if let Some(e) = error {
+                        self.status = Status::Err(e);
+                    }
+                }
             }
         }
         changed
@@ -854,6 +879,9 @@ impl SettingsApp {
             TabKind::Displays => {
                 self.draw_displays_tab(&mut pm, w, h);
             }
+            TabKind::Battery => {
+                self.draw_battery_tab(&mut pm, w, h);
+            }
         }
 
         // Footer.
@@ -889,6 +917,10 @@ impl SettingsApp {
                 TabKind::Displays => (
                     "Up/Down row  Left/Right change  Shift+arrows move  Enter apply  R reload"
                         .to_string(),
+                    t.text_dim,
+                ),
+                TabKind::Battery => (
+                    "Up/Down row  Left/Right change  R refresh  Tab section".to_string(),
                     t.text_dim,
                 ),
                 TabKind::Apps => {
@@ -992,6 +1024,7 @@ impl ModalApp for SettingsApp {
             TabKind::Apps => return self.apps_key(key),
             TabKind::Startup => return self.startup_key(key),
             TabKind::Displays => return self.displays_key(key),
+            TabKind::Battery => return self.battery_key(key),
             _ => {}
         }
 
@@ -1051,6 +1084,7 @@ impl ModalApp for SettingsApp {
             TabKind::Apps => return self.apps_pointer(ev, w, h),
             TabKind::Startup => return self.startup_pointer(ev, w, h),
             TabKind::Displays => return self.displays_pointer(ev, w, h),
+            TabKind::Battery => return self.battery_pointer(ev, w, h),
             _ => {}
         }
 
@@ -1119,7 +1153,7 @@ impl ModalApp for SettingsApp {
         // Poll the worker while a system tab is open (10 Hz, nothing is redrawn unless it answered).
         let poll = matches!(
             self.tabs[self.tab].kind,
-            TabKind::Wifi | TabKind::Audio | TabKind::Bluetooth | TabKind::About
+            TabKind::Wifi | TabKind::Audio | TabKind::Bluetooth | TabKind::About | TabKind::Battery
         )
         .then_some(Duration::from_millis(100));
         let displays = self.displays_next_tick(now);
