@@ -9,9 +9,7 @@ pkgrel=1
 pkgdesc='Veil Wayland compositor and desktop shell'
 arch=('x86_64')
 url='https://github.com/TheHolyVeil/veilTDC'
-# TODO(before publishing): the repository has no LICENSE file yet; set this to
-# the real license and ship the file.
-license=('custom')
+license=('GPL-3.0-only')
 depends=('libdrm' 'mesa' 'seatd' 'systemd-libs' 'libxkbcommon' 'expat' 'pam')
 makedepends=('git' 'rust' 'pkgconf')
 optdepends=(
@@ -55,4 +53,5 @@ package() {
   install -Dm644 dist/veil-portals.conf \
     "${pkgdir}/usr/share/xdg-desktop-portal/veil-portals.conf"
   install -Dm644 dist/PACKAGES.md "${pkgdir}/usr/share/doc/${pkgname}/PACKAGES.md"
+  install -Dm644 TRADEMARK.md "${pkgdir}/usr/share/licenses/${pkgname}/TRADEMARK.md"
 }

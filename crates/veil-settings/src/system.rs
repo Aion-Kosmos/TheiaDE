@@ -705,7 +705,7 @@ pub fn read_battery_status_in(base: &std::path::Path) -> Option<BatteryStatus> {
 
 fn find_system_battery(base: &std::path::Path) -> Option<std::path::PathBuf> {
     let mut entries: Vec<_> = std::fs::read_dir(base).ok()?.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
+    entries.sort_by_key(std::fs::DirEntry::file_name);
     let mut fallback = None;
     for entry in entries {
         let path = entry.path();
@@ -731,7 +731,7 @@ fn find_system_battery(base: &std::path::Path) -> Option<std::path::PathBuf> {
 
 fn read_ac_online(base: &std::path::Path) -> Option<bool> {
     let mut entries: Vec<_> = std::fs::read_dir(base).ok()?.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
+    entries.sort_by_key(std::fs::DirEntry::file_name);
     let mut found = false;
     for entry in entries {
         let path = entry.path();
