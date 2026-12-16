@@ -39,6 +39,42 @@ pub enum GestureCmd {
     },
 }
 
+/// A `zwp_tablet_pad_v2` device or input event from the bare-TTY backend.
+#[derive(Clone, Debug)]
+pub enum TabletPadCmd {
+    /// A tablet pad device was discovered.
+    Added {
+        id: String,
+        path: String,
+        buttons: u32,
+        rings: u32,
+        strips: u32,
+        mode_groups: u32,
+    },
+    /// A tablet pad device was removed.
+    Removed { id: String },
+    /// A pad express-key button (0-indexed sequential number) changed state.
+    Button {
+        id: String,
+        button: u32,
+        pressed: bool,
+    },
+    /// A pad ring moved (`angle_deg` in `0.0..360.0`, or `< 0.0` to stop).
+    Ring {
+        id: String,
+        ring: u32,
+        angle_deg: f64,
+        finger: bool,
+    },
+    /// A pad strip moved (`position` in `0.0..=1.0`, or `< 0.0` to stop).
+    Strip {
+        id: String,
+        strip: u32,
+        position: f64,
+        finger: bool,
+    },
+}
+
 #[derive(Clone, Debug)]
 pub enum InputCmd {
     /// Raw evdev keycode + active modifier bitmask + press/release.
@@ -62,8 +98,14 @@ pub enum InputCmd {
     /// Vertical scroll in discrete notches (+ = down).
     Scroll { v120: i32 },
 
+    /// Horizontal scroll in v120 units (+ = right, 120 = one notch).
+    ScrollH { v120: i32 },
+
     /// A touchpad gesture for the pointer-focused client (wp_pointer_gestures).
     Gesture(GestureCmd),
+
+    /// A tablet pad event forwarded via `zwp_tablet_pad_v2`.
+    TabletPad(TabletPadCmd),
 
     /// Terminal window resized — new compositor output dimensions in pixels.
     Resize { width: u32, height: u32 },

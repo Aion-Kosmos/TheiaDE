@@ -28,7 +28,7 @@ use smithay::{
     delegate_drm_syncobj, delegate_fractional_scale, delegate_idle_inhibit,
     delegate_keyboard_shortcuts_inhibit, delegate_output, delegate_pointer_constraints,
     delegate_presentation, delegate_primary_selection, delegate_relative_pointer, delegate_seat,
-    delegate_shm, delegate_tablet_manager, delegate_text_input_manager, delegate_viewporter,
+    delegate_shm, delegate_text_input_manager, delegate_viewporter,
     delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell, delegate_xwayland_shell,
     desktop::{PopupKind, PopupManager},
     input::{
@@ -86,7 +86,6 @@ use smithay::{
         },
         shm::{with_buffer_contents, ShmHandler, ShmState},
         socket::ListeningSocketSource,
-        tablet_manager::{TabletManagerState, TabletSeatHandler},
         text_input::{TextInputManagerState, TextInputSeat},
         viewporter::ViewporterState,
         xdg_activation::{
@@ -147,6 +146,7 @@ pub use handlers::*;
 mod selection;
 mod toplevel_drag;
 mod toplevel_icon;
+mod tablet_pad;
 mod virtual_pointer;
 #[allow(unused_imports)]
 pub use selection::*;
@@ -343,7 +343,7 @@ pub fn run(
     let _idle_inhibit = IdleInhibitManagerState::new::<State>(&dh);
     let (session_lock_state, lock) = crate::session_lock::init(&dh);
     let _kb_inhibit = KeyboardShortcutsInhibitState::new::<State>(&dh);
-    let _tablet = TabletManagerState::new::<State>(&dh);
+    let tablet_pad = tablet_pad::TabletPadState::new(&dh);
     let mut seat_state = SeatState::<State>::new();
     let mut seat = seat_state.new_wl_seat(&dh, "veil-seat");
     let keyboard = match seat.add_keyboard(
@@ -521,7 +521,7 @@ pub fn run(
         _relative_pointer,
         _idle_inhibit,
         _kb_inhibit,
-        _tablet,
+        tablet_pad,
         seat,
         keyboard,
         pointer,

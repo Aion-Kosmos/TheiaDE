@@ -22,7 +22,6 @@ impl IdleInhibitHandler for State {
     }
 }
 
-impl TabletSeatHandler for State {}
 
 impl KeyboardShortcutsInhibitHandler for State {
     fn keyboard_shortcuts_inhibit_state(&mut self) -> &mut KeyboardShortcutsInhibitState {
@@ -134,6 +133,7 @@ impl FractionalScaleHandler for State {
     fn new_fractional_scale(&mut self, _surface: WlSurface) {}
 }
 
+impl smithay::wayland::tablet_manager::TabletSeatHandler for State {}
 impl XdgActivationHandler for State {
     fn activation_state(&mut self) -> &mut XdgActivationState {
         &mut self.xdg_activation
@@ -302,7 +302,6 @@ delegate_pointer_constraints!(State);
 delegate_primary_selection!(State);
 delegate_relative_pointer!(State);
 delegate_shm!(State);
-delegate_tablet_manager!(State);
 delegate_text_input_manager!(State);
 delegate_xdg_shell!(State);
 delegate_seat!(State);

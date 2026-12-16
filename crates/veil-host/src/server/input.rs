@@ -15,7 +15,9 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             | InputCmd::PointerMotionAbs { .. }
             | InputCmd::PointerButton { .. }
             | InputCmd::Scroll { .. }
+            | InputCmd::ScrollH { .. }
             | InputCmd::Gesture(_)
+            | InputCmd::TabletPad(_)
     ) {
         state.idle_notify.activity(state.loop_handle.as_ref());
         state.idle_suspended = false;
@@ -32,6 +34,7 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             InputCmd::PointerMotionAbs { .. }
                 | InputCmd::PointerButton { .. }
                 | InputCmd::Scroll { .. }
+                | InputCmd::ScrollH { .. }
         )
     {
         return;
@@ -767,6 +770,36 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             let ptr = state.pointer.clone();
             ptr.axis(state, f);
             ptr.frame(state);
+        }
+
+        InputCmd::ScrollH { v120 } => {
+            if state.wallpaper_chooser.is_some()
+                || state.launcher.is_some()
+                || state.power_menu.is_some()
+            {
+                return;
+            }
+            let notches = v120 as f64 / 120.0;
+            let mut f = AxisFrame::new(time).source(smithay::backend::input::AxisSource::Wheel);
+            f.axis = (notches * 15.0, 0.0);
+            f.v120 = Some((v120, 0));
+            let ptr = state.pointer.clone();
+            ptr.axis(state, f);
+            ptr.frame(state);
+        }
+
+        InputCmd::TabletPad(cmd) => {
+            let focused = state
+                .pointer
+                .current_focus()
+                .or_else(|| state.keyboard.current_focus());
+            super::tablet_pad::TabletPadState::handle_cmd(
+                state,
+                cmd,
+                time,
+                serial.into(),
+                focused.as_ref(),
+            );
         }
 
         InputCmd::Gesture(g) => {
