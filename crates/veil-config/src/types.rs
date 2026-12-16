@@ -33,6 +33,7 @@ pub enum DefaultLayout {
     #[default]
     Dwindle,
     Scroller,
+    Monocle,
 }
 
 impl DefaultLayout {
@@ -42,6 +43,7 @@ impl DefaultLayout {
     pub fn parse_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "scroller" | "scroll" => Self::Scroller,
+            "monocle" => Self::Monocle,
             _ => Self::Dwindle,
         }
     }
@@ -50,6 +52,7 @@ impl DefaultLayout {
         match self {
             Self::Dwindle => "dwindle",
             Self::Scroller => "scroller",
+            Self::Monocle => "monocle",
         }
     }
 }
@@ -408,8 +411,10 @@ pub enum Action {
     Close,
     ResizeGrow,
     ResizeShrink,
-    /// Switch between Dwindle and Scroll tiling modes.
+    /// Switch between Dwindle, Scroll, and Monocle tiling modes.
     ToggleLayout,
+    /// Toggle per-monitor window overview (zoom out to all windows).
+    ToggleOverview,
     /// Fullscreen the focused window (compositor-triggered — same effect as
     /// a client's own fullscreen request, just initiated from a keybind
     /// instead of waiting for the app to ask).
@@ -452,6 +457,7 @@ impl Action {
             Self::ResizeGrow => "resize grow".to_string(),
             Self::ResizeShrink => "resize shrink".to_string(),
             Self::ToggleLayout => "toggle layout mode".to_string(),
+            Self::ToggleOverview => "toggle overview".to_string(),
             Self::ToggleFullscreen => "toggle fullscreen".to_string(),
             Self::ToggleFakeFullscreen => "toggle fake fullscreen".to_string(),
             Self::ToggleFloating => "toggle floating".to_string(),

@@ -2,6 +2,7 @@
 
 pub mod bar;
 pub mod poll;
+pub mod popup;
 pub mod registry;
 pub mod util;
 pub mod widgets;
@@ -14,10 +15,12 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use popup::{CalendarState, PopupAction, PopupContent};
 use serde_json::Value;
-use smithay_client_toolkit::shell::wlr_layer::{Anchor, Layer};
+use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer};
 use veil_ipc::{BarSettings, ClientMessage, FrameBuffer, ServerMessage};
-use veil_ui::{Action, LayerShellClient, SurfacePosition, Theme, UiInputEvent};
+use veil_ui::{Action, LayerOptions, LayerShellClient, OutputFilter, SurfacePosition, Theme, UiInputEvent};
+use widgets::{SystrayWidget, WeatherWidget};
 
 /// How long to wait for the compositor's `hello` before drawing the first
 /// frame with defaults.
@@ -47,10 +50,20 @@ impl Ipc {
     }
 }
 
+struct PopupSurface {
+    client: LayerShellClient,
+    content: PopupContent,
+    output: String,
+    anchor_x: (f32, f32),
+    dirty: bool,
+    hover: Option<(f32, f32)>,
+}
+
 /// The state of the running bar.
 struct App {
     bar: BarLayout,
     client: LayerShellClient,
+    popup: Option<PopupSurface>,
     ipc: Option<Ipc>,
     /// Palette: `shown` is what is on screen right now; a `palette` event
     /// starts a crossfade from it to the new tokens.
@@ -234,18 +247,200 @@ impl App {
         while let Ok(ev) = self.client.input_rx.try_recv() {
             match ev {
                 UiInputEvent::Press { x, output, .. } => {
-                    actions.extend(self.bar.on_press(&output, x as f32));
+                    let hit = self
+                        .bar
+                        .hit_info(&output, x as f32)
+                        .map(|(n, x0, x1)| (n.to_string(), x0, x1));
+                    match hit.as_ref().map(|(n, _, _)| n.as_str()) {
+                        Some("clock") => {
+                            let (_, x0, x1) = hit.unwrap();
+                            self.open_popup(
+                                &output,
+                                (x0, x1),
+                                PopupContent::Calendar(CalendarState::current()),
+                            );
+                        }
+                        Some("weather") => {
+                            let (_, x0, x1) = hit.unwrap();
+                            let data = self
+                                .bar
+                                .find_widget_mut::<WeatherWidget>()
+                                .and_then(|w| w.data());
+                            self.open_popup(
+                                &output,
+                                (x0, x1),
+                                PopupContent::Weather {
+                                    data,
+                                    close_rect: (0.0, 0.0, 0.0, 0.0),
+                                },
+                            );
+                        }
+                        _ => {
+                            self.popup = None;
+                            actions.extend(self.bar.on_press(&output, x as f32));
+                        }
+                    }
                 }
                 UiInputEvent::Scroll { x, dy, output, .. } => {
                     actions.extend(self.bar.on_scroll(&output, x as f32, dy as f32));
                 }
-                UiInputEvent::Motion { .. } => {}
-                // The bar has no right-click or hover-leave behaviour (yet).
-                UiInputEvent::PressRight { .. } | UiInputEvent::Leave { .. } => {}
+                UiInputEvent::PressRight { x, output, .. } => {
+                    if let Some((name, x0, _x1, widget)) = self.bar.widget_at_mut(&output, x as f32)
+                    {
+                        if name == "systray" {
+                            if let Some(tray) = widget.as_any_mut().downcast_mut::<SystrayWidget>()
+                            {
+                                tray.request_context_menu(x as f32 - x0, x0, &output);
+                            }
+                        } else {
+                            actions.extend(widget.on_right_click(x as f32 - x0));
+                        }
+                    }
+                }
+                UiInputEvent::Motion { .. } | UiInputEvent::Leave { .. } => {}
             }
         }
         for a in actions {
             self.run_action(a);
+        }
+    }
+
+    fn open_popup(&mut self, output: &str, anchor_x: (f32, f32), mut content: PopupContent) {
+        let same_widget = self.popup.as_ref().is_some_and(|p| {
+            p.content.widget_name() == content.widget_name()
+                && p.output == output
+                && (content.widget_name() != "systray"
+                    || (p.anchor_x.0 - anchor_x.0).abs() < 1.0)
+        });
+        if same_widget {
+            self.popup = None;
+            return;
+        }
+
+        let m = self.bar.metrics();
+        let (pw, ph) = content.size(&mut self.bar.text, &m);
+        let out_w = self.bar.output_width(output).unwrap_or(1920) as f32;
+        let center_x = (anchor_x.0 + anchor_x.1) / 2.0;
+        let left_margin = (center_x - pw as f32 / 2.0)
+            .clamp(8.0, (out_w - pw as f32 - 8.0).max(8.0))
+            .round() as i32;
+        let at_top = self.bar.at_top();
+        let (anchor, margin) = if at_top {
+            (Anchor::TOP | Anchor::LEFT, (6, 0, 0, left_margin))
+        } else {
+            (Anchor::BOTTOM | Anchor::LEFT, (0, 0, 6, left_margin))
+        };
+        let opts = LayerOptions {
+            namespace: "veil-bar-popup".into(),
+            layer: Layer::Overlay,
+            anchor,
+            size: (pw, ph),
+            exclusive_zone: 0,
+            keyboard: KeyboardInteractivity::None,
+            margin,
+            output: if output.is_empty() {
+                OutputFilter::First
+            } else {
+                OutputFilter::Named(output.to_string())
+            },
+        };
+        match LayerShellClient::with_options(opts, None) {
+            Ok(mut client) => {
+                client.set_blur(true);
+                self.popup = Some(PopupSurface {
+                    client,
+                    content,
+                    output: output.to_string(),
+                    anchor_x,
+                    dirty: true,
+                    hover: None,
+                });
+            }
+            Err(e) => tracing::warn!("bar: could not open popup: {e}"),
+        }
+    }
+
+    fn pump_popup(&mut self) {
+        if let Some(menu) = self
+            .bar
+            .find_widget_mut::<SystrayWidget>()
+            .and_then(|s| s.take_pending_menu())
+        {
+            let output = menu.output.clone();
+            let anchor_x = menu.anchor_x;
+            self.open_popup(
+                &output,
+                anchor_x,
+                PopupContent::TrayMenu {
+                    menu,
+                    rows: Vec::new(),
+                    width: 0,
+                    height: 0,
+                },
+            );
+        }
+
+        let Some(p) = &mut self.popup else {
+            return;
+        };
+        if let Err(e) = p.client.dispatch() {
+            tracing::debug!("bar: popup dispatch error: {e}");
+            self.popup = None;
+            return;
+        }
+
+        let mut close = false;
+        let mut tray_click: Option<(String, String, i32)> = None;
+        while let Ok(ev) = p.client.input_rx.try_recv() {
+            match ev {
+                UiInputEvent::Motion { x, y, .. } => {
+                    p.hover = Some((x as f32, y as f32));
+                    p.dirty = true;
+                }
+                UiInputEvent::Leave { .. } => {
+                    p.hover = None;
+                    p.dirty = true;
+                }
+                UiInputEvent::PressRight { .. } => {
+                    close = true;
+                }
+                UiInputEvent::Press { x, y, .. } => {
+                    match p.content.on_click(x as f32, y as f32) {
+                        PopupAction::Close => close = true,
+                        PopupAction::Redraw => p.dirty = true,
+                        PopupAction::TrayClick { bus, menu_path, id } => {
+                            tray_click = Some((bus, menu_path, id));
+                            close = true;
+                        }
+                        PopupAction::None => {}
+                    }
+                }
+                UiInputEvent::Scroll { .. } => {}
+            }
+        }
+        if p.client.take_reconfigured() {
+            p.dirty = true;
+        }
+        if let Some((bus, menu_path, id)) = tray_click {
+            if let Some(tray) = self.bar.find_widget_mut::<SystrayWidget>() {
+                tray.trigger_menu_item(&bus, &menu_path, id);
+            }
+        }
+        if close {
+            self.popup = None;
+            return;
+        }
+        if let Some(p) = &mut self.popup {
+            if p.dirty {
+                p.dirty = false;
+                let m = self.bar.metrics();
+                let theme = &self.bar.theme;
+                let text = &mut self.bar.text;
+                let hover = p.hover;
+                let content = &mut p.content;
+                p.client
+                    .present_for_each(|_, w, h| content.render(w, h, text, theme, &m, hover));
+            }
         }
     }
 
@@ -428,6 +623,7 @@ pub fn run_bar() -> Result<(), String> {
     let mut app = App {
         bar,
         client,
+        popup: None,
         ipc: ipc.take(),
         shown,
         fade: None,
@@ -462,6 +658,7 @@ pub fn run_bar() -> Result<(), String> {
 
         app.pump_ipc();
         app.pump_input();
+        app.pump_popup();
 
         // Heartbeat: the protocol is client Ping -> server Pong, so the
         // supervisor's liveness check (10 s) only holds if we keep pinging.
@@ -488,6 +685,11 @@ pub fn run_bar() -> Result<(), String> {
         }
 
         let fading = app.step_fade();
+        if fading {
+            if let Some(p) = &mut app.popup {
+                p.dirty = true;
+            }
+        }
 
         if app.needs_redraw {
             app.needs_redraw = false;

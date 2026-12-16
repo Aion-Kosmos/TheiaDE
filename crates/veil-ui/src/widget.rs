@@ -94,6 +94,10 @@ pub trait Widget: Send {
     fn on_click(&mut self, _x: f32) -> Option<Action> {
         None
     }
+    /// A right click `x` px into the widget.
+    fn on_right_click(&mut self, _x: f32) -> Option<Action> {
+        None
+    }
     /// Scroll over the widget: negative is up, positive is down.
     fn on_scroll(&mut self, _dy: f32) -> Option<Action> {
         None

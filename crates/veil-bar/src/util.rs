@@ -73,6 +73,59 @@ pub fn button(
     w
 }
 
+fn find_in_path(bin: &str) -> bool {
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path).any(|dir| {
+        let p = dir.join(bin);
+        p.is_file()
+    })
+}
+
+/// Build a shell command to open a system monitor (`btop`, `htop`, or `top` in
+/// an available terminal, or a GUI process manager as fallback).
+pub fn system_monitor_command() -> Option<String> {
+    let tui_monitors = ["btop", "htop", "top"];
+    let gui_monitors = [
+        "missioncenter",
+        "plasma-systemmonitor",
+        "gnome-system-monitor",
+        "xfce4-taskmanager",
+        "lxtask",
+    ];
+
+    if let Some(mon) = tui_monitors.into_iter().find(|b| find_in_path(b)) {
+        let env_term = std::env::var("TERMINAL").ok().filter(|t| !t.is_empty());
+        let candidates = [
+            "kitty",
+            "foot",
+            "alacritty",
+            "ghostty",
+            "wezterm",
+            "konsole",
+            "xterm",
+        ];
+        let term = env_term
+            .filter(|t| find_in_path(t))
+            .or_else(|| candidates.into_iter().find(|t| find_in_path(t)).map(str::to_string));
+
+        if let Some(t) = term {
+            let cmd = if t.ends_with("wezterm") {
+                format!("{t} start -- {mon}")
+            } else {
+                format!("{t} -e {mon}")
+            };
+            return Some(cmd);
+        }
+    }
+
+    gui_monitors
+        .into_iter()
+        .find(|g| find_in_path(g))
+        .map(str::to_string)
+}
+
 /// Output cap for [`run_capture`]; a runaway command cannot fill memory.
 const MAX_CAPTURE: u64 = 64 * 1024;
 

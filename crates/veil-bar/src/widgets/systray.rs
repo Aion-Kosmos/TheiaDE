@@ -21,6 +21,7 @@ use veil_ui::{fill_rounded_rect, Action, Metrics, Theme, Widget};
 
 const POLL: Duration = Duration::from_secs(2);
 const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
+const MENU_IFACE: &str = "com.canonical.dbusmenu";
 const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 const DEFAULT_ITEM_PATH: &str = "/StatusNotifierItem";
@@ -41,16 +42,54 @@ pub struct TrayItem {
     pub path: String,
     pub title: String,
     pub icon: Option<Icon>,
+    pub menu_path: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayMenuItem {
+    pub id: i32,
+    pub label: String,
+    pub is_separator: bool,
+    pub enabled: bool,
+    pub checked: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FetchedTrayMenu {
+    pub bus: String,
+    pub menu_path: String,
+    pub title: String,
+    pub items: Vec<TrayMenuItem>,
+    pub output: String,
+    pub anchor_x: (f32, f32),
 }
 
 #[derive(Default)]
 struct Shared {
     items: Mutex<Vec<TrayItem>>,
     version: AtomicU64,
+    pending_menu: Mutex<Option<FetchedTrayMenu>>,
+    menu_version: AtomicU64,
 }
 
 enum Cmd {
-    Activate { bus: String, path: String },
+    Activate {
+        bus: String,
+        path: String,
+    },
+    FetchMenu {
+        bus: String,
+        path: String,
+        menu_path: Option<String>,
+        title: String,
+        output: String,
+        anchor_x: (f32, f32),
+    },
+    MenuEvent {
+        bus: String,
+        menu_path: String,
+        id: i32,
+    },
 }
 
 // ─── pure helpers ────────────────────────────────────────────────────────────
@@ -259,6 +298,57 @@ impl SystrayWidget {
             items: Vec::new(),
             slots: Vec::new(),
         }
+    }
+
+    /// Ask the tray worker to open/fetch the context menu for the icon at
+    /// `local_x` (relative to the widget's left edge).
+    pub fn request_context_menu(&self, local_x: f32, widget_x0: f32, output: &str) -> bool {
+        let Some(slot) = self
+            .slots
+            .iter()
+            .find(|s| local_x >= s.x0 && local_x < s.x1 + 3.0)
+        else {
+            return false;
+        };
+        let item = self
+            .items
+            .iter()
+            .find(|(it, _)| it.bus == slot.bus && it.path == slot.path)
+            .map(|(it, _)| it);
+        let title = item.map(|it| it.title.clone()).unwrap_or_default();
+        let menu_path = item.and_then(|it| it.menu_path.clone());
+        let _ = self.tx.send(Cmd::FetchMenu {
+            bus: slot.bus.clone(),
+            path: slot.path.clone(),
+            menu_path,
+            title,
+            output: output.to_string(),
+            anchor_x: (widget_x0 + slot.x0, widget_x0 + slot.x1),
+        });
+        true
+    }
+
+    /// Take a newly fetched context menu if the worker has produced one.
+    pub fn take_pending_menu(&self) -> Option<FetchedTrayMenu> {
+        if self.shared.menu_version.load(Ordering::Acquire) == 0 {
+            return None;
+        }
+        let mut g = self
+            .shared
+            .pending_menu
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.shared.menu_version.store(0, Ordering::Release);
+        g.take()
+    }
+
+    /// Send a `"clicked"` event to a DBusMenu item.
+    pub fn trigger_menu_item(&self, bus: &str, menu_path: &str, id: i32) {
+        let _ = self.tx.send(Cmd::MenuEvent {
+            bus: bus.to_string(),
+            menu_path: menu_path.to_string(),
+            id,
+        });
     }
 }
 
@@ -548,11 +638,18 @@ async fn read_item(
     if status.is_none() && icon.is_none() && title.is_empty() {
         return Probe::Dead;
     }
+    let menu_path = p
+        .get_property::<zbus::OwnedObjectPath>("Menu")
+        .await
+        .ok()
+        .map(|o| o.as_str().to_string())
+        .filter(|s| !s.is_empty() && s != "/");
     Probe::Shown(TrayItem {
         bus: bus.into(),
         path: path.into(),
         title,
         icon,
+        menu_path,
     })
 }
 
@@ -591,13 +688,54 @@ async fn worker_loop(shared: Arc<Shared>, cmds: mpsc::Receiver<Cmd>) {
 
         match cmds.recv_timeout(POLL) {
             Ok(Cmd::Activate { bus, path }) => {
-                eprintln!("DBG worker got Activate {bus} {path}");
-                eprintln!("DBG worker got Activate {bus} {path}");
                 if let Ok(p) = zbus::Proxy::new(&conn, bus.clone(), path, ITEM_IFACE).await {
                     if let Err(e) = p.call_method("Activate", &(0i32, 0i32)).await {
-                        eprintln!("DBG tray Activate on {bus} failed: {e}");
-                        eprintln!("DBG tray Activate on {bus} failed: {e}");
                         tracing::debug!("bar: tray Activate on {bus} failed: {e}");
+                    }
+                }
+            }
+            Ok(Cmd::FetchMenu {
+                bus,
+                path,
+                menu_path,
+                title,
+                output,
+                anchor_x,
+            }) => {
+                let mut opened_dbusmenu = false;
+                if let Some(ref mp) = menu_path {
+                    if let Some(items) = fetch_dbusmenu(&conn, &bus, mp).await {
+                        if !items.is_empty() {
+                            let mut g = shared
+                                .pending_menu
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                            *g = Some(FetchedTrayMenu {
+                                bus: bus.clone(),
+                                menu_path: mp.clone(),
+                                title,
+                                items,
+                                output,
+                                anchor_x,
+                            });
+                            shared.menu_version.fetch_add(1, Ordering::Release);
+                            opened_dbusmenu = true;
+                        }
+                    }
+                }
+                if !opened_dbusmenu {
+                    if let Ok(p) = zbus::Proxy::new(&conn, bus.clone(), path, ITEM_IFACE).await {
+                        if p.call_method("ContextMenu", &(0i32, 0i32)).await.is_err() {
+                            let _ = p.call_method("SecondaryActivate", &(0i32, 0i32)).await;
+                        }
+                    }
+                }
+            }
+            Ok(Cmd::MenuEvent { bus, menu_path, id }) => {
+                if let Ok(p) = zbus::Proxy::new(&conn, bus.clone(), menu_path, MENU_IFACE).await {
+                    let data = zbus::Variant::from(0i32);
+                    if let Err(e) = p.call_method("Event", &(id, "clicked", &data, 0u32)).await {
+                        tracing::debug!("bar: dbusmenu Event on {bus} failed: {e}");
                     }
                 }
             }
@@ -616,6 +754,118 @@ fn publish(shared: &Shared, items: Vec<TrayItem>) {
         *g = items;
         shared.version.fetch_add(1, Ordering::Release);
     }
+}
+
+/// Strip GTK/Qt mnemonic underscores (`_Quit` -> `Quit`, `__` -> `_`).
+pub fn strip_mnemonic(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '_' {
+            if chars.peek() == Some(&'_') {
+                out.push('_');
+                chars.next();
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+async fn fetch_dbusmenu(conn: &zbus::Connection, bus: &str, path: &str) -> Option<Vec<TrayMenuItem>> {
+    let p = zbus::Proxy::new(conn, bus.to_string(), path.to_string(), MENU_IFACE)
+        .await
+        .ok()?;
+    let _ = p.call_method("AboutToShow", &(0i32,)).await;
+    let props: &[&str] = &[
+        "label",
+        "type",
+        "enabled",
+        "visible",
+        "toggle-type",
+        "toggle-state",
+    ];
+    let reply = p
+        .call_method("GetLayout", &(0i32, 1i32, props))
+        .await
+        .ok()?;
+    type DbusMenuNode = (
+        i32,
+        std::collections::HashMap<String, zbus::OwnedVariant>,
+        Vec<zbus::OwnedVariant>,
+    );
+    let (_rev, root): (u32, DbusMenuNode) = reply.body().deserialize().ok()?;
+    Some(parse_dbusmenu_children(&root.2))
+}
+
+fn dict_str<'a>(dict: &'a zbus::Dict<'a, 'a>, key: &str) -> Option<String> {
+    let val: zbus::Variant<'_> = dict.get(&key).ok().flatten()?;
+    if let zbus::Variant::Str(s) = val {
+        Some(s.to_string())
+    } else {
+        None
+    }
+}
+
+fn dict_bool(dict: &zbus::Dict<'_, '_>, key: &str) -> Option<bool> {
+    let val: zbus::Variant<'_> = dict.get(&key).ok().flatten()?;
+    if let zbus::Variant::Bool(b) = val {
+        Some(b)
+    } else {
+        None
+    }
+}
+
+fn dict_i32(dict: &zbus::Dict<'_, '_>, key: &str) -> Option<i32> {
+    let val: zbus::Variant<'_> = dict.get(&key).ok().flatten()?;
+    if let zbus::Variant::I32(n) = val {
+        Some(n)
+    } else {
+        None
+    }
+}
+
+pub fn parse_dbusmenu_children(children: &[zbus::OwnedVariant]) -> Vec<TrayMenuItem> {
+    let mut out = Vec::new();
+    for raw in children {
+        let Ok(st) = raw.downcast_ref::<zbus::Structure<'_>>() else {
+            continue;
+        };
+        let fields = st.fields();
+        if fields.len() < 2 {
+            continue;
+        }
+        let Ok(id) = fields[0].downcast_ref::<i32>() else {
+            continue;
+        };
+        let Ok(dict) = fields[1].downcast_ref::<zbus::Dict<'_, '_>>() else {
+            continue;
+        };
+        if dict_bool(&dict, "visible") == Some(false) {
+            continue;
+        }
+        let is_separator = dict_str(&dict, "type").as_deref() == Some("separator");
+        let label = dict_str(&dict, "label")
+            .map(|s| strip_mnemonic(&s))
+            .unwrap_or_default();
+        if !is_separator && label.is_empty() {
+            continue;
+        }
+        let enabled = dict_bool(&dict, "enabled").unwrap_or(true);
+        let checked = match dict_str(&dict, "toggle-type").as_deref() {
+            Some("checkmark" | "radio") => Some(dict_i32(&dict, "toggle-state") == Some(1)),
+            _ => None,
+        };
+        out.push(TrayMenuItem {
+            id,
+            label,
+            is_separator,
+            enabled,
+            checked,
+        });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -758,6 +1008,7 @@ mod tests {
             path: "/x".into(),
             title: "t".into(),
             icon: None,
+            menu_path: None,
         };
         publish(&s, vec![item.clone()]);
         publish(&s, vec![item]);
@@ -874,5 +1125,12 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    #[test]
+    fn strips_dbusmenu_mnemonics() {
+        assert_eq!(strip_mnemonic("_Quit"), "Quit");
+        assert_eq!(strip_mnemonic("Show _Window"), "Show Window");
+        assert_eq!(strip_mnemonic("A__B"), "A_B");
     }
 }

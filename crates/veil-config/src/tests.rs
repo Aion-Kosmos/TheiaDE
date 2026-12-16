@@ -219,6 +219,10 @@ mod app_bind_tests {
             DefaultLayout::Scroller
         );
         assert_eq!(
+            load_str("dl-monocle", r#"default_layout = "monocle""#).default_layout,
+            DefaultLayout::Monocle
+        );
+        assert_eq!(
             load_str("dl-dwindle", r#"default_layout = "dwindle""#).default_layout,
             DefaultLayout::Dwindle
         );
