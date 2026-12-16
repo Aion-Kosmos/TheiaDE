@@ -56,6 +56,10 @@ impl Widget for DiskWidget {
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
     }
+
+    fn on_click(&mut self, _x: f32) -> Option<veil_ui::Action> {
+        crate::util::system_monitor_command().map(veil_ui::Action::Exec)
+    }
 }
 
 pub fn usage_pct(used: f32, total: f32) -> f32 {

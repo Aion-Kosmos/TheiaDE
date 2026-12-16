@@ -42,6 +42,7 @@ pub struct BarLayout {
     volume: (u8, bool),
     notifications: (u32, bool),
     hits: HashMap<String, Vec<Hit>>,
+    output_widths: HashMap<String, u32>,
 }
 
 impl Default for BarLayout {
@@ -75,6 +76,7 @@ impl BarLayout {
             volume: (50, false),
             notifications: (0, false),
             hits: HashMap::new(),
+            output_widths: HashMap::new(),
         };
         bar.apply_settings(settings);
         bar
@@ -216,6 +218,7 @@ impl BarLayout {
         }
         let (pixels, hits) = self.render_with_hits(width, height);
         self.hits.insert(output_name.to_string(), hits);
+        self.output_widths.insert(output_name.to_string(), width);
         pixels
     }
 
@@ -303,6 +306,43 @@ impl BarLayout {
     pub fn on_press(&mut self, output: &str, x: f32) -> Option<Action> {
         let (section, idx, x0) = self.hit_at(output, x).map(|h| (h.section, h.idx, h.x0))?;
         self.sections[section][idx].widget.on_click(x - x0)
+    }
+
+    /// A right click at `x` on `output`'s bar.
+    pub fn on_right_press(&mut self, output: &str, x: f32) -> Option<Action> {
+        let (section, idx, x0) = self.hit_at(output, x).map(|h| (h.section, h.idx, h.x0))?;
+        self.sections[section][idx].widget.on_right_click(x - x0)
+    }
+
+    /// Current scaled layout metrics.
+    pub fn metrics(&self) -> Metrics {
+        self.metrics
+    }
+
+    /// Last rendered width of `output`'s bar surface.
+    pub fn output_width(&self, output: &str) -> Option<u32> {
+        self.output_widths.get(output).copied()
+    }
+
+    /// Name and horizontal bounds `(x0, x1)` of the widget under `x` on `output`.
+    pub fn hit_info(&self, output: &str, x: f32) -> Option<(&str, f32, f32)> {
+        let h = self.hit_at(output, x)?;
+        Some((&self.sections[h.section][h.idx].name, h.x0, h.x1))
+    }
+
+    /// Mutable reference to the widget under `x` on `output`, plus its name and bounds.
+    pub fn widget_at_mut(&mut self, output: &str, x: f32) -> Option<(&str, f32, f32, &mut dyn Widget)> {
+        let (section, idx, x0, x1) = self.hit_at(output, x).map(|h| (h.section, h.idx, h.x0, h.x1))?;
+        let entry = &mut self.sections[section][idx];
+        Some((&entry.name, x0, x1, entry.widget.as_mut()))
+    }
+
+    /// Find the first widget of type `T`.
+    pub fn find_widget_mut<T: 'static>(&mut self) -> Option<&mut T> {
+        self.sections
+            .iter_mut()
+            .flatten()
+            .find_map(|e| e.widget.as_any_mut().downcast_mut::<T>())
     }
 
     /// A scroll at `x`; negative `dy` is up.

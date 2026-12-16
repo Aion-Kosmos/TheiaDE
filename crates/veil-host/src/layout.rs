@@ -141,6 +141,9 @@ pub enum LayoutMode {
     /// rects are always derived from `flip`/`split_ratio` rather than
     /// cached — one less piece of state that can drift out of sync.
     Scroll,
+    /// Monocle: the focused window fills the entire work area, and every
+    /// other window is parked off-screen at full work-area size.
+    Monocle,
 }
 
 impl From<veil_config::DefaultLayout> for LayoutMode {
@@ -148,6 +151,7 @@ impl From<veil_config::DefaultLayout> for LayoutMode {
         match d {
             veil_config::DefaultLayout::Dwindle => LayoutMode::Dwindle,
             veil_config::DefaultLayout::Scroller => LayoutMode::Scroll,
+            veil_config::DefaultLayout::Monocle => LayoutMode::Monocle,
         }
     }
 }
@@ -210,6 +214,7 @@ impl Layout {
         let mut rects = match self.mode {
             LayoutMode::Dwindle => self.rects_dwindle(n, w, h),
             LayoutMode::Scroll => self.rects_scroll(n, w, h),
+            LayoutMode::Monocle => self.rects_monocle(n, w, h),
         };
         if self.zoomed && n > 0 {
             let f = self.focused.min(n - 1);
@@ -270,16 +275,29 @@ impl Layout {
         self.zoomed = !self.zoomed;
     }
 
-    /// Switch between `Dwindle` and `Scroll`. Deliberately just these two —
-    /// a master/stack third mode is cheap to add the same way later if
-    /// wanted, but doesn't solve "more than ~4 windows" any better than
-    /// dwindle does (still bounded by the fixed viewport), so it's not part
-    /// of this pass.
+    /// Cycle between `Dwindle`, `Scroll`, and `Monocle`.
     pub fn toggle_mode(&mut self) {
         self.mode = match self.mode {
             LayoutMode::Dwindle => LayoutMode::Scroll,
-            LayoutMode::Scroll => LayoutMode::Dwindle,
+            LayoutMode::Scroll => LayoutMode::Monocle,
+            LayoutMode::Monocle => LayoutMode::Dwindle,
         };
+    }
+
+    fn rects_monocle(&self, n: usize, w: u32, h: u32) -> Vec<Rect> {
+        if n == 0 {
+            return Vec::new();
+        }
+        let f = self.focused.min(n - 1);
+        let parked_x = -(w as i32) - PARK_OFFSET;
+        (0..n)
+            .map(|i| Rect {
+                x: if i == f { 0 } else { parked_x },
+                y: 0,
+                w,
+                h,
+            })
+            .collect()
     }
 
     /// Horizontal scrolling strip: every window gets a fixed-width column
@@ -774,7 +792,23 @@ mod tests {
         l.toggle_mode();
         assert_eq!(l.mode, LayoutMode::Scroll);
         l.toggle_mode();
+        assert_eq!(l.mode, LayoutMode::Monocle);
+        l.toggle_mode();
         assert_eq!(l.mode, LayoutMode::Dwindle);
+    }
+
+    #[test]
+    fn monocle_fills_focused_and_parks_others() {
+        let l = Layout {
+            mode: LayoutMode::Monocle,
+            focused: 1,
+            ..Layout::default()
+        };
+        let r = l.rects(3, 1920, 1080);
+        assert_eq!(r[1], Rect { x: 0, y: 0, w: 1920, h: 1080 });
+        assert!(r[0].x < -1920);
+        assert!(r[2].x < -1920);
+        assert_eq!((r[0].w, r[0].h), (1920, 1080));
     }
 
     #[test]

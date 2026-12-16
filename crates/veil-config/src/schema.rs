@@ -199,7 +199,8 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("keybinds.close", Kind::Key, TAB_KEYS, "Close the focused window."),
     def!("keybinds.resize_grow", Kind::Key, TAB_KEYS, "Make the focused window bigger."),
     def!("keybinds.resize_shrink", Kind::Key, TAB_KEYS, "Make the focused window smaller."),
-    def!("keybinds.toggle_layout", Kind::Key, TAB_KEYS, "Switch between dwindle and scroller."),
+    def!("keybinds.toggle_layout", Kind::Key, TAB_KEYS, "Cycle between dwindle, scroller, and monocle."),
+    def!("keybinds.overview", Kind::Key, TAB_KEYS, "Toggle per-monitor window overview."),
     def!("keybinds.fullscreen", Kind::Key, TAB_KEYS, "Real fullscreen for the focused window."),
     def!("keybinds.fake_fullscreen", Kind::Key, TAB_KEYS, "Fill the work area; the bar stays."),
     def!("keybinds.toggle_floating", Kind::Key, TAB_KEYS, "Float or re-tile the focused window."),
@@ -286,7 +287,7 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("idle.ac.power_profile", Kind::Choice(&["unchanged", "performance", "balanced", "power-saver"]), TAB_POWER, "Power profile to switch to when plugged in (power-profiles-daemon); `unchanged` leaves it alone."),
     def!("idle.battery.power_profile", Kind::Choice(&["unchanged", "performance", "balanced", "power-saver"]), TAB_POWER, "Power profile to switch to on battery (power-profiles-daemon); `unchanged` leaves it alone."),
     // ── General ─────────────────────────────────────────────────────────────
-    def!("default_layout", Kind::Choice(&["dwindle", "scroller"]), TAB_GENERAL, "Tiling layout new workspaces start in."),
+    def!("default_layout", Kind::Choice(&["dwindle", "scroller", "monocle"]), TAB_GENERAL, "Tiling layout new workspaces start in."),
     def!("fps", Kind::Int { min: 0, max: 1000 }, TAB_GENERAL, "Frame-rate cap; 0 matches the display."),
     def!("refresh", Kind::Text, TAB_GENERAL, "Display refresh: `preferred`, `max`, or a number of Hz."),
     def!("autostart_xdg", Kind::Bool, TAB_GENERAL, "Also start the apps in ~/.config/autostart and /etc/xdg/autostart that are meant for this desktop (nm-applet, Steam, ...). Applies at the next login; your Startup apps list runs first."),

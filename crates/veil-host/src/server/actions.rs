@@ -327,6 +327,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
             return;
         }
         Launch(cmd) => spawn_command(&state.socket_name, &cmd),
+        veil_config::Action::ToggleOverview => todo!(),
     }
     relayout(state);
     refocus_keyboard(state);

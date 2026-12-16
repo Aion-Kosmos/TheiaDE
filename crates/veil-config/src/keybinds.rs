@@ -55,6 +55,7 @@ impl Default for Keybinds {
                 ('=', Action::ResizeGrow),
                 ('-', Action::ResizeShrink),
                 ('w', Action::ToggleLayout),
+                ('o', Action::ToggleOverview),
                 ('f', Action::ToggleFakeFullscreen),
                 ('g', Action::ToggleFullscreen),
                 ('v', Action::ToggleFloating),
@@ -95,7 +96,7 @@ pub(super) fn bind_key(s: &str) -> Option<char> {
 }
 
 /// (config key, Action): order here is the help-menu display order.
-pub static KEYBIND_FIELDS: [(&str, Action); 20] = [
+pub static KEYBIND_FIELDS: [(&str, Action); 21] = [
     ("focus_left", Action::FocusLeft),
     ("focus_right", Action::FocusRight),
     ("focus_up", Action::FocusUp),
@@ -106,6 +107,7 @@ pub static KEYBIND_FIELDS: [(&str, Action); 20] = [
     ("resize_grow", Action::ResizeGrow),
     ("resize_shrink", Action::ResizeShrink),
     ("toggle_layout", Action::ToggleLayout),
+    ("overview", Action::ToggleOverview),
     ("fullscreen", Action::ToggleFullscreen),
     ("fake_fullscreen", Action::ToggleFakeFullscreen),
     ("toggle_floating", Action::ToggleFloating),
