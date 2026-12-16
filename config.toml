@@ -149,6 +149,9 @@ dnd_critical = true         # critical notifications still show under do-not-dis
 #       mod_key = "super" only works in bare-TTY (DRM/evdev) mode.
 [keybinds]
 mod_key = "alt"             # shift | ctrl | alt | super (alt works best in terminal mode)
+launcher = "d"              # Open/close the launcher (Alt+D)
+power_menu = "p"             # Open/close the power menu (Alt+P)
+settings = ","               # Open Settings (Alt+,)
 focus_left = "h"            # Alt+H
 focus_right = "l"           # Alt+L
 focus_up = "k"              # Alt+K

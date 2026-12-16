@@ -64,7 +64,8 @@ pub struct VeilConfig {
     pub output: OutputPref,
     /// Bare background color (RGB), shown wherever no window covers —
     /// otherwise it's plain black, an actual void with zero windows open
-    /// (which now happens on purpose, since Alt+D lets you get there).
+    /// (which now happens on purpose, since the configured launcher shortcut
+    /// lets you get there).
     /// `background = "#RRGGBB"`in config.toml. Defaults to a cement grey.
     pub background: [u8; 3],
     /// Resolved color set for launcher/help/sidebar chrome. `theme = "..."`

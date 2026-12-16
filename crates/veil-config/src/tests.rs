@@ -79,6 +79,9 @@ mod env_tests {
     fn default_keybinds_includes_reload() {
         let kb = Keybinds::default();
         assert_eq!(kb.action_for('c'), Some(Action::ReloadConfig));
+        assert_eq!(kb.action_for('d'), Some(Action::ToggleLauncher));
+        assert_eq!(kb.action_for('p'), Some(Action::TogglePower));
+        assert_eq!(kb.action_for(','), Some(Action::ToggleSettings));
     }
 
     #[test]
@@ -92,6 +95,22 @@ mod env_tests {
         ));
         assert_eq!(kb.mod_key, ModKey::Alt);
         assert_eq!(kb.action_for('x'), Some(Action::ReloadConfig));
+    }
+
+    #[test]
+    fn component_keybinds_can_be_changed_or_unbound() {
+        let kb = parse_keybinds(&test_root(
+            r#"
+            [keybinds]
+            launcher = "x"
+            power_menu = false
+            settings = ""
+        "#,
+        ));
+        assert_eq!(kb.action_for('x'), Some(Action::ToggleLauncher));
+        assert_eq!(kb.action_for('d'), None);
+        assert_eq!(kb.action_for('p'), None);
+        assert_eq!(kb.action_for(','), None);
     }
 }
 

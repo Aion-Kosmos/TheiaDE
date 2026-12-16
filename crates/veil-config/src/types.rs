@@ -399,9 +399,12 @@ impl ModKey {
     }
 }
 
-/// A tiling-layout operation or custom app launch a keybind can trigger.
+/// A shell or window-management action a keybind can trigger.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
+    ToggleLauncher,
+    TogglePower,
+    ToggleSettings,
     FocusLeft,
     FocusRight,
     FocusUp,
@@ -449,6 +452,9 @@ pub enum Action {
 impl Action {
     pub fn label(&self) -> String {
         match self {
+            Self::ToggleLauncher => "launcher".to_string(),
+            Self::TogglePower => "power menu".to_string(),
+            Self::ToggleSettings => "settings".to_string(),
             Self::FocusLeft => "focus left".to_string(),
             Self::FocusRight => "focus right".to_string(),
             Self::FocusUp => "focus up".to_string(),
