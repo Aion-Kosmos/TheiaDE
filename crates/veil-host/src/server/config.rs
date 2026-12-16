@@ -143,6 +143,7 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
         new_cfg.touchpad.tap_to_click,
         new_cfg.touchpad.pointer_speed,
     );
+    crate::input_backend::set_click_method(&new_cfg.touchpad.click_method);
     // Modes and positions are the output thread's business: hand it the plan
     // only when it actually changed. Before the first reload we cannot tell
     // what startup used, so an empty table then is taken to mean "unchanged".

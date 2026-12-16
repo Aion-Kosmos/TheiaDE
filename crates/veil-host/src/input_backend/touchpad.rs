@@ -73,11 +73,30 @@ static TAP_TO_CLICK: AtomicBool = AtomicBool::new(true);
 /// Percent of the built-in acceleration curve; 100 leaves it unchanged.
 static POINTER_SPEED_PCT: AtomicU32 = AtomicU32::new(100);
 
+/// Bumped by every [`set_config`], so the libinput backend can tell "settings
+/// changed" with one load instead of comparing three values.
+static CONFIG_GEN: AtomicU32 = AtomicU32::new(0);
+
 /// Publish the `[touchpad]` scroll, tap and speed settings for the input thread.
 pub fn set_config(natural_scroll: bool, tap_to_click: bool, pointer_speed_pct: u32) {
     NATURAL_SCROLL.store(natural_scroll, Ordering::Relaxed);
     TAP_TO_CLICK.store(tap_to_click, Ordering::Relaxed);
     POINTER_SPEED_PCT.store(pointer_speed_pct.clamp(25, 300), Ordering::Relaxed);
+    CONFIG_GEN.fetch_add(1, Ordering::Relaxed);
+}
+
+/// The published `(natural_scroll, tap_to_click, pointer_speed_pct)`.
+pub fn config() -> (bool, bool, u32) {
+    (
+        NATURAL_SCROLL.load(Ordering::Relaxed),
+        TAP_TO_CLICK.load(Ordering::Relaxed),
+        POINTER_SPEED_PCT.load(Ordering::Relaxed),
+    )
+}
+
+/// Changes whenever [`set_config`] runs.
+pub fn config_gen() -> u32 {
+    CONFIG_GEN.load(Ordering::Relaxed)
 }
 
 /// One consistent read of the published settings.

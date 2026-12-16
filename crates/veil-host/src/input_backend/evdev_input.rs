@@ -741,7 +741,7 @@ fn handle_event(
     moved
 }
 
-fn send_motion(tx: &std::sync::mpsc::Sender<InputCmd>, x: i32, y: i32, w: i32, h: i32) {
+pub(super) fn send_motion(tx: &std::sync::mpsc::Sender<InputCmd>, x: i32, y: i32, w: i32, h: i32) {
     let _ = tx.send(InputCmd::PointerMotionAbs {
         x,
         y,
@@ -751,7 +751,7 @@ fn send_motion(tx: &std::sync::mpsc::Sender<InputCmd>, x: i32, y: i32, w: i32, h
 }
 
 /// Turn what the touchscreen state machine decided into compositor input.
-fn emit_touch(
+pub(super) fn emit_touch(
     tx: &std::sync::mpsc::Sender<InputCmd>,
     outs: Vec<touchscreen::Out>,
     cx: &mut i32,
@@ -902,20 +902,20 @@ fn is_button(key: KeyCode) -> bool {
 }
 
 /// evdev KEY_HOME (linux/input-event-codes.h) — last key of the kill chord.
-const KEY_HOME: u16 = 102;
+pub(super) const KEY_HOME: u16 = 102;
 
 // linux/input-event-codes.h — modifier + function-key codes for the
 // Ctrl+Alt+Fn VT-switch chord and the Ctrl+Alt+Shift+Home kill chord.
-const KEY_LEFTCTRL: u16 = 29;
-const KEY_LEFTSHIFT: u16 = 42;
-const KEY_RIGHTSHIFT: u16 = 54;
-const KEY_LEFTALT: u16 = 56;
-const KEY_RIGHTCTRL: u16 = 97;
-const KEY_RIGHTALT: u16 = 100;
+pub(super) const KEY_LEFTCTRL: u16 = 29;
+pub(super) const KEY_LEFTSHIFT: u16 = 42;
+pub(super) const KEY_RIGHTSHIFT: u16 = 54;
+pub(super) const KEY_LEFTALT: u16 = 56;
+pub(super) const KEY_RIGHTCTRL: u16 = 97;
+pub(super) const KEY_RIGHTALT: u16 = 100;
 
 /// Map KEY_F1..KEY_F12 to their VT number (F1 → VT 1, etc). F1..F10 are
 /// contiguous (59..=68); F11/F12 are non-contiguous (87, 88).
-fn vt_for_fkey(code: u16) -> Option<i32> {
+pub(super) fn vt_for_fkey(code: u16) -> Option<i32> {
     match code {
         59..=68 => Some((code - 59 + 1) as i32),
         87 => Some(11),

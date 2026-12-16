@@ -79,6 +79,7 @@ pub(super) const TOUCHPAD_KEYS: &[&str] = &[
     "natural_scroll",
     "tap_to_click",
     "pointer_speed",
+    "click_method",
 ];
 pub(super) const SCREENSHOT_KEYS: &[&str] = &["shell", "dir", "notify", "full", "area", "window"];
 pub(super) const SCREENSHOT_MODE_KEYS: &[&str] = &["keys", "save", "copy"];

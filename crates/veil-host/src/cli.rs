@@ -350,6 +350,7 @@ pub fn run_cli() -> std::io::Result<()> {
             vcfg.touchpad.tap_to_click,
             vcfg.touchpad.pointer_speed,
         );
+        input_backend::set_click_method(&vcfg.touchpad.click_method);
         let backend = input_backend::detect();
         let ctx = InputCtx {
             tx: host.input_sender(),
