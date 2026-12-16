@@ -21,6 +21,10 @@ members = [
 ]
 resolver = "2"
 
+[workspace.package]
+license    = "GPL-3.0"
+repository = "https://github.com/TheHolyVeil/veilTDC"
+
 [workspace.dependencies]
 # No default codecs: each crate opts into exactly what it decodes. veil-login
 # decodes untrusted avatars as root before login, so it gets PNG + JPEG only.

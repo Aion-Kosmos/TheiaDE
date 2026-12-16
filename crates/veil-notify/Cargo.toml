@@ -2,6 +2,8 @@
 name        = "veil-notify"
 version     = "0.1.0"
 edition     = "2021"
+license.workspace    = true
+repository.workspace = true
 description = "Veil notification service: data model, markup sanitiser, history store, rate limiter"
 
 # Steps 1 and 2 are pure logic. Step 3 adds the D-Bus service (zbus, driven by

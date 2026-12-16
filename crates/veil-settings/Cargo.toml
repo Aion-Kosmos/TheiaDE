@@ -2,6 +2,8 @@
 name        = "veil-settings"
 version     = "0.1.0"
 edition     = "2021"
+license.workspace    = true
+repository.workspace = true
 description = "Supervised on-demand settings app for Veil"
 
 [dependencies]

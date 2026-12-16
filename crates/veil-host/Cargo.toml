@@ -2,6 +2,8 @@
 name    = "veil-host"
 version = "4.0.2"
 edition = "2021"
+license.workspace    = true
+repository.workspace = true
 
 # Nested headless Wayland compositor. Hosts one client, exposes its own
 # WAYLAND_DISPLAY socket. Runs alongside any other compositor (or none).
