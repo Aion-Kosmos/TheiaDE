@@ -234,6 +234,8 @@ pub struct Monitor {
     pub prev_frame: Option<Arc<Vec<u8>>>,
     /// A workspace switch sliding in (Sector 4); `None` when idle.
     pub ws_slide: Option<WsSlide>,
+    /// Window overview open on this monitor: the selected window index.
+    pub overview: Option<usize>,
 }
 
 /// A workspace switch in progress on one monitor: the workspace being
@@ -285,6 +287,7 @@ impl Monitor {
             last_composite: None,
             prev_frame: None,
             ws_slide: None,
+            overview: None,
         }
     }
 }

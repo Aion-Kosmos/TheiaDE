@@ -55,7 +55,8 @@ impl Default for Keybinds {
                 ('=', Action::ResizeGrow),
                 ('-', Action::ResizeShrink),
                 ('w', Action::ToggleLayout),
-                ('o', Action::ToggleOverview),
+                ('o', Action::ToggleMonocle),
+                (' ', Action::ToggleOverview),
                 ('f', Action::ToggleFakeFullscreen),
                 ('g', Action::ToggleFullscreen),
                 ('v', Action::ToggleFloating),
@@ -91,12 +92,13 @@ impl Default for Keybinds {
 pub(super) fn bind_key(s: &str) -> Option<char> {
     match s.trim().to_ascii_lowercase().as_str() {
         "enter" | "return" => Some('\r'),
+        "space" | "spacebar" => Some(' '),
         k => k.chars().next(),
     }
 }
 
 /// (config key, Action): order here is the help-menu display order.
-pub static KEYBIND_FIELDS: [(&str, Action); 21] = [
+pub static KEYBIND_FIELDS: [(&str, Action); 22] = [
     ("focus_left", Action::FocusLeft),
     ("focus_right", Action::FocusRight),
     ("focus_up", Action::FocusUp),
@@ -107,6 +109,7 @@ pub static KEYBIND_FIELDS: [(&str, Action); 21] = [
     ("resize_grow", Action::ResizeGrow),
     ("resize_shrink", Action::ResizeShrink),
     ("toggle_layout", Action::ToggleLayout),
+    ("monocle", Action::ToggleMonocle),
     ("overview", Action::ToggleOverview),
     ("fullscreen", Action::ToggleFullscreen),
     ("fake_fullscreen", Action::ToggleFakeFullscreen),
@@ -141,7 +144,7 @@ pub(super) fn parse_keybinds(root: &Table) -> Keybinds {
             let key = match get(field) {
                 // `field = false` or `field = ""` unbinds the action.
                 Some(Value::Boolean(false)) => return None,
-                Some(Value::String(s)) => s.chars().next()?.to_ascii_lowercase(),
+                Some(Value::String(s)) => bind_key(s)?,
                 // Absent (or not a string): the default key, if it has one.
                 _ => default
                     .binds

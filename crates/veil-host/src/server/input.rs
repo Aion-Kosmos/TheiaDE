@@ -72,6 +72,15 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                     if st.lock.is_active() || input_inhibitor::active(st) {
                         return FilterResult::Forward;
                     }
+                    // Window overview is modal too: arrows/hjkl/Tab move the
+                    // selection, Enter picks, Escape (or its chord) closes.
+                    if st.monitors[active_monitor_idx(st)].overview.is_some() {
+                        if pressed {
+                            super::overview::handle_key(st, mods, keysym);
+                        }
+                        return FilterResult::Intercept(());
+                    }
+
                     // Launcher modal: swallow ALL key input while it's open
                     // (typed query text, arrow-key selection, Enter/Escape),
                     // so the hosted client (if any) never sees it and text
@@ -396,7 +405,11 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
 
             // Resolve focus: prefer the topmost popup under the cursor,
             // else the toplevel. Surface-local coords are (global - origin).
-            let focus = pick_focus(state, idx, nx, ny);
+            let focus = if state.monitors[idx].overview.is_some() {
+                None
+            } else {
+                pick_focus(state, idx, nx, ny)
+            };
             if focus.is_none() {
                 tracing::debug!(
                     "motion ({:.0},{:.0}) on monitor {idx} → no focus (toplevels={}, buffers={})",
@@ -443,6 +456,16 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             // stale flag (its release would be dropped, sticking the button).
             if pressed && button == BTN_LEFT {
                 state.swallow_left_release = false;
+            }
+
+            // Overview: a left click on a thumbnail focuses it, a click
+            // elsewhere closes; nothing reaches the windows behind it.
+            if state.monitors[idx].overview.is_some() {
+                if pressed && button == BTN_LEFT {
+                    state.swallow_left_release = true;
+                    super::overview::click(state, idx);
+                }
+                return;
             }
 
             // Launcher and power menu are keyboard modals: while one is open,
@@ -728,6 +751,9 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
         }
 
         InputCmd::Scroll { v120 } => {
+            if state.monitors[active_monitor_idx(state)].overview.is_some() {
+                return;
+            }
             if let Some(wc) = state.wallpaper_chooser.as_mut() {
                 // Same direction convention as the launcher below.
                 if v120 < 0 {
@@ -773,6 +799,9 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
         }
 
         InputCmd::ScrollH { v120 } => {
+            if state.monitors[active_monitor_idx(state)].overview.is_some() {
+                return;
+            }
             if state.wallpaper_chooser.is_some()
                 || state.launcher.is_some()
                 || state.power_menu.is_some()
@@ -803,6 +832,9 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
         }
 
         InputCmd::Gesture(g) => {
+            if state.monitors[active_monitor_idx(state)].overview.is_some() {
+                return;
+            }
             // The launcher, power menu and wallpaper chooser own the pointer
             // while open; their gestures would only confuse the app below.
             if state.wallpaper_chooser.is_some()

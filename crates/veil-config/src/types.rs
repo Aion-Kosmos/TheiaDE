@@ -413,6 +413,8 @@ pub enum Action {
     ResizeShrink,
     /// Switch between Dwindle, Scroll, and Monocle tiling modes.
     ToggleLayout,
+    /// Jump straight into monocle, or back to the layout it came from.
+    ToggleMonocle,
     /// Toggle per-monitor window overview (zoom out to all windows).
     ToggleOverview,
     /// Fullscreen the focused window (compositor-triggered — same effect as
@@ -457,6 +459,7 @@ impl Action {
             Self::ResizeGrow => "resize grow".to_string(),
             Self::ResizeShrink => "resize shrink".to_string(),
             Self::ToggleLayout => "toggle layout mode".to_string(),
+            Self::ToggleMonocle => "toggle monocle".to_string(),
             Self::ToggleOverview => "toggle overview".to_string(),
             Self::ToggleFullscreen => "toggle fullscreen".to_string(),
             Self::ToggleFakeFullscreen => "toggle fake fullscreen".to_string(),

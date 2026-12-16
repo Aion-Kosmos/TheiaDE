@@ -67,6 +67,22 @@ pub(super) fn popup_pos(
     crate::float::popup_origin(parent, (off.x, off.y), (g.x, g.y))
 }
 
+/// Does the surface accept pointer input at `(lx, ly)` in its own buffer
+/// coordinates? Honours `wl_surface.set_input_region`: no region set means the
+/// whole surface, an empty region means none of it. Without this, a
+/// full-screen client surface that only wants input on a small part of itself
+/// (the DMS popout/toast layers) swallowed every click on the windows beneath.
+pub(super) fn accepts_input_at(surf: &WlSurface, lx: i32, ly: i32) -> bool {
+    with_states(surf, |s| {
+        s.cached_state
+            .get::<smithay::wayland::compositor::SurfaceAttributes>()
+            .current()
+            .input_region
+            .as_ref()
+            .is_none_or(|r| r.contains((lx, ly)))
+    })
+}
+
 pub(super) fn geometry_origin(surf: &WlSurface) -> (i32, i32) {
     with_states(surf, |s| {
         s.cached_state
@@ -204,7 +220,12 @@ pub(super) fn pick_focus(
             let ps = popup.wl_surface();
             if let Some(buf) = state.surface_buffers.get(&ps.id()) {
                 let (bx, by) = popup_pos(popup, (r.x, r.y), *off);
-                if xi >= bx && yi >= by && xi < bx + buf.w as i32 && yi < by + buf.h as i32 {
+                if xi >= bx
+                    && yi >= by
+                    && xi < bx + buf.w as i32
+                    && yi < by + buf.h as i32
+                    && accepts_input_at(ps, xi - bx, yi - by)
+                {
                     // loc = surface origin in compositor space; Smithay
                     // computes surface-local as event.location - loc.
                     return Some((ps.clone(), (bx as f64, by as f64).into()));
@@ -217,7 +238,12 @@ pub(super) fn pick_focus(
         if let Some(buf) = state.surface_buffers.get(&root.id()) {
             let (gx, gy) = geometry_origin(root);
             let (ox, oy) = (r.x - gx, r.y - gy);
-            if xi >= ox && yi >= oy && xi < ox + buf.w as i32 && yi < oy + buf.h as i32 {
+            if xi >= ox
+                && yi >= oy
+                && xi < ox + buf.w as i32
+                && yi < oy + buf.h as i32
+                && accepts_input_at(root, xi - ox, yi - oy)
+            {
                 return Some((root.clone(), (ox as f64, oy as f64).into()));
             }
         }
@@ -265,6 +291,7 @@ pub(super) fn pick_layer(
                 && yi >= g.loc.y
                 && xi < g.loc.x + buf.w as i32
                 && yi < g.loc.y + buf.h as i32
+                && accepts_input_at(ws, xi - g.loc.x, yi - g.loc.y)
             {
                 return Some((ws.clone(), (g.loc.x as f64, g.loc.y as f64).into()));
             }
