@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# veil-host installer — downloads the latest release binary from GitHub.
+# Veil installer: downloads a release binary from GitHub, verifies its
+# checksum, and optionally installs the login-manager session.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
-#   wget -qO- https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | FLAVOR=bare bash
 #
 # Options (env vars):
-#   INSTALL_DIR   — where to install (default: /usr/local/bin)
-#   VERSION       — pin a specific tag (default: latest)
+#   FLAVOR            — "full" (default: compositor + shell, installs veil-host)
+#                       or "bare" (compositor only, installs veil-bare)
+#   INSTALL_DIR       — where to install binaries (default: /usr/local/bin)
+#   VERSION           — pin a specific tag (default: latest)
+#   VEIL_SKIP_VERIFY  — set to 1 to install without checking SHA256SUMS
+#                       (only for releases that predate checksums)
 
 set -euo pipefail
 
 REPO="TheHolyVeil/veilTDC"
-BIN="veil-host"
+FLAVOR="${FLAVOR:-full}"
 INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
 VERSION="${VERSION:-}"
 
@@ -24,11 +29,54 @@ info()  { printf '  %s\n' "$*"; }
 
 die() { red "error: $*"; exit 1; }
 
+# ── flavor ────────────────────────────────────────────────────────────────────
+case "$FLAVOR" in
+  full) BIN="veil-host";  SESSION="veil-session";      DESKTOP="veil.desktop";      PORTALS="veil-portals.conf" ;;
+  bare) BIN="veil-bare";  SESSION="veil-bare-session"; DESKTOP="veil-bare.desktop"; PORTALS="veil-bare-portals.conf" ;;
+  *)    die "FLAVOR must be \"full\" or \"bare\" (got \"$FLAVOR\")" ;;
+esac
+
+# ── small helpers ─────────────────────────────────────────────────────────────
+# fetch URL DEST — curl or wget, quiet, fails on HTTP errors.
+fetch() {
+  if command -v curl &>/dev/null; then
+    curl -fsSL -o "$2" "$1"
+  elif command -v wget &>/dev/null; then
+    wget -q -O "$2" "$1"
+  else
+    die "neither curl nor wget found"
+  fi
+}
+
+# as_root CMD... — run directly when possible, through sudo otherwise.
+as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  elif command -v sudo &>/dev/null; then
+    sudo "$@"
+  else
+    return 1
+  fi
+}
+
+# put_file SRC DEST MODE — install a file, using sudo only when DEST's
+# directory isn't writable.
+put_file() {
+  local src="$1" dest="$2" mode="$3" dir
+  dir="$(dirname "$dest")"
+  if [ -w "$dir" ] || { [ ! -e "$dir" ] && [ -w "$(dirname "$dir")" ]; }; then
+    install -Dm"$mode" "$src" "$dest"
+  else
+    as_root install -Dm"$mode" "$src" "$dest" \
+      || die "$dir is not writable and sudo is unavailable. Re-run as root or set INSTALL_DIR to a writable path."
+  fi
+}
+
 # ── detect platform ───────────────────────────────────────────────────────────
 OS="$(uname -s)"
 ARCH="$(uname -m)"
 
-[ "$OS" = "Linux" ] || die "veil-host only supports Linux (got $OS)"
+[ "$OS" = "Linux" ] || die "Veil only supports Linux (got $OS)"
 
 case "$ARCH" in
   x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
@@ -45,66 +93,60 @@ if [ -z "$VERSION" ]; then
   [ -n "$VERSION" ] || die "could not resolve latest release (is the repo public?)"
 fi
 
+RELEASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
+ASSET="${BIN}-${TARGET}"
+
 info "repo    : https://github.com/${REPO}"
 info "version : ${VERSION}"
+info "flavor  : ${FLAVOR}"
 info "target  : ${TARGET}"
 info "install : ${INSTALL_DIR}/${BIN}"
 echo
 
-# ── download ──────────────────────────────────────────────────────────────────
-ASSET="${BIN}-${TARGET}"
-URL="https://github.com/${REPO}/releases/download/${VERSION}/${ASSET}"
-
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# ── download + verify ─────────────────────────────────────────────────────────
 bold "Downloading ${ASSET}..."
-if command -v curl &>/dev/null; then
-  curl -fsSL --progress-bar -o "${TMP}/${BIN}" "$URL" \
-    || die "download failed — check that release ${VERSION} has asset ${ASSET}"
-elif command -v wget &>/dev/null; then
-  wget -q --show-progress -O "${TMP}/${BIN}" "$URL" \
-    || die "download failed — check that release ${VERSION} has asset ${ASSET}"
-else
-  die "neither curl nor wget found"
-fi
+fetch "${RELEASE_URL}/${ASSET}" "${TMP}/${BIN}" \
+  || die "download failed — check that release ${VERSION} has asset ${ASSET}"
 
-chmod +x "${TMP}/${BIN}"
+if [ "${VEIL_SKIP_VERIFY:-0}" = "1" ]; then
+  info "skipping checksum verification (VEIL_SKIP_VERIFY=1)"
+else
+  bold "Verifying checksum..."
+  fetch "${RELEASE_URL}/SHA256SUMS" "${TMP}/SHA256SUMS" \
+    || die "release ${VERSION} has no SHA256SUMS. Refusing to install an unverified binary (set VEIL_SKIP_VERIFY=1 to override)."
+  want="$(awk -v a="$ASSET" '$2 == a { print $1 }' "${TMP}/SHA256SUMS")"
+  [ -n "$want" ] || die "SHA256SUMS has no entry for ${ASSET}"
+  got="$(sha256sum "${TMP}/${BIN}" | awk '{ print $1 }')"
+  [ "$want" = "$got" ] || die "checksum mismatch for ${ASSET} (expected ${want}, got ${got}). Not installing."
+  info "sha256 ok : ${got}"
+fi
 
 # ── install ───────────────────────────────────────────────────────────────────
 bold "Installing to ${INSTALL_DIR}/${BIN}..."
+put_file "${TMP}/${BIN}" "${INSTALL_DIR}/${BIN}" 755
 
-if [ -w "$INSTALL_DIR" ]; then
-  mv "${TMP}/${BIN}" "${INSTALL_DIR}/${BIN}"
-else
-  if command -v sudo &>/dev/null; then
-    sudo mv "${TMP}/${BIN}" "${INSTALL_DIR}/${BIN}"
+# ── default config (full flavor only) ─────────────────────────────────────────
+# veil-bare writes its own ~/.config/veil-bare/config.toml on first run. For
+# the full session, drop a starter config.toml so keybinds/output/background
+# are easy to find and edit. Never overwrites an existing one.
+if [ "$FLAVOR" = "full" ]; then
+  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/veil"
+  CONFIG_FILE="${CONFIG_DIR}/config.toml"
+
+  if [ -f "$CONFIG_FILE" ]; then
+    info "config.toml already exists at ${CONFIG_FILE}, leaving it alone"
   else
-    die "${INSTALL_DIR} is not writable and sudo is unavailable. Re-run as root or set INSTALL_DIR to a writable path."
-  fi
-fi
-
-# ── default config ────────────────────────────────────────────────────────────
-# Not required — veil-host runs fine with built-in defaults — but drop a
-# starter config.toml so keybinds/output/background are easy to find and edit.
-# Never overwrites an existing one.
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/veil"
-CONFIG_FILE="${CONFIG_DIR}/config.toml"
-
-if [ -f "$CONFIG_FILE" ]; then
-  info "config.toml already exists at ${CONFIG_FILE}, leaving it alone"
-else
-  bold "Fetching default config.toml..."
-  mkdir -p "$CONFIG_DIR"
-  CONFIG_URL="https://raw.githubusercontent.com/${REPO}/${VERSION}/config.toml"
-  if curl -fsSL -o "$CONFIG_FILE" "$CONFIG_URL" 2>/dev/null || \
-     wget -q -O "$CONFIG_FILE" "$CONFIG_URL" 2>/dev/null || \
-     curl -fsSL -o "$CONFIG_FILE" "https://raw.githubusercontent.com/${REPO}/main/config.toml" 2>/dev/null || \
-     wget -q -O "$CONFIG_FILE" "https://raw.githubusercontent.com/${REPO}/main/config.toml" 2>/dev/null; then
-    info "installed : ${CONFIG_FILE}"
-  else
-    rm -f "$CONFIG_FILE"
-    info "couldn't fetch config.toml (non-fatal) — veil-host will just use built-in defaults"
+    bold "Fetching default config.toml..."
+    mkdir -p "$CONFIG_DIR"
+    if fetch "${RELEASE_URL}/config.toml" "$CONFIG_FILE" 2>/dev/null; then
+      info "installed : ${CONFIG_FILE}"
+    else
+      rm -f "$CONFIG_FILE"
+      info "couldn't fetch config.toml (non-fatal), ${BIN} will use built-in defaults"
+    fi
   fi
 fi
 
@@ -120,72 +162,41 @@ fi
 case "$reply" in
   [yY][eE][sS]|[yY])
     bold "Installing login manager session files..."
-    SESSION_TMP="$(mktemp -d)"
+    DIST="${TMP}/dist"
+    mkdir -p "$DIST"
 
-    # Resolve veil-session (local file if running from repo, else GitHub download)
-    if [ -f "./dist/veil-session" ]; then
-      cp "./dist/veil-session" "${SESSION_TMP}/veil-session"
-    else
-      SESSION_TAG_URL="https://raw.githubusercontent.com/${REPO}/${VERSION}/dist/veil-session"
-      SESSION_MAIN_URL="https://raw.githubusercontent.com/${REPO}/main/dist/veil-session"
-      curl -fsSL -o "${SESSION_TMP}/veil-session" "$SESSION_TAG_URL" 2>/dev/null || \
-      wget -q -O "${SESSION_TMP}/veil-session" "$SESSION_TAG_URL" 2>/dev/null || \
-      curl -fsSL -o "${SESSION_TMP}/veil-session" "$SESSION_MAIN_URL" 2>/dev/null || \
-      wget -q -O "${SESSION_TMP}/veil-session" "$SESSION_MAIN_URL" 2>/dev/null || true
-    fi
-
-    # Resolve veil.desktop (local file if running from repo, else GitHub download)
-    if [ -f "./dist/veil.desktop" ]; then
-      cp "./dist/veil.desktop" "${SESSION_TMP}/veil.desktop"
-    else
-      DESKTOP_TAG_URL="https://raw.githubusercontent.com/${REPO}/${VERSION}/dist/veil.desktop"
-      DESKTOP_MAIN_URL="https://raw.githubusercontent.com/${REPO}/main/dist/veil.desktop"
-      curl -fsSL -o "${SESSION_TMP}/veil.desktop" "$DESKTOP_TAG_URL" 2>/dev/null || \
-      wget -q -O "${SESSION_TMP}/veil.desktop" "$DESKTOP_TAG_URL" 2>/dev/null || \
-      curl -fsSL -o "${SESSION_TMP}/veil.desktop" "$DESKTOP_MAIN_URL" 2>/dev/null || \
-      wget -q -O "${SESSION_TMP}/veil.desktop" "$DESKTOP_MAIN_URL" 2>/dev/null || true
-    fi
-
-    if [ -s "${SESSION_TMP}/veil-session" ] && [ -s "${SESSION_TMP}/veil.desktop" ]; then
-      chmod 755 "${SESSION_TMP}/veil-session"
-      chmod 644 "${SESSION_TMP}/veil.desktop"
-
-      # Install veil-session to ${INSTALL_DIR}/veil-session
-      if [ -w "$INSTALL_DIR" ]; then
-        mv "${SESSION_TMP}/veil-session" "${INSTALL_DIR}/veil-session"
+    # Local checkout wins; otherwise the files at the release's own tag, so
+    # the session scripts always match the binary just installed.
+    ok=1
+    for f in "$SESSION" "$DESKTOP" "$PORTALS"; do
+      if [ -f "./dist/$f" ]; then
+        cp "./dist/$f" "$DIST/$f"
       else
-        if command -v sudo &>/dev/null; then
-          sudo mv "${SESSION_TMP}/veil-session" "${INSTALL_DIR}/veil-session"
-        else
-          info "could not install veil-session: ${INSTALL_DIR} not writable and sudo unavailable"
-        fi
+        fetch "https://raw.githubusercontent.com/${REPO}/${VERSION}/dist/${f}" "$DIST/$f" 2>/dev/null || ok=0
       fi
+      [ -s "$DIST/$f" ] || ok=0
+    done
 
-      # Install veil.desktop to /usr/share/wayland-sessions/veil.desktop
-      WAYLAND_SESSIONS_DIR="/usr/share/wayland-sessions"
-      if [ -w "$WAYLAND_SESSIONS_DIR" ] || ([ ! -d "$WAYLAND_SESSIONS_DIR" ] && [ -w "/usr/share" ]); then
-        mkdir -p "$WAYLAND_SESSIONS_DIR"
-        mv "${SESSION_TMP}/veil.desktop" "${WAYLAND_SESSIONS_DIR}/veil.desktop"
-      else
-        if command -v sudo &>/dev/null; then
-          sudo mkdir -p "$WAYLAND_SESSIONS_DIR"
-          sudo mv "${SESSION_TMP}/veil.desktop" "${WAYLAND_SESSIONS_DIR}/veil.desktop"
-        else
-          info "could not install veil.desktop: /usr/share/wayland-sessions not writable and sudo unavailable"
-        fi
-      fi
-
-      info "installed : ${INSTALL_DIR}/veil-session"
-      info "installed : ${WAYLAND_SESSIONS_DIR}/veil.desktop"
+    if [ "$ok" = "1" ]; then
+      put_file "$DIST/$SESSION" "${INSTALL_DIR}/${SESSION}"                       755
+      put_file "$DIST/$DESKTOP" "/usr/share/wayland-sessions/${DESKTOP}"          644
+      put_file "$DIST/$PORTALS" "/usr/share/xdg-desktop-portal/${PORTALS}"        644
+      info "installed : ${INSTALL_DIR}/${SESSION}"
+      info "installed : /usr/share/wayland-sessions/${DESKTOP}"
+      info "installed : /usr/share/xdg-desktop-portal/${PORTALS}"
       green "Login manager session installed! Veil will now appear in your login manager."
+      info "File choosers and screen sharing need xdg-desktop-portal, -gtk and -wlr (see dist/PACKAGES.md)."
     else
-      info "couldn't fetch login session files (dist/); skipping login manager entry"
+      info "couldn't fetch login session files (dist/) for ${VERSION}; skipping login manager entry"
     fi
-    rm -rf "$SESSION_TMP"
     ;;
   *)
     info "Skipping login manager session install."
     ;;
 esac
 
-green "Done. Run: veil-host probe"
+if [ "$FLAVOR" = "full" ]; then
+  green "Done. Run: veil-host probe"
+else
+  green "Done. Log out and pick \"Veil (bare)\" in your login manager, or run: veil-bare start"
+fi
