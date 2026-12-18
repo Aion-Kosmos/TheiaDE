@@ -1,457 +1,281 @@
-# TheHolyVeil / veilTDC
-<sub>The name "veil" is due to change.</sub>
+# Veil
 
+<sub>The name "Veil" is due to change: the compositor becomes **Theia**. See [TRADEMARK.md](TRADEMARK.md).</sub>
 
-A modular desktop opt-in ecosystem built around a simple idea:
+A fast, opinionated Wayland compositor and desktop shell, written in Rust. It gives you a strong default desktop without forcing a pile of extras on you: the base is clean, the extras are opt-in, and everything is a TOML file away from being yours.
 
-Veil is not meant to be a bloated “everything and the kitchen sink” desktop environment.
-It is a fast, opinionated, productivity first desktop shell designed to give users a strong default environment without forcing them into a pile of extras they do not want.
+- DRM/KMS on a bare TTY, or nested in a terminal / over SSH
+- Dwindle and scroll tiling, floating windows, 9 workspaces
+- A supervised shell (bar, launcher, notifications, power menu, OSD, settings, lock screen, polkit agent), each part optional
+- Three modes: full desktop, modular, or compositor-only
+- Hot-reloadable config; nothing needs a rebuild
 
-Veil is designed to be:
-- fast
-- minimal by default
-- configurable
-- friendly to opt-in tools
-- modular
-- easy to extend
-- built around recommendations, not clutter
-- opt-in 
-- embedded
-- device-variable
+> Active development. `config.toml` in this repo is the commented source of truth for every option; this README is a map of it.
 
-This project is still in active development. The README is a current snapshot of the architecture and direction. May not have up-to-date information. Such as the config and how to edit it. Pray for yourself that the default config.toml has everything in it.
+---
 
-##  Installation
+## Sessions: full, modular, bare
 
-### 1. Veil Desktop Environment
+| Mode | What you get | How |
+|---|---|---|
+| **Full** | Compositor + the whole shell | default |
+| **Modular** | Full, with chosen components switched off (run your own bar, launcher, lock...) | `lite_mode = true` plus `[components]` / per-component `shell = false` |
+| **Bare** | The compositor alone: no bar, notifications or lock screen | the `veil-bare` binary and session |
 
-Install `veil-host` using the installer script:
+Full and bare install side by side and show up as two separate sessions in your login manager. Bare writes `~/.config/veil-bare/config.toml` on first run and shows its keybind list.
+
+---
+
+## Installation
+
+### Installer script
 
 ```bash
+# Full desktop (installs veil-host)
 curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
+
+# Compositor only (installs veil-bare)
+curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | FLAVOR=bare bash
 ```
 
-Or with `wget`:
+`wget -qO- ... | bash` works too. It detects x86_64 / aarch64, downloads the release binary, **verifies it against the release's `SHA256SUMS`**, and optionally installs the login-manager session, the portals config, and a starter `config.toml`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FLAVOR` | `full` | `full` or `bare` |
+| `INSTALL_DIR` | `/usr/local/bin` | e.g. `~/.local/bin` for a non-root install of the binary |
+| `VERSION` | latest | pin a release tag |
+| `VEIL_SKIP_VERIFY` | `0` | `1` skips the checksum check (only for releases that predate `SHA256SUMS`) |
+
+The session `.desktop` file and portals config always go system-wide (`/usr/share/...`) and use `sudo` when needed.
+
+### Release packages
+
+Each release also ships raw binaries, `.tar.gz` files, `config.toml`, and `.deb` packages (`veil-host`, `veil-bare`) for x86_64/amd64 and aarch64/arm64, plus `SHA256SUMS`. The `.deb`s are built on Ubuntu 24.04, so they need glibc 2.39 or newer.
+
+### Arch / CachyOS (AUR)
+
+PKGBUILDs live in [`dist/aur/`](dist/aur): `veil-git` (full) and `veil-bare-git` (compositor only).
+
+### From source
+
+Rust (stable) and the dev packages for: libdrm, mesa (gbm/EGL), libinput, libseat, libxkbcommon, PAM, udev, fontconfig, freetype.
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
+cargo build --release -p veil                                  # full: target/release/veil
+cargo build --release -p veil --no-default-features --bin veil-bare   # bare
+
+cd dist && sudo ./install-session.sh        # full session (veil-host, veil-session, .desktop, portals)
+cd dist && sudo ./install-bare.sh           # bare session
 ```
 
-*Default install path:* `/usr/local/bin/veil-host` (or set `INSTALL_DIR=~/.local/bin` for non-root install).
+### Login manager (`velogin`)
 
-### 2. Abyss Login Manager (`velogin`)
-
-**Abyss** (package `velogin`) is a lightweight graphical TTY login manager designed for Veil and Void/Linux systems. It provides PAM authentication, session selection, avatar/wallpaper support, and boots straight into Veil on DRM/KMS hardware.
+`velogin` is a graphical TTY login manager for Veil: PAM authentication, session selection, avatar and wallpaper support, DRM/KMS output. It is optional; any Wayland-aware display manager can start the Veil session.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/veil-login/dist/install.sh | sudo bash
-```
-
-After installation, enable `velogin`:
-
-```bash
+curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/crates/veil-login/dist/install.sh | sudo bash
 sudo systemctl disable getty@tty1.service
 sudo systemctl enable velogin.service
 sudo reboot
 ```
 
+### Recommended packages
+
+Veil ships no apps. [`dist/PACKAGES.md`](dist/PACKAGES.md) lists what the author runs: a terminal, browser, file manager, audio (`pipewire` + `wireplumber`), `polkit`, and the portal stack that file choosers and screen sharing need (`xdg-desktop-portal`, `-gtk`, `-wlr`).
+
 ---
 
-##  Usage & Commands
+## Usage
+
+`veil-host` is the `veil` binary installed under that name; `veil` and `veil-host` behave the same.
 
 ```bash
-# Launch a GUI app inside Veil
-veil-host run thunar
-veil-host run firefox
-
-# Append an app to an already-running Veil instance (works cross-VT via IPC)
-veil-host run -a dolphin
-
-# Boot straight to an empty desktop with the launcher open
-veil-host start
-
-# Run with specific render mode or debug logging
-veil-host run -m halfblock firefox
-veil-host run -d thunar                      # Logs to $XDG_STATE_HOME/veil/veil.log
-
-# Gracefully stop the running instance (SIGTERM)
-veil-host stop
-
-# Inspect resolved configuration and terminal capabilities
-veil-host probe
-veil-host list-modes
+veil-host start                       # empty desktop, launcher open (what a session runs)
+veil-host run kitty                   # launch an app inside Veil
+veil-host run -a dolphin              # add an app to an already-running instance (works cross-VT)
+veil-host run -d thunar               # log to $XDG_STATE_HOME/veil/veil.log
+veil-host stop                        # graceful stop of the running instance
+veil-host probe                       # resolved config + terminal capabilities
+veil-host list-modes                  # render modes, and which one would be chosen
 ```
 
+Control a running session:
+
+```bash
+veil ctl ping
+veil ctl reload                       # reload config.toml
+veil ctl workspace 3
+veil ctl wallpaper ~/Pictures/wall.png   # until the next config reload
+veil ctl restart <component>          # restart a supervised component
+veil ctl palette                      # current palette as JSON
+```
+
+Shell components can also be run by hand: `veil shell <bar|notify|power|osd|launch|settings|lock|screenshot|polkit>`.
+
+**Logs:** `~/.local/state/veil/veil-host.log` (the previous run is `veil-host.log.1`). If a session drops straight back to the greeter, read that file first.
+
 ---
 
-## Keybindings Reference
+## Keybindings
 
-Default modifier key is `Super` (configurable to `Alt`, `Ctrl`, or `Shift` in `config.toml`). Press **`Super+/`** inside Veil anytime to open the live shortcut reference overlay.
+The shipped `config.toml` sets `mod_key = "alt"`, so the table below reads `Alt + ...`. Without a `mod_key` line the built-in default is `Super`. Under a parent compositor or over SSH, terminals never see Super, so use `alt` or `ctrl` there.
 
-| Category | Action | Keybinding |
+Every key in the first table is remappable under `[keybinds]`.
+
+| Action | Default | Key |
 |---|---|---|
-| **Focus** | Move focus left / right / up / down | `Super + h` / `l` / `k` / `j` |
-| **Tiling** | Swap focused window with neighbor | `Super + s` |
-| | Rotate split axis | `Super + r` |
-| | Toggle Layout (Dwindle ↔ Scroll) | `Super + w` |
-| | Grow / Shrink primary pane | `Super + =` / `Super + -` |
-| | Toggle Fullscreen | `Super + g` |
-| | Close focused window | `Super + q` |
-| **Workspaces** | Switch to Workspace 1 – 9 | `Super + 1` .. `9` |
-| | Move window to Workspace 1 – 9 & Follow | `Super + Shift + 1` .. `9` |
-| **DE Tools** | App Launcher (Fuzzy search / Command box) | `Super + d` |
-| | Power Menu (Poweroff / Reboot / Logout) | `Super + p` |
-| | Live Help Overlay | `Super + /` |
-| | Reload Configuration | `Super + ;` |
-| | Graceful Desktop Exit | `Shift + Alt + E` (or `veil-host stop`) |
+| Launcher | `Mod + d` | `launcher` |
+| Power menu | `Mod + p` | `power_menu` |
+| Settings | `Mod + ,` | `settings` |
+| Focus left / right / up / down | `Mod + h / l / k / j` | `focus_*` |
+| Swap with neighbour | `Mod + s` | `swap` |
+| Rotate split axis | `Mod + r` | `rotate` |
+| Toggle layout (dwindle / scroll) | `Mod + w` | `toggle_layout` |
+| Grow / shrink primary pane | `Mod + =` / `Mod + -` | `resize_grow` / `resize_shrink` |
+| Fullscreen (covers the bar) | `Mod + g` | `fullscreen` |
+| Fake fullscreen (keeps the bar) | `Mod + f` | `fake_fullscreen` |
+| Float / tile focused window | `Mod + v` | `toggle_floating` |
+| Close window | `Mod + q` | `close` |
+| Reload config | `Mod + ;` | `reload_config` |
+| Wallpaper chooser | `Mod + y` | `wallpaper_chooser` |
+| Volume up / down | `Mod + [` / `Mod + ]` | `volume_up` / `volume_down` |
+| Volume mute, brightness up / down | unbound | `volume_mute`, `brightness_up`, `brightness_down` |
+
+Fixed (not remappable as a single key):
+
+| Action | Keys |
+|---|---|
+| Help overlay (live keybind list) | `Mod + /` |
+| Switch to workspace 1 to 9 | `Mod + 1` to `9` |
+| Move window to workspace 1 to 9 and follow | `Mod + Shift + 1` to `9` |
+| Graceful quit | `Shift + Alt + E` (or `veil-host stop`) |
+| Move / resize a window | `Mod` + left-drag / right-drag |
+
+Launch binds: `apps = [["enter", "kitty"], ["b", "firefox"]]` under `[keybinds]` binds `Mod + key` to a command, and each one gets a clickable tile on the bar. Screenshot keys are opt-in via `[screenshot]` (see below).
 
 ---
 
-## Configuration (`config.toml`)
+## Configuration
 
-Place your configuration file at `~/.config/veil/config.toml` or `./config.toml`.
+Config lives at `~/.config/veil/config.toml` (or `./config.toml`) and hot-reloads (`Mod + ;` or `veil ctl reload`). Top-level keys must come **before** the first `[table]` header. Anything omitted uses a built-in default, so a config can be three lines long. The commented [`config.toml`](config.toml) in this repo is the full reference; the shipped one is installed to `/usr/share/veil-host/config.toml` by the `.deb`.
+
+### Top level
+
+| Key | Values | Notes |
+|---|---|---|
+| `quality` | `auto`, `kitty`, `pixel`, `pixel256`, `pixel16`, `ascii`, `ascii_edge` | terminal render mode |
+| `output` | `auto`, `drm`, `terminal` | `auto` = terminal under a WM/SSH, DRM on a bare TTY. `VEIL_OUTPUT` overrides |
+| `fps` | `0` or a number | `0` matches the display |
+| `refresh` | `preferred`, `max`, or Hz | DRM mode at the native size |
+| `gpu_render`, `gpu_power` | bool; `high` / `low` | `low` prefers the integrated GPU |
+| `theme`, `theme_mode` | see below; `dark` / `light` / `auto` | `theme_mode` only affects `theme = "wallpaper"` |
+| `background` | `"#RRGGBB"` | overrides the theme background |
+| `wallpaper` | path | or a `[wallpaper]` table |
+| `font` | family name | or a `[font]` table |
+| `clipboard_sync` | bool | share the clipboard with Veil apps; `false` isolates |
+| `lite_mode` | bool | master switch for modular components |
+
+Themes: `default`, `nord`, `dracula`, `catppuccin`, `gruvbox`, `everforest`, `tokyonight`, `solarized`, `rosepine`, `monokai`, `onedark`, `deepsage`, and `wallpaper` (colours derived from the current wallpaper).
+
+### Tables
+
+| Table | Purpose |
+|---|---|
+| `[bar]` | `enabled`, `position` (`top`/`bottom`), `height`, `shell`, and `left` / `center` / `right` widget lists. Widgets: `workspaces window_title clock battery cpu memory disk temp network audio media weather systray notifications control_center activities custom:<name>`. Per-widget options in `[bar.widgets]` |
+| `[keybinds]` | `mod_key`, every remappable key above, and `apps` |
+| `[windows]` | `float = [...]` app ids (exact, `prefix*`, `*suffix`, `*contains*`) or `title:text`; `float_defaults` |
+| `[notify]` | `shell`, `timeout`, `max_visible`, `dnd_critical` |
+| `[osd]` | `shell`, `enabled` |
+| `[polkit]` | `shell`: turn off if you run another auth agent |
+| `[components]` | `launch`, `power`, `settings`, `lock`; only honoured with `lite_mode = true` |
+| `[idle]` | `enabled`, `lock_timeout`, `dpms_timeout`, `suspend_timeout`, `lid_action`; per power source in `[idle.ac]` / `[idle.battery]` (these can also set `power_profile`) |
+| `[keyboard]` | XKB `layout`, `variant`, `options`; `repeat_delay_ms`, `repeat_rate` |
+| `[touchpad]` | `natural_scroll`, `tap_to_click`, `pointer_speed`, `click_method` (`clickfinger` / `areas`), `dwt`, `dwt_timeout_ms` |
+| `[display."DP-1"]` | per-output `x`, `y`, `mode` (e.g. `"1920x1080@60"`), keyed by connector name |
+| `[blur]` | background blur for surfaces that ask for it |
+| `[font]` | `family`, `mono`, `icons`, `fallback`, `size`, `weight` |
+| `[wallpaper]` | `engine`, `paths`, `interval`, `shuffle`, `fit` |
+| `[screenshot]` | opt-in. Its presence enables `Print` (screen), `Shift+Print` (area), `Ctrl+Print` (window) |
+
+Example: a modular session that keeps Veil's bar and launcher but runs its own lock screen and polkit agent:
 
 ```toml
-# Quality / Render mode: auto | kitty | pixel | pixel256 | pixel16 | ascii | ascii_edge
-quality = "auto"
+lite_mode = true
 
-# Target framerate cap (0 = match display)
-fps = 0
+[components]
+lock = false
 
-# Output backend preference: auto | drm | terminal
-output = "auto"
-
-# Enable GPU compute acceleration (wgpu Vulkan)
-gpu_render = true
-
-# GPU power preference: high | low (low prefers integrated GPU on hybrid laptops)
-gpu_power = "high"
-
-# Desired refresh rate: preferred | max | <Hz>
-refresh = "max"
-
-# Desktop Color Theme
-# Options: default | nord | dracula | catppuccin | gruvbox | everforest
-#          tokyonight | solarized | rosepine | monokai | onedark | deepsage | wallpaper
-theme = "deepsage"
-theme_mode = "dark" # dark | light | auto (used by theme = "wallpaper")
-
-# Background void-fill color (hex string)
-# background = "#232b26"
-
-# Desktop Status Bar Configuration
-[bar]
-enabled = true
-position = "top" # top | bottom
-shell = true
-
-# Keybindings Configuration
-[keybinds]
-mod_key = "super" # super | alt | ctrl | shift
-
-focus_left      = "h"
-focus_right     = "l"
-focus_up        = "k"
-focus_down      = "j"
-swap            = "s"
-rotate          = "r"
-close           = "q"
-toggle_layout   = "w"
-fullscreen      = "g"
-fake_fullscreen = "f"
-toggle_floating = "v"
-reload_config   = ";"
-resize_grow     = "="
-resize_shrink   = "-"
-
-# Direct Application Launchers (<mod_key> + key)
-# Apps defined here are automatically added to the status bar shortcuts!
-apps = [
-  ["b", "firefox"],
-  ["t", "kitty"],
-]
-
-# Static wallpaper (optional)
-# [wallpaper]
-# engine = "static"
-# paths = ["~/Pictures/Wallpapers"]
-# interval = 600
-# shuffle = true
-# fit = "fill"
+[polkit]
+shell = false
 ```
 
+Components can only be switched off while `lite_mode = true`; with it off, everything is on.
+
 ---
 
+## Wayland support
 
-
-### Supported Wayland Globals
-
-| Global | Support Level |
+| Global | Notes |
 |---|---|
-| `wl_compositor` + `wl_subcompositor` | ✓ Full |
-| `xdg_shell` (toplevel + popup) | ✓ Full |
-| `wl_seat` (keyboard, pointer, touch) | ✓ Full |
-| `wl_shm` | ✓ Full |
-| `wl_data_device_manager` + `primary_selection` | ✓ Full (Clipboard & Selection) |
-| `wl_output` + `xdg_output` | ✓ Full (Multi-Monitor aware) |
-| `zwp_linux_dmabuf_v1` | ✓ Full (GBM / EGL GPU import with SHM fallback) |
-| `linux-drm-syncobj-v1` | ✓ Explicit synchronization |
-| `xdg_decoration` / `xdg_activation` | ✓ Client-side decoration / instant grant |
-| `wp_viewporter` / `wp_fractional_scale` / `wp_presentation_time` | ✓ Full |
-| `tablet` / `idle_inhibit` / `cursor_shape` / `pointer_constraints` | ✓ Supported |
-| `XWayland` | ✓ Spawned automatically for X11 application support |
-
+| `wl_compositor`, `wl_subcompositor`, `xdg_shell` (toplevel + popup), `wl_shm`, `wl_seat` (keyboard, pointer, touch) | core |
+| `wl_data_device_manager`, `primary_selection` | clipboard and selection |
+| `wl_output`, `xdg_output` | multi-monitor |
+| `zwp_linux_dmabuf_v1`, `linux-drm-syncobj-v1` | GBM/EGL GPU import with SHM fallback; explicit sync |
+| `xdg_decoration`, `xdg_activation`, `wp_viewporter`, `wp_fractional_scale`, `wp_presentation_time` | |
+| `tablet`, `idle_inhibit`, `cursor_shape`, `pointer_constraints` | |
+| `zwlr_screencopy`, `ext_image_copy_capture` (output + toplevel sources), `zwlr_foreign_toplevel_management`, `ext_workspace` | screenshots, screen sharing, taskbars |
+| `zwlr_output_management`, `zwlr_output_power_management`, `zwlr_gamma_control`, `ext_idle_notifier`, `ext_background_effect` | display control, night light, idle, blur |
+| `zwlr_virtual_pointer`, `zwlr_input_inhibitor`, `xdg_toplevel_icon`, `xdg_toplevel_drag` | |
+| layer-shell, `ext-session-lock-v1` | the shell's own bar, launcher, OSD and lock screen are clients of these |
+| XWayland | spawned automatically for X11 apps |
 
 ---
 
-## The bigger picture: TheHolyVeil
+## The stack
 
-Veil is part of a larger ecosystem rather than a single standalone app.
+Veil is the desktop layer of a larger, layered stack. Each layer is separate, optional, and independent of the others.
 
-TheHolyVeil is the umbrella identity for a layered stack:
+| Layer | Name | Status |
+|---|---|---|
+| Compositor + shell | Veil (becoming **Theia**) | this repo |
+| Login manager | velogin (becoming **Cerberus**) | in this repo, `crates/veil-login` |
+| Operating system | **Apsu** | planned |
+| Package manager / rollback / watchdog | **Iris** / **Chronos** / **Orthrus** | planned |
+| Boot | **limine-lemon** (Limine patchset) | planned |
 
-- boot layer (limine fork)
-  - trusted, optimized, and remade boot
-  - security and control are the concerns of it
-- OS & ISO layer
-  - the operating system base
-  - minimal by default, extensible by choice
-  - reachable & extensible with an installer
-- login layer
-  - easy to use
-  - virtual keyboard friendly
-  - aestheticly pleasing & matching
-  - login manager and environment bootstrap
-- desktop / compositor layer
-  - Veil itself
-  - Full shebang
-  - Configuration decides everything
-  - Seperate graphics modes
-  - Able to run over ssh
-  - Batteries required DE
-  - "We provide the foundation, and you build the house on it"
-  - the actual user-facing desktop environment
-
-Each layer is separate, optional, and intentionally independent. That is a core part of why veil is veil.
-
-This matters because Veil is not trying to be absolute. It is trying to allow you to **use it without being in your way.**
-
----
-
-## What Veil is
-
-Veil is a lightweight Rust-based desktop environment focused on:
-
-- bare-TTY and DRM/KMS operation
-- fast workflow-oriented desktop control
-- workspace management
-- app launching
-- system status and quick actions
-- clean visual styling
-- minimal configuration burden
-- smart defaults over feature dumping
-
-It is built to feel more like an intentionally designed desktop environment than a generic “do everything” shell.
-
----
-
-## The philosophy
-
-We believe desktop environments should be helpful, not noisy.
-
-A desktop should:
-- make work easier
-- keep you productive
-- keep the system responsive
-- give the user a strong default
-- avoid unnecessary bloat
-- support customization without forcing complexity
-- allow optional tools to be installed without becoming mandatory
-
-Veil follows that principle.
-
-This is the point of the whole direction:
-
-- not “everything included”
-- not "everything everywhere all at once"
-- not “every package installed by default”
-- not “the shell pretending to be a full operating environment”
-- not "have a bloated system have fun figuring it out and debloating it"
-- but “a solid base environment with a curated path forward”
-
-
----
-
-## Batteries are not included
-
-Veil is intentionally designed around a more thoughtful model:
-
-- the base experience is clean and usable
-- optional tools can be added by the user
-- recommended packages and services can be provided
-- the environment remains fast and honest
-- users can opt in to whatever ecosystems they actually want
-- general things people dont even use anyway are not installed, thats unnecessary bloat.
-
-This is important.
-
-A lot of desktop environments drift into becoming bloated packages that try to be everything:
-- file manager
-- browser
-- package manager
-- documentation layer
-- launcher ecosystem
-- productivity stack
-- half-finished utilities
-- forced-to-use utilies
-
-Veil does not need to do that.
-
-The preferred model is:
-
-- the shell provides the desktop loop
-- the user chooses the tools they want
-- recommended apps and utilities are available without becoming mandatory
-- configuration remains the place where the environment becomes personal
-
-This keeps the project aligned with the idea of a friendly opt-in environment instead of forced “batteries included” bloat.
-
----
-
-## Friendly opt-in environment
-
-Veil aims to be a friendly desktop environment for real people:
-
-- simple to configure
-- easy to understand
-- easy to extend
-- not locked into heavy assumptions
-- built around ergonomic defaults
-- not judgmental about user preference
-
-This means the project supports:
-
-- custom app launches
-- user-defined keybindings
-- custom themes
-- wallpaper configurability
-- per-user setup
-- optional system services
-- recommended but not mandatory tools
-
-The configuration layer is part of the design. It is not an afterthought.
-
-The project exposes a configuration based settings file for:
-- theme selection
-- bar configuration
-- app definitions
-- wallpaper and background settings
-- keybinding setup
-- output preferences
-- runtime behavior
-
-This matches the philosophy of the project: a desktop that is direct and configurable, not a black box.
-
----
-
-## Current feature set
-
-The repository already includes a substantial set of desktop features and system capabilities.
-
-### Core desktop shell
-- compositor / Wayland desktop runtime
-- window tiling and workspace management
-- window focus and movement
-- resizing and split rotation
-- fullscreen handling
-- app launching from the shell
-
-### Tiling and layout
-- Dwindle-style tiling
-- Scroll-style workspace flow
-- layout switching on the fly
-- split flips and swapping
-- efficient desktop workflow
-
-### Launcher, bar, and desktop chrome
-- built-in app launcher
-- status bar with workspace indicators and app shortcuts
-- power menu
-- quick action surfaces
-- live help/overlay system
-
-### Theme and wallpaper system
-- built-in color themes
-- wallpaper loading and chooser support
-- background styling
-- configurable desktop aesthetics
-
-### Output and rendering
-- DRM/KMS output support
-- terminal mode output support
-- render quality modes
-- GPU-aware rendering paths
-- direct framebuffer support in bare TTY scenarios
-
-### Login and session flow
-- graphical TTY login support
-- PAM-style authentication flow
-- session selection and session startup
-- booting into a proper desktop environment
-
-### Integration
-- Wayland support
-- XWayland support
-- clipboard handling
-- environment integration for GUI apps
-- desktop environment shaping instead of pure window manager behavior
-
-### Configurability
-- hot-reloadable config
-- TOML config file support
-- per-user desktop customization
-- environment tuning without rebuilding the whole system
-
----
-
-## Roadmap: 
-
-To become a true ecosystem, from the bootloader all the way to the clipboard on your screen.
-Bootloader, custom kernel, arch-based operating system, login manager, and semi-desktop environment. 
-
-- Own every stack
-- Be open minded
-- Accept suggestions & feedback in mind
-- "The people" oriented 
-- Acceptable
-
-The goal is to be more void oriented. TheHolyVeil would be TheBigVoid, velogin would be singulard, veil-host (veil) would be Infinity(DE), the limine fork would be Ascend, and then AbyssOS would be the actual operating system. 
-This aligns with our names and presents veil as a more aligned and ecosystem proven product instead of a loose object in the chaos. 
+Veil's own parts are separate crates, so each can be replaced or left out.
 
 ## Project structure
 
-This repository is a Rust workspace with a modular layout:
-
 ```text
 veilTDC/
-├── Cargo.toml
-├── Cargo.lock
-├── config.toml
-├── install.sh
-├── README.md
-├── .cargo/
-├── .github/
-├── dist/
-├── crates/
-│   ├── veil/             # Main multicall binary
-│   ├── veil-config/      # TOML config parsing and validation
-│   ├── veil-host/        # Wayland compositor core
-│   ├── veil-bar/         # Status bar
-│   ├── veil-notify/      # Notification daemon
-│   ├── veil-launch/      # App launcher & calculator
-│   ├── veil-osd/         # On-screen display overlay
-│   ├── veil-power/       # Power menu
-│   ├── veil-lock/        # Lock screen
-│   ├── veil-screenshot/  # Screenshot capture client
-│   └── ...
-└── ...
+├── Cargo.toml  Cargo.lock  config.toml  install.sh
+├── dist/             # session files, portals confs, install scripts, AUR PKGBUILDs, build-deb.sh
+├── .github/          # CI: test, clippy, release, velogin-release
+└── crates/
+    ├── veil/             # multicall binary: veil, veil-bare
+    ├── veil-host/        # Wayland compositor core
+    ├── veil-render/      # GPU/CPU rendering
+    ├── veil-config/      # TOML parsing, defaults, validation
+    ├── veil-ipc/         # control socket (veil ctl)
+    ├── veil-ui/          # drawing kit, themes, layer-shell client runtime
+    ├── veil-text/        # text and font handling
+    ├── veil-palette/     # wallpaper-to-palette derivation
+    ├── veil-bar/         # status bar
+    ├── veil-launch/      # app launcher and calculator
+    ├── veil-notify/      # notification daemon
+    ├── veil-osd/         # volume / brightness overlay
+    ├── veil-power/       # power menu
+    ├── veil-settings/    # settings app
+    ├── veil-lock/        # lock screen (ext-session-lock, PAM)
+    ├── veil-polkit/      # PolicyKit authentication agent
+    ├── veil-screenshot/  # screenshots (grim + slurp + wl-copy)
+    └── veil-login/       # velogin login manager
+```
+
+---
+
+## License
+
+Veil is licensed under the **GNU General Public License v3.0 only** ([LICENSE](LICENSE)). The GPL covers the code, not the name: the "Veil" / "Theia" name and logo are covered by the [Trademark Policy](TRADEMARK.md). Distro packaging of unmodified releases needs no permission.
