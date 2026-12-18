@@ -35,7 +35,7 @@ pub(super) const TOP_KEYS: &[&str] = &[
     "display",
 ];
 pub(super) const DISPLAY_KEYS: &[&str] = &["x", "y", "mode"];
-pub(super) const WINDOWS_KEYS: &[&str] = &["float", "float_defaults"];
+pub(super) const WINDOWS_KEYS: &[&str] = &["float", "float_defaults", "corner_radius", "animations"];
 pub(super) const FONT_KEYS: &[&str] = &["family", "mono", "icons", "fallback", "size", "weight"];
 pub(super) const WALLPAPER_KEYS: &[&str] =
     &["engine", "paths", "path", "interval", "shuffle", "fit"];

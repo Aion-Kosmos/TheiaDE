@@ -232,9 +232,14 @@ pub(super) fn relayout_monitor(state: &mut State, idx: usize) {
             tl.configure_size(rects[i], activated, is_fs);
         }
     }
+    let ids: Vec<Option<ObjectId>> = alive
+        .iter()
+        .map(|t| t.wl_surface().map(|s| s.id()))
+        .collect();
     state.monitors[idx].layout_floating = floating;
 
     let old_rects = std::mem::replace(&mut state.monitors[idx].layout_rects, rects);
+    update_glides(&mut state.monitors[idx], &ids);
     // If geometry didn't change (focus-only), dirty just the two affected tiles.
     // If it did change (window added/removed/resized), dirty the whole monitor.
     let new_focused = state.monitors[idx].layout.focused;
@@ -259,6 +264,44 @@ pub(super) fn relayout_monitor(state: &mut State, idx: usize) {
     } else {
         mark_dirty_full(state);
     }
+}
+
+/// Start, retarget or drop the glides after a relayout. `ids[i]` is the
+/// surface behind `layout_rects[i]`.
+///
+/// A tiled window whose target moved eases there from wherever it is drawn
+/// right now (so a second relayout mid-glide redirects instead of jumping).
+/// Windows that just appeared, floating ones (dragged live, a glide would lag
+/// the pointer), anything parked far off screen by the scroller, and every
+/// change while a window is fullscreen all snap.
+fn update_glides(m: &mut Monitor, ids: &[Option<ObjectId>]) {
+    let now = Instant::now();
+    let on = crate::anim::glide_enabled() && m.fullscreen.is_none();
+    let (ow, oh) = (m.output_w as i32, m.output_h as i32);
+    let far = |r: Rect| r.x < -ow || r.x > 2 * ow || r.y < -oh || r.y > 2 * oh;
+    let mut next: HashMap<ObjectId, Rect> = HashMap::with_capacity(ids.len());
+    for (i, id) in ids.iter().enumerate() {
+        let (Some(id), Some(&to)) = (id, m.layout_rects.get(i)) else {
+            continue;
+        };
+        next.insert(id.clone(), to);
+        let Some(prev) = m.rect_by_id.get(id).copied() else {
+            continue;
+        };
+        if prev == to {
+            continue;
+        }
+        let floating = m.layout_floating.get(i).copied().unwrap_or(false);
+        if !on || floating || far(prev) || far(to) {
+            m.glides.remove(id);
+            continue;
+        }
+        let from = m.glides.get(id).map_or(prev, |g| g.value(now));
+        m.glides
+            .insert(id.clone(), crate::anim::RectGlide::new(from, to, now));
+    }
+    m.glides.retain(|id, _| next.contains_key(id));
+    m.rect_by_id = next;
 }
 
 /// Border strips just OUTSIDE `r` (never over window content, so translucent

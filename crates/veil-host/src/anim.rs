@@ -336,6 +336,87 @@ impl FocusColorFade {
     }
 }
 
+// ── Appearance switches ──────────────────────────────────────────────────────
+
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use crate::layout::Rect;
+
+/// Window move/resize glide duration.
+pub const GLIDE_MS: u64 = 170;
+
+static CORNER_RADIUS: AtomicU32 = AtomicU32::new(10);
+static GLIDE_ON: AtomicBool = AtomicBool::new(true);
+
+/// Apply `[windows] corner_radius` / `animations`. Called at startup and on
+/// every config reload; the compositor reads them per frame, so a change shows
+/// on the next one.
+pub fn set_appearance(corner_radius: u32, animations: bool) {
+    CORNER_RADIUS.store(corner_radius.min(32), Ordering::Relaxed);
+    GLIDE_ON.store(animations, Ordering::Relaxed);
+}
+
+/// Window corner radius in pixels; 0 draws square corners.
+pub fn corner_radius() -> u32 {
+    CORNER_RADIUS.load(Ordering::Relaxed)
+}
+
+/// Whether windows glide when the layout moves them.
+pub fn glide_enabled() -> bool {
+    GLIDE_ON.load(Ordering::Relaxed)
+}
+
+// ── Window glide ─────────────────────────────────────────────────────────────
+
+/// A window's rectangle easing from where it was drawn to where the layout now
+/// wants it. The layout (`layout_rects`) always holds the *target*, so hit
+/// testing and configures never wait on the animation; only drawing follows
+/// this.
+#[derive(Debug, Clone, Copy)]
+pub struct RectGlide {
+    pub from: Rect,
+    pub to: Rect,
+    pub started: Instant,
+}
+
+impl RectGlide {
+    pub fn new(from: Rect, to: Rect, now: Instant) -> Self {
+        Self {
+            from,
+            to,
+            started: now,
+        }
+    }
+
+    /// Eased fraction at `now`, `1.0` once finished.
+    fn progress(&self, now: Instant) -> f32 {
+        let total = Duration::from_millis(GLIDE_MS).as_secs_f32();
+        let t = now.saturating_duration_since(self.started).as_secs_f32() / total;
+        // Ease-out quint: lands softer than the cubic the fades use, which
+        // matters for something that travels across the screen.
+        1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(5)
+    }
+
+    pub fn is_busy(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.started) < Duration::from_millis(GLIDE_MS)
+    }
+
+    /// Where the window is drawn at `now`.
+    pub fn value(&self, now: Instant) -> Rect {
+        if !self.is_busy(now) {
+            return self.to;
+        }
+        let t = self.progress(now);
+        let l = |a: i32, b: i32| i32::lerp(a, b, t);
+        Rect {
+            x: l(self.from.x, self.to.x),
+            y: l(self.from.y, self.to.y),
+            w: l(self.from.w as i32, self.to.w as i32).max(1) as u32,
+            h: l(self.from.h as i32, self.to.h as i32).max(1) as u32,
+        }
+    }
+}
+
 // ── anim_busy helper ─────────────────────────────────────────────────────────
 
 /// Returns `true` if any of the supplied [`AnimProp`] / animation objects are

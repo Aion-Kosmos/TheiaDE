@@ -95,6 +95,12 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
     state.keybinds = new_cfg.keybinds;
     state.float_rules = new_cfg.windows.float;
     state.float_defaults = new_cfg.windows.float_defaults;
+    if crate::anim::corner_radius() != new_cfg.windows.corner_radius
+        || crate::anim::glide_enabled() != new_cfg.windows.animations
+    {
+        mark_dirty_full(state);
+    }
+    crate::anim::set_appearance(new_cfg.windows.corner_radius, new_cfg.windows.animations);
     state.background = [
         new_cfg.background[0],
         new_cfg.background[1],
