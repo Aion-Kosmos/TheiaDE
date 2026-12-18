@@ -221,6 +221,13 @@ pub struct Monitor {
     /// Same indexing as `layout_rects`: whether that window floats. Drives
     /// stacking (floating above tiled) and hit-testing.
     pub layout_floating: Vec<bool>,
+    /// Target rect of every window on this monitor's active workspace as of
+    /// the last relayout, by surface. A window found here with a different
+    /// rect next time has moved, and glides there.
+    pub rect_by_id: HashMap<ObjectId, Rect>,
+    /// Tiled windows currently easing to their `layout_rects` entry. Drawing
+    /// reads it; layout, configures and hit testing never do.
+    pub glides: HashMap<ObjectId, crate::anim::RectGlide>,
     pub bar_hitboxes: Vec<(Rect, String)>,
     pub composite_buf: Vec<u8>,
     /// Pre-scaled wallpaper layer (RGBA, exactly `output_w * output_h * 4`),
@@ -279,6 +286,8 @@ impl Monitor {
             workspace_layouts: [layout; veil_config::WORKSPACE_COUNT as usize],
             active_workspace: 0,
             layout_rects: Vec::new(),
+            rect_by_id: HashMap::new(),
+            glides: HashMap::new(),
             layout_floating: Vec::new(),
             bar_hitboxes: Vec::new(),
             composite_buf: Vec::with_capacity((width as usize) * (height as usize) * 4),

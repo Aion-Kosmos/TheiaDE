@@ -221,6 +221,8 @@ pub static SETTINGS: &[SettingDef] = &[
     // ── Windows and screenshots ─────────────────────────────────────────────
     def!("windows.float_defaults", Kind::Bool, TAB_WINDOWS, "Float the built-in list: password and portal prompts, pinentry, pavucontrol, calculators, picture-in-picture."),
     def!("windows.float", Kind::TextList, TAB_WINDOWS, "Extra apps that float, by app id: `name`, `prefix*`, `*suffix` or `title:text`. Comma-separated."),
+    def!("windows.corner_radius", Kind::Int { min: 0, max: 32 }, TAB_WINDOWS, "Rounded window corners, in pixels. 0 keeps them square."),
+    def!("windows.animations", Kind::Bool, TAB_WINDOWS, "Glide windows to their new place when the layout changes instead of snapping."),
     def!("screenshot.shell", Kind::Bool, TAB_SHOTS, "Use Veil's screenshot tool and keys. Off leaves screenshots to another tool."),
     def!("screenshot.dir", Kind::Text, TAB_SHOTS, "Where files go; empty uses ~/Pictures/Screenshots. `~` is expanded. The first change here also turns on the screenshot keys."),
     def!("screenshot.notify", Kind::Bool, TAB_SHOTS, "Show a \"Screenshot captured\" notification."),
@@ -421,6 +423,8 @@ pub fn current(cfg: &VeilConfig, path: &str) -> Option<EditValue> {
         "polkit.shell" => Bool(cfg.polkit.shell),
         "windows.float_defaults" => Bool(cfg.windows.float_defaults),
         "windows.float" => List(cfg.windows.float.clone()),
+        "windows.corner_radius" => Int(i64::from(cfg.windows.corner_radius)),
+        "windows.animations" => Bool(cfg.windows.animations),
         "screenshot.shell" => Bool(cfg.screenshot.shell),
         "screenshot.dir" => s(cfg.screenshot.dir.as_deref().unwrap_or("")),
         "screenshot.notify" => Bool(cfg.screenshot.notify),

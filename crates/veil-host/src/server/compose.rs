@@ -345,6 +345,7 @@ pub(super) fn composite_one_monitor(
     let fading = state.layer_fades.values().any(|f| f.is_busy(fade_now))
         || state.window_fades.values().any(|f| f.is_busy(fade_now))
         || state.border_fades.values().any(|f| f.is_busy(fade_now))
+        || !m.glides.is_empty()
         || m.ws_slide
             .as_ref()
             .is_some_and(|s| s.anim.is_busy(fade_now));
@@ -544,6 +545,10 @@ pub(super) fn composite_one_monitor(
             .copied()
             .unwrap_or(Rect { x: 0, y: 0, w, h });
         let sid = surf.id();
+        // A window the layout just moved is drawn on its way there; `r` is
+        // where it is drawn, `layout_rects` still holds where it will be.
+        let glide = m.glides.get(&sid).copied().filter(|g| g.is_busy(anim_now));
+        let r = glide.map_or(r, |g| g.value(anim_now));
         // Sector 3: a window that is opening fades in and rises into place;
         // the rise is derived from the fade so they stay in step.
         let open_alpha = state
@@ -552,6 +557,22 @@ pub(super) fn composite_one_monitor(
             .map_or(1.0, |f| f.alpha.value(anim_now));
         let dy = crate::anim::open_slide_offset(open_alpha);
         let (gx, gy) = geometry_origin(surf);
+        // Rounded corners: remember what lies under the four corners before
+        // the border and window go on (see `rounded`). A fullscreen desktop
+        // draws no borders and no rounding.
+        let radius = if m.fullscreen.is_none() {
+            crate::anim::corner_radius()
+        } else {
+            0
+        };
+        let outer = Rect {
+            x: r.x + in_dx - BORDER as i32,
+            y: r.y + dy - BORDER as i32,
+            w: r.w + 2 * BORDER,
+            h: r.h + 2 * BORDER,
+        };
+        let corners = super::rounded::save(back, w, h, outer, radius, BORDER, clip);
+        let mut border_paint = [0u8; 4];
         if m.fullscreen.is_none() {
             let target = if i == m.layout.focused {
                 state.theme.accent
@@ -573,6 +594,7 @@ pub(super) fn composite_one_monitor(
                     target
                 }
             };
+            border_paint = color;
             draw_border_alpha(
                 back,
                 w,
@@ -618,6 +640,17 @@ pub(super) fn composite_one_monitor(
                 open_alpha,
             );
         }
+        // While gliding, the buffer (still the old size, or already the new
+        // one) shows only inside the rect it is drawn at.
+        let content_clip = if glide.is_some() {
+            clip.intersect(&Rect {
+                x: r.x + in_dx,
+                y: r.y + dy,
+                ..r
+            })
+        } else {
+            clip
+        };
         blit_with_global_alpha_subtree(
             back,
             w,
@@ -625,9 +658,12 @@ pub(super) fn composite_one_monitor(
             &state.surface_buffers,
             surf,
             (r.x - gx + in_dx, r.y - gy + dy),
-            clip,
+            content_clip,
             open_alpha,
         );
+        if let Some(c) = &corners {
+            super::rounded::apply(c, back, w, h, border_paint, open_alpha, clip);
+        }
         for (popup, off) in PopupManager::popups_for_surface(surf) {
             let ps = popup.wl_surface().clone();
             blit_with_global_alpha_subtree(

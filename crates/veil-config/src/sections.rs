@@ -103,6 +103,13 @@ pub struct WindowsConfig {
     /// Keep the built-in float list (portal and auth prompts, pinentry,
     /// pavucontrol, calculators, picture-in-picture, ...). Default true.
     pub float_defaults: bool,
+    /// Corner radius of tiled and floating windows, in pixels (0 = square,
+    /// 0..=32). The border follows it, one border-width larger.
+    pub corner_radius: u32,
+    /// Glide windows to their new place when the layout changes, instead of
+    /// snapping. Off also stops the glide on resize; open/close fades are
+    /// unaffected.
+    pub animations: bool,
 }
 
 impl Default for WindowsConfig {
@@ -110,6 +117,8 @@ impl Default for WindowsConfig {
         Self {
             float: Vec::new(),
             float_defaults: true,
+            corner_radius: 10,
+            animations: true,
         }
     }
 }

@@ -101,6 +101,9 @@ pub(super) fn parse_windows(root: &Table, default: &WindowsConfig) -> WindowsCon
     WindowsConfig {
         float: strings(wt, "float").unwrap_or_else(|| default.float.clone()),
         float_defaults: get_bool(wt, "float_defaults", default.float_defaults),
+        corner_radius: uint(wt, "corner_radius")
+            .map_or(default.corner_radius, |n| n.min(32) as u32),
+        animations: get_bool(wt, "animations", default.animations),
     }
 }
 

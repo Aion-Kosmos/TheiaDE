@@ -770,6 +770,7 @@ pub(super) fn window_anim_tick(state: &mut State) -> bool {
     // Workspace slides (Sector 4): a finished one is cleared, and one more
     // frame is queued so the new workspace lands exactly in place.
     let mut sliding = false;
+    let mut gliding = false;
     for m in &mut state.monitors {
         match &m.ws_slide {
             Some(s) if s.anim.is_busy(now) => sliding = true,
@@ -779,9 +780,16 @@ pub(super) fn window_anim_tick(state: &mut State) -> bool {
             }
             None => {}
         }
+        // Window glides: a finished one is dropped, with one more frame queued
+        // so the window lands exactly on its target.
+        let glides_before = m.glides.len();
+        m.glides.retain(|_, g| g.is_busy(now));
+        dropped |= m.glides.len() != glides_before;
+        gliding |= !m.glides.is_empty();
     }
 
     let busy = sliding
+        || gliding
         || state.window_fades.values().any(|f| f.is_busy(now))
         || state.border_fades.values().any(|f| f.is_busy(now));
     let settled = state.win_anim_was_busy && !busy;
