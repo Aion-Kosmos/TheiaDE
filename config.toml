@@ -4,6 +4,7 @@
 # TOML note: top-level keys (quality, fps, theme, ...) must come before the
 # first [table] header, or they end up inside that table.
 
+# lite_mode = false         # true = modular: lets [components] and the per-component `shell = false` switches below turn parts of the shell off
 quality = "auto"            # auto | kitty | pixel | pixel256 | pixel16 | ascii | ascii_edge
 fps = 0                     # compositor frame rate cap; 0 = match the display
 clipboard_sync = true       # share the host clipboard with Veil apps (both ways); false = fully isolated
@@ -22,7 +23,7 @@ gpu_power = "high"          # high | low  (low = prefer the integrated GPU on hy
 output = "auto"             # auto | drm | terminal
 
 # Color theme applied to the launcher overlay, help overlay, and background
-# (sidebar/bar will pick it up too once built). Does NOT recolor hosted app
+# and the shell (bar, notifications, power menu, settings, lock screen). Does NOT recolor hosted app
 # windows — veil-host never touches a client's own buffer, only its own
 # chrome. Built-in presets:
 #
@@ -170,8 +171,8 @@ wallpaper_chooser = "y"     # Wallpaper chooser (Alt+Y): preview grid, click or 
 volume_up = "["             # Alt+[
 volume_down = "]"           # Alt+]
 # volume_mute = "m"
-# brightness_up = "."       # not "]" / "[": those are the volume binds above
-# brightness_down = ","
+# brightness_up = "."       # not "[" / "]" (volume) or "," (settings)
+# brightness_down = "n"
 
 # Windows that float instead of tiling. Dialogs (windows with a parent) and
 # fixed-size windows always float, and so do portal / polkit / pinentry
@@ -193,7 +194,8 @@ apps = [
 ]
 
 # Help overlay: <mod_key>+/ (e.g. Alt+/ above) always toggles a keybind
-# cheat-sheet — hardcoded, not itself a config entry.
+# cheat-sheet — fixed, not itself a config entry. (Launcher, power menu and
+# settings are configurable above: launcher / power_menu / settings.)
 #
 # Workspaces: <mod_key>+1..9 switches workspace (e.g. Alt+1..Alt+9 above),
 # <mod_key>+Shift+1..9 moves the focused window to that workspace and
@@ -217,3 +219,75 @@ apps = [
 # everyday chord). Works in both terminal and DRM/bare-TTY mode; Ctrl+C
 # relies on the tty's line discipline generating SIGINT, which bare-TTY
 # evdev-grab mode may not deliver the same way.
+
+# ── Modular session ───────────────────────────────────────────────────────────
+# Needs `lite_mode = true` at the top of this file. With it off, everything
+# below is on whatever these say. Each switch turns the component AND the
+# compositor's built-in fallback for it off.
+# [components]
+# launch = true             # launcher (keybinds.launcher)
+# power = true              # power menu (keybinds.power_menu)
+# settings = true           # settings app (keybinds.settings)
+# lock = true               # Veil's lock screen: idle lock, lid-close lock, `veil ctl lock`
+#                           # false = Veil never locks itself; hyprlock/gtklock/... still can
+#
+# [polkit]
+# shell = true              # false when another auth agent runs (DMS, polkit-gnome, ...)
+#
+# [osd]
+# shell = true              # supervised OSD; false = the compositor's built-in one
+# enabled = true            # false (lite mode only) = no on-screen notices at all
+
+# ── Idle, lock and lid ────────────────────────────────────────────────────────
+# Seconds; 0 disables that step. Values below are an example.
+# [idle]
+# enabled = true
+# lock_timeout = 300
+# dpms_timeout = 600
+# suspend_timeout = 1800
+# lid_action = "lock+suspend"   # nothing | lock | suspend | lock+suspend
+#
+# Optional per power source; a key left out follows the values above.
+# [idle.ac]                     # plugged in
+# suspend_timeout = 0
+# dpms_timeout = 0
+# power_profile = "performance" # unchanged | performance | balanced | power-saver
+# [idle.battery]
+# power_profile = "power-saver"
+# suspend_timeout = 600
+
+# ── Input ─────────────────────────────────────────────────────────────────────
+# Keyboard: XKB layout and key repeat. Empty strings leave it to xkbcommon
+# (XKB_DEFAULT_* env vars, else US). Example values:
+# [keyboard]
+# layout = "us"                 # "us,de" for several
+# variant = ""                  # e.g. "dvorak"
+# options = ""                  # e.g. "caps:escape,grp:alt_shift_toggle"
+# repeat_delay_ms = 300
+# repeat_rate = 30              # per second; 0 turns key repeat off
+#
+# Touchpad: applied through libinput on a bare TTY. Example values:
+# [touchpad]
+# natural_scroll = true         # content follows the fingers
+# tap_to_click = true
+# pointer_speed = 100           # percent of default
+# click_method = "clickfinger"  # clickfinger | areas
+# dwt = true                    # disable the pad briefly while typing
+# dwt_timeout_ms = 500
+
+# ── Displays ──────────────────────────────────────────────────────────────────
+# Per output, keyed by connector name (see `veil-host probe`). x/y are the
+# top-left corner in the shared layout, in pixels (may be negative); `mode` must
+# be one the display lists. A display with no table keeps its automatic place.
+# [display."DP-1"]
+# mode = "1920x1080@60"
+# x = 0
+# y = 0
+
+# ── Blur ──────────────────────────────────────────────────────────────────────
+# Background blur behind surfaces that ask for it (ext-background-effect).
+# [blur]
+# enabled = true
+# radius = 8
+# windows = true
+# namespaces = { "veil-bar" = false }
