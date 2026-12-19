@@ -314,6 +314,11 @@ pub(super) fn composite_one_monitor(
     // single-threaded loop, but keeps the invariant obviously true rather
     // than relying on ordering elsewhere) accumulates for next tick instead
     // of being silently dropped.
+    // No damage recorded means nothing changed on this monitor (the first
+    // frame is the exception: nothing has been sent yet). It used to be
+    // treated as "everything changed", so a second monitor sitting idle was
+    // fully repainted, copied and flipped on every tick the other one drew.
+    let had_damage = m.damage.is_some();
     let mut frame_damage = m
         .damage
         .take()
@@ -355,6 +360,9 @@ pub(super) fn composite_one_monitor(
         || state.osd.is_some()
         || (idx == active_idx
             && (show_help || launcher_present || power_menu_present || wallpaper_chooser_present));
+    if !had_damage && !unclipped_overlay && m.prev_frame.is_some() {
+        return;
+    }
     let covers_all = frame_damage.w >= w && frame_damage.h >= h;
     let mut reused = false;
     if !unclipped_overlay && !covers_all {
@@ -1064,24 +1072,31 @@ pub(super) fn composite_and_send(state: &mut State) {
             return;
         }
     }
-    // S1 backpressure: `prev_frame` is the Arc we last handed to `frame_tx`.
-    // strong_count > 1 means the render side (channel, `latest` slot, or an
-    // in-flight `render_frame`) still holds it, so another composite would
-    // only grow an unbounded queue of ~8 MB frames behind a slow consumer
-    // (serial/SSH). Bail BEFORE touching `dirty`, damage, or frame
-    // callbacks: damage keeps accumulating on each monitor, `dirty` stays
-    // set so the next tick retries, and clients get no frame callback so
-    // they slow down too. Steady state is at most one frame in flight per
-    // monitor, and the `try_unwrap` reclaim below now always succeeds.
-    if state.monitors.iter().any(|m| {
-        m.prev_frame
-            .as_ref()
-            .is_some_and(|a| Arc::strong_count(a) > 1)
-    }) {
+    // S1 backpressure, per monitor: `prev_frame` is the Arc we last handed to
+    // `frame_tx`. strong_count > 1 means the render side (channel, `latest`
+    // slot, or an in-flight `render_frame`) still holds it, so another
+    // composite of THAT monitor would only grow an unbounded queue of ~8 MB
+    // frames behind a slow consumer (serial/SSH, or a 60 Hz display next to a
+    // 180 Hz one). Such a monitor is skipped and keeps accumulating damage;
+    // the others go ahead. It used to be all-or-nothing, which tied every
+    // monitor, and every client's frame callbacks, to the slowest display's
+    // flip rate. Bail before touching `dirty` only if nothing can be drawn;
+    // otherwise `dirty` stays set for the held monitors so the next tick
+    // retries them.
+    let held: Vec<bool> = state
+        .monitors
+        .iter()
+        .map(|m| {
+            m.prev_frame
+                .as_ref()
+                .is_some_and(|a| Arc::strong_count(a) > 1)
+        })
+        .collect();
+    if held.iter().all(|&h| h) {
         BP_SKIPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return;
     }
-    state.dirty = false;
+    state.dirty = held.iter().any(|&h| h);
     tracing::debug!(
         "compositing frame (buffers={})",
         state.surface_buffers.len()
@@ -1094,6 +1109,10 @@ pub(super) fn composite_and_send(state: &mut State) {
     let active_idx = active_monitor_idx(state);
 
     for idx in 0..state.monitors.len() {
+        if held[idx] {
+            BP_SKIPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            continue;
+        }
         composite_one_monitor(
             state,
             idx,
@@ -1116,7 +1135,9 @@ pub(super) fn composite_and_send(state: &mut State) {
     // client's surface belongs to exactly one monitor, but there's no
     // reason to fire its callback more than once per tick regardless.
     let time = state.start_time.elapsed().as_millis() as u32;
-    let surfaces = frame_surfaces(state);
+    // Windows on a monitor that was held back were not shown this tick, so
+    // they get no callback yet (they would just render frames nobody sees).
+    let surfaces = frame_surfaces_except(state, &held);
     let now = monotonic_now();
     let seq = state.frame_serial;
     for s in &surfaces {
@@ -1134,11 +1155,17 @@ pub(super) fn composite_and_send(state: &mut State) {
 /// Every surface that gets frame callbacks this tick: windows, layer surfaces,
 /// lock surfaces. Nothing but the lock surfaces while locked.
 pub(super) fn frame_surfaces(state: &State) -> Vec<WlSurface> {
+    frame_surfaces_except(state, &[])
+}
+
+/// [`frame_surfaces`], minus the windows on monitors flagged in `held`.
+pub(super) fn frame_surfaces_except(state: &State, held: &[bool]) -> Vec<WlSurface> {
     let locked = state.lock.is_active();
     state
         .toplevels
         .iter()
         .filter(|t| t.alive() && !locked)
+        .filter(|t| !held.get(t.monitor).copied().unwrap_or(false))
         .filter_map(super::types::Window::wl_surface)
         .chain(
             state

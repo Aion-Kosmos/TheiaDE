@@ -104,9 +104,11 @@ impl XWaylandShellHandler for State {
 
 impl XdgDecorationHandler for State {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
-        // We don't draw decorations; ask client to do it itself.
+        // Veil draws no titlebars, only a border. Saying "server side" is
+        // what makes toolkits (kitty/GLFW, GTK, Qt) drop their own, the same
+        // as niri and sway do. Asking for client side did the opposite.
         toplevel.with_pending_state(|s| {
-            s.decoration_mode = Some(zxdg_toplevel_decoration_v1::Mode::ClientSide);
+            s.decoration_mode = Some(zxdg_toplevel_decoration_v1::Mode::ServerSide);
         });
         toplevel.send_configure();
     }
@@ -116,13 +118,13 @@ impl XdgDecorationHandler for State {
         _mode: zxdg_toplevel_decoration_v1::Mode,
     ) {
         toplevel.with_pending_state(|s| {
-            s.decoration_mode = Some(zxdg_toplevel_decoration_v1::Mode::ClientSide);
+            s.decoration_mode = Some(zxdg_toplevel_decoration_v1::Mode::ServerSide);
         });
         toplevel.send_configure();
     }
     fn unset_mode(&mut self, toplevel: ToplevelSurface) {
         toplevel.with_pending_state(|s| {
-            s.decoration_mode = Some(zxdg_toplevel_decoration_v1::Mode::ClientSide);
+            s.decoration_mode = Some(zxdg_toplevel_decoration_v1::Mode::ServerSide);
         });
         toplevel.send_configure();
     }

@@ -262,7 +262,28 @@ impl CompositorHandler for State {
                                 ),
                             );
                         }
-                        let d = surface_damage(r, surface, &[old_size, Some((w, h))]);
+                        let mut d = surface_damage(r, surface, &[old_size, Some((w, h))]);
+                        // Same-size commit with the client's own damage: repaint
+                        // only that, not the whole window. Typing in a terminal
+                        // changes a few cells, and used to recomposite, convert
+                        // and flip a ~2-megapixel window every keystroke.
+                        if old_size == Some((w, h)) && !self.window_fades.contains_key(&surface.id())
+                        {
+                            if let Some((dx, dy, dw, dh)) = damage_bbox(surface, w as i32, h as i32)
+                            {
+                                let (gx, gy) = geometry_origin(surface);
+                                let part = Rect {
+                                    x: r.x - gx + dx,
+                                    y: r.y - gy + dy,
+                                    w: dw as u32,
+                                    h: dh as u32,
+                                }
+                                .intersect(&d);
+                                if part.w > 0 && part.h > 0 {
+                                    d = part;
+                                }
+                            }
+                        }
                         mark_dirty_rect(self, m, d);
                     } else {
                         // Not a root toplevel: a layer surface (precise
@@ -356,13 +377,20 @@ impl CompositorHandler for State {
                     let (bw, bh) = sb.raw.as_ref().map_or((sb.w, sb.h), |r| (r.w, r.h));
                     retarget(sb, view_plan(surface, bw, bh), Vec::new());
                 }
-                // Toolkits (quickshell especially) send these constantly for
-                // frame callbacks and input regions. For a toplevel or layer
-                // surface only a change in what is drawn is worth a repaint;
-                // anything else (popups, cursors, ...) stays conservative.
-                let known = toplevel_rect_for(self, surface).is_some() || layer_monitor.is_some();
-                if !known || commit_sig_changed(self, surface, layer_monitor) {
-                    CAUSE_NONE.fetch_add(1, Ordering::Relaxed);
+                // Toolkits (quickshell, Electron, cursors) send these constantly
+                // for frame callbacks and input regions. Only a change in what
+                // is drawn is worth a repaint, whatever the surface is. The
+                // cause counters say which kind still gets through: a
+                // toplevel, a layer surface, or anything else (subsurface,
+                // popup, cursor).
+                if commit_sig_changed(self, surface, layer_monitor) {
+                    if toplevel_rect_for(self, surface).is_some() {
+                        CAUSE_NONE.fetch_add(1, Ordering::Relaxed);
+                    } else if layer_monitor.is_some() {
+                        CAUSE_LAYER.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        CAUSE_NONROOT.fetch_add(1, Ordering::Relaxed);
+                    }
                     mark_dirty_full(self);
                 } else {
                     NONE_SKIPPED.fetch_add(1, Ordering::Relaxed);
