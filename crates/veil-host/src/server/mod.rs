@@ -28,8 +28,8 @@ use smithay::{
     delegate_drm_syncobj, delegate_fractional_scale, delegate_idle_inhibit,
     delegate_keyboard_shortcuts_inhibit, delegate_output, delegate_pointer_constraints,
     delegate_presentation, delegate_primary_selection, delegate_relative_pointer, delegate_seat,
-    delegate_shm, delegate_text_input_manager, delegate_viewporter,
-    delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell, delegate_xwayland_shell,
+    delegate_shm, delegate_text_input_manager, delegate_viewporter, delegate_xdg_activation,
+    delegate_xdg_decoration, delegate_xdg_shell, delegate_xwayland_shell,
     desktop::{PopupKind, PopupManager},
     input::{
         keyboard::{
@@ -144,9 +144,9 @@ mod output_power;
 #[allow(unused_imports)]
 pub use handlers::*;
 mod selection;
+mod tablet_pad;
 mod toplevel_drag;
 mod toplevel_icon;
-mod tablet_pad;
 mod virtual_pointer;
 #[allow(unused_imports)]
 pub use selection::*;
@@ -171,8 +171,8 @@ pub use config::*;
 mod windows;
 #[allow(unused_imports)]
 pub use windows::*;
-mod tiling;
 mod rounded;
+mod tiling;
 #[allow(unused_imports)]
 pub use tiling::*;
 mod compose;
@@ -624,6 +624,7 @@ pub fn run(
         window_fades: HashMap::new(),
         border_fades: HashMap::new(),
         win_anim_was_busy: false,
+        commit_sig: HashMap::new(),
         window_last: HashMap::new(),
         window_dying: HashMap::new(),
         loop_handle: None, // set right after the event loop is created
@@ -808,9 +809,11 @@ pub fn run(
     let stop_t = stop.clone();
     let loop_signal_t = loop_signal.clone();
     let tick = Timer::immediate();
-    let tick_trace = std::env::var("VEIL_TICK_TRACE").is_ok();
+    // On by default (it only prints while frames are being produced); the
+    // aggregate costs a few Instant reads per tick. VEIL_TICK_TRACE=0 silences it.
+    let tick_trace = std::env::var("VEIL_TICK_TRACE").map_or(true, |v| v != "0");
     if tick_trace {
-        eprintln!("[veil-tick] VEIL_TICK_TRACE on — phase timing every 120th tick (~1s)");
+        eprintln!("[veil-tick] phase timing on (VEIL_TICK_TRACE=0 to silence), printed while frames are produced");
     }
     let mut tick_n: u32 = 0;
     let mut last_slow_log: Option<Instant> = None;
@@ -1096,6 +1099,8 @@ pub fn run(
                     let c_none = CAUSE_NONE.swap(0, Ordering::Relaxed);
                     let c_layer = CAUSE_LAYER.swap(0, Ordering::Relaxed);
                     let c_nonroot = CAUSE_NONROOT.swap(0, Ordering::Relaxed);
+                    let quiet = serial == acc_serial;
+                    if !quiet {
                     eprintln!(
                         "[veil-tick] 120 ticks: frames_sent={} backpressure_skips={} \
                          partial={} full(overlay={} damage={} noreuse={}) \
@@ -1116,6 +1121,42 @@ pub fn run(
                         acc_total / 120.0,
                         acc_total_max,
                     );
+                    }
+                    // Where the memory goes: the surface cache is the compositor's
+                    // biggest allocation, one RGBA copy per mapped surface.
+                    if !quiet {
+                        let st = &data.state;
+                        let mb = |b: usize| b as f64 / 1_048_576.0;
+                        let cache: usize = st.surface_buffers.values().map(|b| b.rgba.len()).sum();
+                        let raw: usize = st
+                            .surface_buffers
+                            .values()
+                            .filter_map(|b| b.raw.as_ref())
+                            .map(|r| r.rgba.len())
+                            .sum();
+                        let mut big: Vec<(u32, u32)> =
+                            st.surface_buffers.values().map(|b| (b.w, b.h)).collect();
+                        big.sort_by_key(|&(w, h)| std::cmp::Reverse(u64::from(w) * u64::from(h)));
+                        big.truncate(5);
+                        let rss_mb = std::fs::read_to_string("/proc/self/statm")
+                            .ok()
+                            .and_then(|s| s.split_whitespace().nth(1)?.parse::<usize>().ok())
+                            .map_or(0.0, |p| mb(p * 4096));
+                        eprintln!(
+                            "[veil-mem] rss={rss_mb:.0}MB surfaces={} cache={:.0}MB raw={:.0}MB \
+                             largest={big:?} imports(shm={} dma-linear={} dma-gpu={}) \
+                             stateless-commits-skipped={} import={:.1}ms/{:.0}MB",
+                            st.surface_buffers.len(),
+                            mb(cache),
+                            mb(raw),
+                            IMPORT_SHM.swap(0, Ordering::Relaxed),
+                            IMPORT_DMA_LINEAR.swap(0, Ordering::Relaxed),
+                            IMPORT_DMA_GPU.swap(0, Ordering::Relaxed),
+                            NONE_SKIPPED.swap(0, Ordering::Relaxed),
+                            IMPORT_NS.swap(0, Ordering::Relaxed) as f64 / 1e6,
+                            mb(IMPORT_BYTES.swap(0, Ordering::Relaxed) as usize),
+                        );
+                    }
                     acc_serial = serial;
                     acc_total = 0.0;
                     acc_total_max = 0.0;
@@ -1129,13 +1170,14 @@ pub fn run(
                 loop_signal_t.stop();
                 TimeoutAction::Drop
             } else {
-                // Half the composite period, so one tick of jitter can't drop a
-                // frame: 8.3 ms at 60 Hz (was a fixed 8 ms, i.e. a ~125 fps
-                // ceiling), ~2.8 ms at 180 Hz. Re-read each tick so a config
+                // A quarter of the composite period (4 ms at 60 Hz, 2 ms at 180 Hz):
+                // input and client commits wait for the next tick, so this is
+                // the floor under typing latency. An empty tick costs
+                // microseconds; the old half-period was 7.5 ms at 60 Hz. Re-read each tick so a config
                 // reload or the real refresh arriving takes effect.
                 TimeoutAction::ToDuration(next_tick_delay(
-                    (data.state.composite_interval / 2)
-                        .clamp(Duration::from_millis(2), Duration::from_millis(8)),
+                    (data.state.composite_interval / 4)
+                        .clamp(Duration::from_millis(2), Duration::from_millis(4)),
                     idle_ticks,
                 ))
             }

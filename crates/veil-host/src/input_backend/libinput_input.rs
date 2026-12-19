@@ -42,9 +42,7 @@ use input::event::keyboard::{KeyState, KeyboardEvent, KeyboardEventTrait};
 use input::event::pointer::{Axis, ButtonState, PointerEvent, PointerScrollEvent};
 use input::event::switch::{Switch, SwitchEvent, SwitchState};
 use input::event::tablet_pad::{RingAxisSource, StripAxisSource, TabletPadEvent};
-use input::event::tablet_tool::{
-    ProximityState, TabletToolEvent, TabletToolEventTrait, TipState,
-};
+use input::event::tablet_tool::{ProximityState, TabletToolEvent, TabletToolEventTrait, TipState};
 use input::event::touch::{TouchEvent, TouchEventPosition, TouchEventSlot};
 use input::event::{Event, EventTrait};
 use input::{ClickMethod, Device, DeviceCapability, Libinput, LibinputInterface};
@@ -82,14 +80,22 @@ const V120_PER_UNIT: f64 = 120.0 / 15.0;
 
 // --- config published by the compositor ------------------------------------
 
-static CLICK_AREAS: AtomicBool = AtomicBool::new(false);
+/// 0 = auto (libinput's own default for the pad), 1 = clickfinger, 2 = areas.
+static CLICK_METHOD: AtomicU32 = AtomicU32::new(0);
 static LI_GEN: AtomicU32 = AtomicU32::new(0);
 
 /// Publish `[touchpad] click_method` (`"clickfinger"` or `"areas"`; anything
-/// else means clickfinger) for the input thread. The other touchpad settings
+/// else means auto: libinput's default for that pad) for the input thread. The other touchpad settings
 /// come from [`touchpad::config`].
 pub fn set_click_method(method: &str) {
-    CLICK_AREAS.store(method.eq_ignore_ascii_case("areas"), Ordering::Relaxed);
+    let m = if method.eq_ignore_ascii_case("areas") {
+        2
+    } else if method.eq_ignore_ascii_case("clickfinger") {
+        1
+    } else {
+        0
+    };
+    CLICK_METHOD.store(m, Ordering::Relaxed);
     LI_GEN.fetch_add(1, Ordering::Relaxed);
 }
 
@@ -100,7 +106,8 @@ struct Cfg {
     tap: bool,
     /// libinput acceleration speed, -1.0 ..= 1.0.
     speed: f64,
-    areas: bool,
+    /// 0 auto, 1 clickfinger, 2 areas.
+    click: u32,
 }
 
 impl Cfg {
@@ -110,7 +117,7 @@ impl Cfg {
             natural_scroll,
             tap,
             speed: speed_from_pct(pct),
-            areas: CLICK_AREAS.load(Ordering::Relaxed),
+            click: CLICK_METHOD.load(Ordering::Relaxed),
         }
     }
 }
@@ -151,13 +158,17 @@ fn configure(dev: &mut Device, cfg: &Cfg) {
     if dev.config_accel_is_available() {
         let _ = dev.config_accel_set_speed(cfg.speed);
     }
-    let method = if cfg.areas {
-        ClickMethod::ButtonAreas
-    } else {
-        ClickMethod::Clickfinger
+    // Auto leaves the choice to libinput (button areas on most clickpads, as
+    // every other compositor gets); an explicit setting overrides it.
+    let method = match cfg.click {
+        1 => Some(ClickMethod::Clickfinger),
+        2 => Some(ClickMethod::ButtonAreas),
+        _ => dev.config_click_default_method(),
     };
-    if dev.config_click_methods().contains(&method) {
-        let _ = dev.config_click_set_method(method);
+    if let Some(method) = method {
+        if dev.config_click_methods().contains(&method) {
+            let _ = dev.config_click_set_method(method);
+        }
     }
     // Veil's own `Dwt` filters the pad (see the module docs).
     if dev.config_dwt_is_available() {
@@ -964,7 +975,9 @@ impl State {
 
 #[cfg(test)]
 mod tests {
-    use super::{map_tablet_button, speed_from_pct, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BTN_STYLUS, BTN_STYLUS2};
+    use super::{
+        map_tablet_button, speed_from_pct, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BTN_STYLUS, BTN_STYLUS2,
+    };
 
     #[test]
     fn speed_maps_percent_onto_libinput_range() {

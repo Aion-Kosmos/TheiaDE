@@ -184,7 +184,7 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("touchpad.natural_scroll", Kind::Bool, TAB_INPUT, "Two-finger scroll moves the content with your fingers. Off gives traditional scrolling."),
     def!("touchpad.tap_to_click", Kind::Bool, TAB_INPUT, "A quick tap on the pad is a left click. The physical click always works."),
     def!("touchpad.pointer_speed", Kind::Int { min: 25, max: 300 }, TAB_INPUT, "Pointer speed in percent; 100 is the default speed."),
-    def!("touchpad.click_method", Kind::Choice(&["clickfinger", "areas"]), TAB_INPUT, "How a physical click picks its button. `clickfinger`: two fingers is a right click, three a middle click. `areas`: the bottom-right corner is the right button."),
+    def!("touchpad.click_method", Kind::Choice(&["auto", "clickfinger", "areas"]), TAB_INPUT, "How a physical click picks its button. `auto` keeps what libinput picks for your pad. `clickfinger`: two fingers is a right click, three a middle click. `areas`: the bottom-right corner is the right button."),
     // ── Keybinds ────────────────────────────────────────────────────────────
     // One row per `KEYBIND_FIELDS` entry (a test keeps the two in step). The
     // parser takes a single character, so these are single keys, held with

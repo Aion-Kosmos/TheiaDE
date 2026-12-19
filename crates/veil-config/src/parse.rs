@@ -230,10 +230,10 @@ pub(super) fn parse_touchpad(root: &Table, default: &TouchpadConfig) -> Touchpad
         // Clamped so a typo can't freeze the pointer or fling it across the screen.
         pointer_speed: uint32(tt, "pointer_speed")
             .map_or(default.pointer_speed, |n| n.clamp(25, 300)),
-        // Only the two known methods; anything else keeps the default.
+        // Only the known methods; anything else keeps the default.
         click_method: string(tt, "click_method")
             .map(|s| s.trim().to_ascii_lowercase())
-            .filter(|s| s == "clickfinger" || s == "areas")
+            .filter(|s| matches!(s.as_str(), "auto" | "clickfinger" | "areas"))
             .unwrap_or_else(|| default.click_method.clone()),
     }
 }

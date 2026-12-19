@@ -935,7 +935,7 @@ mod input_tests {
                 natural_scroll: true,
                 tap_to_click: true,
                 pointer_speed: 100,
-                click_method: "clickfinger".to_owned(),
+                click_method: "auto".to_owned(),
             }
         );
     }
@@ -1041,7 +1041,7 @@ mod input_tests {
     }
 
     #[test]
-    fn touchpad_click_method_accepts_only_the_two_methods() {
+    fn touchpad_click_method_accepts_only_the_known_methods() {
         let method = |t: &str| cfg(t).touchpad.click_method;
         assert_eq!(method("[touchpad]\nclick_method = \"areas\"\n"), "areas");
         // Case and surrounding spaces do not matter.
@@ -1049,13 +1049,14 @@ mod input_tests {
             method("[touchpad]\nclick_method = \" Clickfinger \"\n"),
             "clickfinger"
         );
+        assert_eq!(method("[touchpad]\nclick_method = \"auto\"\n"), "auto");
         // Anything else, or a wrong type, keeps the default.
         assert_eq!(
             method("[touchpad]\nclick_method = \"nope\"\n"),
-            "clickfinger"
+            "auto"
         );
-        assert_eq!(method("[touchpad]\nclick_method = 3\n"), "clickfinger");
-        assert_eq!(method(""), "clickfinger");
+        assert_eq!(method("[touchpad]\nclick_method = 3\n"), "auto");
+        assert_eq!(method(""), "auto");
     }
 
     #[test]

@@ -22,7 +22,6 @@ impl IdleInhibitHandler for State {
     }
 }
 
-
 impl KeyboardShortcutsInhibitHandler for State {
     fn keyboard_shortcuts_inhibit_state(&mut self) -> &mut KeyboardShortcutsInhibitState {
         &mut self._kb_inhibit
