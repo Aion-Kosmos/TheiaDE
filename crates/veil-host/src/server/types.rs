@@ -593,6 +593,10 @@ pub struct State {
     /// A window animation was running at the last tick, so a final frame is
     /// owed once they settle.
     pub win_anim_was_busy: bool,
+    /// Per surface: a hash of what a buffer-less commit could change on screen
+    /// (window geometry, layer place, subsurface offset, alpha, drawn size).
+    /// A state-only commit that leaves it alone repaints nothing.
+    pub commit_sig: HashMap<ObjectId, u64>,
     /// How each toplevel visible at its monitor's last composite was drawn
     /// (keyed by root surface id). A window that disappears from here without
     /// the compositor having closed it on purpose has nothing left to show.

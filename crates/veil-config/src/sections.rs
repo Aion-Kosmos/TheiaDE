@@ -576,9 +576,10 @@ pub struct TouchpadConfig {
     /// Pointer speed as a percentage of the default; 100 is unchanged.
     /// An integer, not a float, so the config type can stay `Eq`.
     pub pointer_speed: u32,
-    /// How a physical click on the pad picks its button: `"clickfinger"`
-    /// (one finger left, two right, three middle) or `"areas"` (the bottom
-    /// right corner is the right button). Always one of the two.
+    /// How a physical click on the pad picks its button: `"auto"` (whatever
+    /// libinput picks for that pad: button areas on most clickpads),
+    /// `"clickfinger"` (one finger left, two right, three middle) or `"areas"`
+    /// (the bottom right corner is the right button). Always one of the three.
     pub click_method: String,
 }
 
@@ -652,7 +653,7 @@ impl Default for TouchpadConfig {
             natural_scroll: true,
             tap_to_click: true,
             pointer_speed: 100,
-            click_method: "clickfinger".to_owned(),
+            click_method: "auto".to_owned(),
         }
     }
 }

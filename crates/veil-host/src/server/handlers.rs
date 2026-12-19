@@ -168,6 +168,7 @@ impl CompositorHandler for State {
                 };
 
                 // Try shm first, then dmabuf.
+                let t_import = Instant::now();
                 let imported = with_buffer_contents(&buffer, |ptr, len, data| {
                     tracing::debug!(
                         "commit {} shm {}x{} fmt={:?}",
@@ -176,6 +177,7 @@ impl CompositorHandler for State {
                         data.height,
                         data.format
                     );
+                    IMPORT_SHM.fetch_add(1, Ordering::Relaxed);
                     let raw = unsafe { std::slice::from_raw_parts(ptr, len) };
                     shm_to_rgba_into(raw, &data, &mut dest)
                 })
@@ -195,21 +197,23 @@ impl CompositorHandler for State {
                     // (tiled / implicit modifier) → GPU detile via EGLImage, if
                     // an importer is up; otherwise unsupported → blank.
                     if dmabuf.format().modifier == Modifier::Linear {
+                        IMPORT_DMA_LINEAR.fetch_add(1, Ordering::Relaxed);
                         import_dmabuf_into(dmabuf, &mut dest)
                     } else if !surface_size_ok(dmabuf.width() as usize, dmabuf.height() as usize) {
                         None // S8: don't even start a GPU import for a monster buffer
                     } else if let Some(gpu) = self.gpu_lazy() {
-                        // NOTE: GPU detile path still allocates fresh each
-                        // call (untouched — didn't want to change detile.rs
-                        // without checking its internals first). Reusable
-                        // `dest` is dropped here; not a regression, just not
-                        // the win the other two paths get.
-                        gpu.import(dmabuf)
-                            .filter(|(_, w, h)| surface_size_ok(*w as usize, *h as usize))
-                            .map(|(rgba, w, h)| {
-                                dest = rgba;
-                                (w, h)
-                            })
+                        // Same size as last frame, unscaled, and the client
+                        // said what changed: read back only that region.
+                        let part = if old_size == Some((dmabuf.width(), dmabuf.height()))
+                            && old_raw.is_none()
+                        {
+                            damage_bbox(surface, dmabuf.width() as i32, dmabuf.height() as i32)
+                        } else {
+                            None
+                        };
+                        IMPORT_DMA_GPU.fetch_add(1, Ordering::Relaxed);
+                        gpu.import_into(dmabuf, &mut dest, part)
+                            .filter(|(w, h)| surface_size_ok(*w as usize, *h as usize))
                     } else {
                         None
                     }
@@ -226,7 +230,9 @@ impl CompositorHandler for State {
                     Some((1, 1))
                 });
 
+                IMPORT_NS.fetch_add(t_import.elapsed().as_nanos() as u64, Ordering::Relaxed);
                 if let Some((bw, bh)) = imported {
+                    IMPORT_BYTES.fetch_add(u64::from(bw) * u64::from(bh) * 4, Ordering::Relaxed);
                     // wp_viewporter crop/stretch and buffer_scale: the cache
                     // entry is the logical surface, so layout, picking and
                     // damage all see the size the client means.
@@ -350,8 +356,17 @@ impl CompositorHandler for State {
                     let (bw, bh) = sb.raw.as_ref().map_or((sb.w, sb.h), |r| (r.w, r.h));
                     retarget(sb, view_plan(surface, bw, bh), Vec::new());
                 }
-                CAUSE_NONE.fetch_add(1, Ordering::Relaxed);
-                mark_dirty_full(self);
+                // Toolkits (quickshell especially) send these constantly for
+                // frame callbacks and input regions. For a toplevel or layer
+                // surface only a change in what is drawn is worth a repaint;
+                // anything else (popups, cursors, ...) stays conservative.
+                let known = toplevel_rect_for(self, surface).is_some() || layer_monitor.is_some();
+                if !known || commit_sig_changed(self, surface, layer_monitor) {
+                    CAUSE_NONE.fetch_add(1, Ordering::Relaxed);
+                    mark_dirty_full(self);
+                } else {
+                    NONE_SKIPPED.fetch_add(1, Ordering::Relaxed);
+                }
             }
         }
 
@@ -616,4 +631,72 @@ impl SeatHandler for State {
         self.cursor_status = image;
         mark_dirty_full(self);
     }
+}
+
+/// Whether a buffer-less commit changed anything that is drawn, remembering
+/// the new state. True the first time a surface is seen.
+fn commit_sig_changed(state: &mut State, surface: &WlSurface, layer: Option<usize>) -> bool {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    geometry_origin(surface).hash(&mut h);
+    let size = state.surface_buffers.get(&surface.id()).map(|b| (b.w, b.h));
+    size.hash(&mut h);
+    with_states(surface, |s| surface_alpha(s).to_bits().hash(&mut h));
+    if smithay::wayland::compositor::get_parent(surface).is_some() {
+        with_states(surface, |s| {
+            let mut g = s.cached_state.get::<SubsurfaceCachedState>();
+            let loc = g.current().location;
+            (loc.x, loc.y).hash(&mut h);
+        });
+    }
+    if let Some(li) = layer {
+        let r = layer_surface_rect(state, li, surface, size.unwrap_or((0, 0)));
+        r.map(|r| (r.x, r.y, r.w, r.h)).hash(&mut h);
+    }
+    let sig = h.finish();
+    if state.commit_sig.len() > 4096 {
+        state.commit_sig.clear();
+    }
+    state.commit_sig.insert(surface.id(), sig) != Some(sig)
+}
+
+/// The client's damage for this commit as one buffer-pixel rectangle
+/// `(x, y, w, h)`, or `None` for "treat everything as changed": no damage
+/// reported, a scale or transform in play (damage would need converting), a
+/// viewport, or damage covering most of the buffer anyway.
+fn damage_bbox(surface: &WlSurface, bw: i32, bh: i32) -> Option<(i32, i32, i32, i32)> {
+    use smithay::wayland::compositor::{Damage, SurfaceAttributes};
+    if view_plan(surface, bw as u32, bh as u32).is_some() {
+        return None; // a viewport remaps damage; just read it all
+    }
+    let (x0, y0, x1, y1) = with_states(surface, |states| {
+        let mut guard = states.cached_state.get::<SurfaceAttributes>();
+        let cur = guard.current();
+        if cur.buffer_scale != 1
+            || cur.buffer_transform
+                != smithay::reexports::wayland_server::protocol::wl_output::Transform::Normal
+        {
+            return None;
+        }
+        let mut bb: Option<(i32, i32, i32, i32)> = None;
+        for d in &cur.damage {
+            let (x, y, w, h) = match d {
+                Damage::Buffer(r) => (r.loc.x, r.loc.y, r.size.w, r.size.h),
+                Damage::Surface(r) => (r.loc.x, r.loc.y, r.size.w, r.size.h),
+            };
+            let (x1, y1) = (x.saturating_add(w), y.saturating_add(h));
+            bb = Some(match bb {
+                None => (x, y, x1, y1),
+                Some((a, b, c, e)) => (a.min(x), b.min(y), c.max(x1), e.max(y1)),
+            });
+        }
+        bb
+    })?;
+    let (x0, y0, x1, y1) = (x0.max(0), y0.max(0), x1.min(bw), y1.min(bh));
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let (w, h) = (x1 - x0, y1 - y0);
+    // Not worth patching when most of the surface changed.
+    (i64::from(w) * i64::from(h) * 2 < i64::from(bw) * i64::from(bh)).then_some((x0, y0, w, h))
 }

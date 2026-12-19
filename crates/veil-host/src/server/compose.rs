@@ -525,7 +525,11 @@ pub(super) fn composite_one_monitor(
     let mut seen: Vec<ObjectId> = Vec::new();
     // Tiled windows first, floating ones above them.
     // Overview replaces the normal window pass (it draws thumbnails below).
-    let normal_pass = if overview_sel.is_some() { 0 } else { usize::MAX };
+    let normal_pass = if overview_sel.is_some() {
+        0
+    } else {
+        usize::MAX
+    };
     for i in crate::float::stacking_order(&m.layout_floating, toplevels.len())
         .into_iter()
         .take(normal_pass)
@@ -1032,6 +1036,19 @@ pub(super) static FULL_NOREUSE: std::sync::atomic::AtomicU32 = std::sync::atomic
 /// What marked full damage, per commit (drained by the same trace line):
 /// a buffer-less state commit, a layer-shell surface, or a subsurface/popup.
 /// Full damage from input, focus or layout changes is whatever is left over.
+/// Buffer-less commits skipped because nothing drawable changed, and where the
+/// imported buffers came from (shm / linear dmabuf / GPU-detiled dmabuf), per
+/// trace interval. A client that mostly sends shm is rendering in software.
+/// Time spent turning client buffers into the RGBA cache, and how many bytes
+/// that produced, per trace interval.
+pub(super) static IMPORT_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub(super) static IMPORT_BYTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub(super) static NONE_SKIPPED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+pub(super) static IMPORT_SHM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+pub(super) static IMPORT_DMA_LINEAR: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0);
+pub(super) static IMPORT_DMA_GPU: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0);
 pub(super) static CAUSE_NONE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub(super) static CAUSE_LAYER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub(super) static CAUSE_NONROOT: std::sync::atomic::AtomicU32 =

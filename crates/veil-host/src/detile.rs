@@ -83,8 +83,22 @@ impl GpuImporter {
     }
 
     /// Import a dmabuf of any supported modifier and read it back as linear RGBA
-    /// (R,G,B,A byte order — matches `SurfaceBuf`). `None` on failure.
-    pub fn import(&mut self, dmabuf: &Dmabuf) -> Option<(Vec<u8>, u32, u32)> {
+    /// (R,G,B,A byte order — matches `SurfaceBuf`) into `dest`. `None` on
+    /// failure, with `dest` untouched.
+    ///
+    /// `part` is a damaged sub-rectangle `(x, y, w, h)` in buffer pixels. When
+    /// given, only that region is read back from the GPU and patched into
+    /// `dest`, which must already hold the previous frame at the same size;
+    /// anything else reads the whole buffer. The readback is what dominates the
+    /// cost of a tiled client's commit, so a blinking cursor no longer pulls a
+    /// whole 1080p surface across the bus. `dest`'s allocation is reused, so
+    /// there is no fresh multi-megabyte Vec (and its page faults) per commit.
+    pub fn import_into(
+        &mut self,
+        dmabuf: &Dmabuf,
+        dest: &mut Vec<u8>,
+        part: Option<(i32, i32, i32, i32)>,
+    ) -> Option<(u32, u32)> {
         let w = dmabuf.width();
         let h = dmabuf.height();
         let tex = self
@@ -92,26 +106,45 @@ impl GpuImporter {
             .import_dmabuf(dmabuf, None)
             .map_err(|e| eprintln!("[veil-host] gpu: import_dmabuf failed: {e}"))
             .ok()?;
-        let region = Rectangle::from_size((w as i32, h as i32).into());
+        let full_len = w as usize * h as usize * 4;
+        // A partial read needs last frame's pixels to patch.
+        let part = part.filter(|_| dest.len() == full_len);
+        let (rx, ry, rw, rh) = part.unwrap_or((0, 0, w as i32, h as i32));
+        let region = Rectangle::new((rx, ry).into(), (rw, rh).into());
 
-        // Scope the mapping so its full-screen PBO drops (queues for deletion)
-        // BEFORE we run cleanup below — otherwise this frame's PBO isn't freed
-        // until the next frame.
-        let out = {
+        // Scope the mapping so its PBO drops (queues for deletion) BEFORE we
+        // run cleanup below — otherwise this frame's PBO isn't freed until the
+        // next frame.
+        let ok = {
             // Abgr8888 little-endian = bytes R,G,B,A in memory — exactly SurfaceBuf.
             let mapping = self
                 .renderer
                 .copy_texture(&tex, region, Fourcc::Abgr8888)
                 .map_err(|e| eprintln!("[veil-host] gpu: copy_texture failed: {e}"))
                 .ok();
-            match mapping {
-                Some(m) => self
-                    .renderer
-                    .map_texture(&m)
-                    .map_err(|e| eprintln!("[veil-host] gpu: map_texture failed: {e}"))
-                    .ok()
-                    .map(<[u8]>::to_vec),
-                None => None,
+            match mapping.as_ref().map(|m| self.renderer.map_texture(m)) {
+                Some(Ok(src)) if part.is_some() => {
+                    let row = rw as usize * 4;
+                    if src.len() >= row * rh as usize {
+                        for r in 0..rh as usize {
+                            let d = ((ry as usize + r) * w as usize + rx as usize) * 4;
+                            dest[d..d + row].copy_from_slice(&src[r * row..(r + 1) * row]);
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                Some(Ok(src)) => {
+                    dest.clear();
+                    dest.extend_from_slice(src);
+                    true
+                }
+                Some(Err(e)) => {
+                    eprintln!("[veil-host] gpu: map_texture failed: {e}");
+                    false
+                }
+                None => false,
             }
         };
 
@@ -126,7 +159,7 @@ impl GpuImporter {
         drop(tex);
         let _ = self.renderer.cleanup_texture_cache();
 
-        out.map(|v| (v, w, h))
+        ok.then_some((w, h))
     }
 }
 

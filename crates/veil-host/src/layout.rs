@@ -818,7 +818,15 @@ mod tests {
             ..Layout::default()
         };
         let r = l.rects(3, 1920, 1080);
-        assert_eq!(r[1], Rect { x: 0, y: 0, w: 1920, h: 1080 });
+        assert_eq!(
+            r[1],
+            Rect {
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1080
+            }
+        );
         assert!(r[0].x < -1920);
         assert!(r[2].x < -1920);
         assert_eq!((r[0].w, r[0].h), (1920, 1080));

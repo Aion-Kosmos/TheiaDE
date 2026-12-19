@@ -119,7 +119,10 @@ pub(super) fn entries(
 
 fn natural_size(surf: &WlSurface, cache: &HashMap<ObjectId, SurfaceBuf>) -> Option<(u32, u32)> {
     let geo = with_states(surf, |s| {
-        s.cached_state.get::<SurfaceCachedState>().current().geometry
+        s.cached_state
+            .get::<SurfaceCachedState>()
+            .current()
+            .geometry
     });
     geo.map(|g| (g.size.w.max(1) as u32, g.size.h.max(1) as u32))
         .or_else(|| cache.get(&surf.id()).map(|b| (b.w, b.h)))
@@ -159,7 +162,10 @@ pub(super) fn toggle(state: &mut State) {
         }
         // Start on the focused window of the active workspace.
         let focused_tl = live_toplevel(state, idx, state.monitors[idx].layout.focused);
-        let sel = es.iter().position(|e| Some(e.tl) == focused_tl).unwrap_or(0);
+        let sel = es
+            .iter()
+            .position(|e| Some(e.tl) == focused_tl)
+            .unwrap_or(0);
         state.monitors[idx].overview = Some(sel);
     }
     mark_dirty_full(state);
@@ -268,7 +274,11 @@ pub(super) fn draw(
     for (i, cell) in cells(n, area).into_iter().enumerate() {
         let (rw, rh) = es[i].size;
         let t = fit(rw, rh, cell);
-        let color = if i == sel { theme.accent } else { theme.text_dim };
+        let color = if i == sel {
+            theme.accent
+        } else {
+            theme.text_dim
+        };
         let thick = if i == sel { 3 } else { 1 };
         blend_rect(back, w, t.intersect(&full), [14, 14, 20, 255], 0.9);
         draw_border_alpha(back, w, h, t, thick, color, clip, 1.0);
@@ -282,7 +292,12 @@ pub(super) fn draw(
         scratch.clear();
         scratch.resize(rw as usize * rh as usize * 4, 0);
         let (gx, gy) = geometry_origin(surf);
-        let whole = Rect { x: 0, y: 0, w: rw, h: rh };
+        let whole = Rect {
+            x: 0,
+            y: 0,
+            w: rw,
+            h: rh,
+        };
         blit_subtree(&mut scratch, rw, rh, cache, surf, (-gx, -gy), whole);
         let crop = (0.0, 0.0, f64::from(rw), f64::from(rh));
         if scale_into(&scratch, rw, rh, crop, t.w, t.h, &mut scaled) {
@@ -300,7 +315,12 @@ pub(super) fn draw(
     for (i, cell) in cells(n, area).into_iter().enumerate() {
         let t = fit(es[i].size.0, es[i].size.1, cell);
         let tag = format!("{}", es[i].ws + 1);
-        let pill = Rect { x: t.x + 4, y: t.y + 4, w: 12 * tag.len() as u32 + 8, h: 22 };
+        let pill = Rect {
+            x: t.x + 4,
+            y: t.y + 4,
+            w: 12 * tag.len() as u32 + 8,
+            h: 22,
+        };
         blend_rect(back, w, pill.intersect(&full), [6, 6, 10, 255], 0.75);
         let color = if i == sel { theme.accent } else { theme.text };
         crate::font5x7::draw_text(back, w, h, pill.x + 4, pill.y + 4, 2, &tag, color);
@@ -311,7 +331,12 @@ pub(super) fn draw(
 mod tests {
     use super::*;
 
-    const AREA: Rect = Rect { x: 0, y: 30, w: 1920, h: 1050 };
+    const AREA: Rect = Rect {
+        x: 0,
+        y: 30,
+        w: 1920,
+        h: 1050,
+    };
 
     #[test]
     fn grid_is_near_square() {
@@ -340,7 +365,12 @@ mod tests {
 
     #[test]
     fn fit_keeps_aspect_never_upscales_and_centres() {
-        let cell = Rect { x: 100, y: 100, w: 400, h: 300 };
+        let cell = Rect {
+            x: 100,
+            y: 100,
+            w: 400,
+            h: 300,
+        };
         let t = fit(1920, 1080, cell);
         assert!(t.w as i32 <= 400 - 2 * CELL_PAD);
         assert!((f64::from(t.w) / f64::from(t.h) - 16.0 / 9.0).abs() < 0.05);

@@ -243,7 +243,7 @@ pub(super) fn wallpaper_tick(state: &mut State) {
 /// (the old fixed 8 ms) so an idle desktop is not woken 400 times a second.
 /// The first event after idle waits at most one `IDLE_TICK`; the first busy
 /// tick drops straight back to `fast`.
-pub(super) const IDLE_TICK: Duration = Duration::from_millis(8);
+pub(super) const IDLE_TICK: Duration = Duration::from_millis(4);
 pub(super) const IDLE_AFTER_TICKS: u32 = 24;
 
 pub(super) fn next_tick_delay(fast: Duration, idle_ticks: u32) -> Duration {
