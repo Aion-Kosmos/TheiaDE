@@ -418,6 +418,8 @@ impl State {
         if self.moved {
             self.moved = false;
             let (w, h) = self.comp_size();
+            // Straight to the cursor plane first, then to the compositor.
+            self.geom.move_hw_cursor(self.cx, self.cy);
             send_motion(&self.tx, self.cx, self.cy, w, h);
         }
     }
@@ -824,6 +826,7 @@ impl State {
         }
         let (w, h) = self.comp_size();
         emit_touch(&self.tx, out, &mut self.cx, &mut self.cy, w, h);
+        self.geom.move_hw_cursor(self.cx, self.cy);
     }
 
     /// Fire touchscreen timers (long press, glide) that came due.

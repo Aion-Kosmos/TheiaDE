@@ -139,6 +139,9 @@ pub enum InputCmd {
         heads: Vec<crate::output_management::HeadInfo>,
     },
 
+    /// The display's hardware cursor, driven by the compositor thread.
+    SetHwCursor(std::sync::Arc<crate::output::hwcursor::HwCursor>),
+
     /// Display an On-Screen Display (OSD) popup overlay.
     Osd {
         title: String,

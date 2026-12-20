@@ -611,6 +611,20 @@ pub struct State {
     /// case commits simply aren't held for sync.
     pub loop_handle: Option<LoopHandle<'static, LoopData>>,
     pub cursor_status: CursorImageStatus,
+    /// Hardware cursor plane (see `hwcursor`), once the output backend hands
+    /// one over.
+    pub hw_cursor: Option<std::sync::Arc<crate::output::hwcursor::HwCursor>>,
+    /// The pointer is currently shown by the hardware plane, so the frame
+    /// must not paint it (and pointer motion needs no repaint).
+    pub hw_cursor_on: bool,
+    /// The current cursor image was accepted by the plane.
+    pub hw_image_ok: bool,
+    /// Bumped whenever the cursor image may have changed; `hw_cursor_gen` is
+    /// the one last uploaded.
+    pub cursor_gen: u64,
+    pub hw_cursor_gen: u64,
+    /// Where the plane was last put: (monitor, x, y).
+    pub hw_last: Option<(usize, i32, i32)>,
     /// Cache for the last `pick_focus` result. Stores the surface, its origin
     /// in compositor space, and the tight bounding rect that was hit-tested.
     /// Invalidated when windows open/close/resize (relayout clears it) and
@@ -696,6 +710,19 @@ impl State {
         if !self.osd_cfg.enabled {
             return;
         }
+        self.toast(title, body, progress, duration);
+    }
+
+    /// Like [`Self::show_osd`] but shown even with `[osd] enabled = false`:
+    /// for what the user has to see no matter how they set up the session,
+    /// such as a broken config.
+    pub fn toast(
+        &mut self,
+        title: impl Into<String>,
+        body: impl Into<String>,
+        progress: Option<u8>,
+        duration: Duration,
+    ) {
         let (title, body) = (title.into(), body.into());
         // A connected OSD component draws it; with none listening (starting,
         // restarting, crashed, turned off) the built-in OSD below does, so a

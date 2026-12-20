@@ -43,6 +43,9 @@ pub struct InputGeometry {
     /// output detection finishes (and for the terminal backend), which means
     /// "the whole box is usable".
     rects: std::sync::RwLock<Vec<crate::layout::Rect>>,
+    /// The display's cursor plane, once known. The input thread moves it
+    /// itself so the pointer never waits on the compositor thread.
+    hw_cursor: std::sync::RwLock<Option<Arc<crate::output::hwcursor::HwCursor>>>,
 }
 
 impl InputGeometry {
@@ -53,6 +56,7 @@ impl InputGeometry {
             comp_w: AtomicU32::new(comp_w),
             comp_h: AtomicU32::new(comp_h),
             rects: std::sync::RwLock::new(Vec::new()),
+            hw_cursor: std::sync::RwLock::new(None),
         })
     }
 
@@ -60,6 +64,37 @@ impl InputGeometry {
     pub fn set_monitor_rects(&self, rects: Vec<crate::layout::Rect>) {
         if let Ok(mut r) = self.rects.write() {
             *r = rects;
+        }
+    }
+
+    /// Hand over the hardware cursor (see [`Self::move_hw_cursor`]).
+    pub fn set_hw_cursor(&self, hw: Arc<crate::output::hwcursor::HwCursor>) {
+        if let Ok(mut g) = self.hw_cursor.write() {
+            *g = Some(hw);
+        }
+    }
+
+    /// Move the hardware cursor to the pointer at layout position `(x, y)`.
+    /// A no-op without a hardware cursor or known monitors.
+    pub fn move_hw_cursor(&self, x: i32, y: i32) {
+        let Ok(hw) = self.hw_cursor.read() else {
+            return;
+        };
+        let Some(hw) = hw.as_ref() else {
+            return;
+        };
+        let Ok(rects) = self.rects.read() else {
+            return;
+        };
+        let idx = rects
+            .iter()
+            .position(|r| r.contains(x, y))
+            .or_else(|| crate::arrange::nearest_index(&rects, x, y));
+        if let Some(i) = idx {
+            let r = &rects[i];
+            let lx = (x - r.x).clamp(0, r.w.saturating_sub(1) as i32);
+            let ly = (y - r.y).clamp(0, r.h.saturating_sub(1) as i32);
+            hw.set_position(i, lx, ly);
         }
     }
 

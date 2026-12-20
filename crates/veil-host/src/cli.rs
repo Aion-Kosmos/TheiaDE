@@ -665,6 +665,13 @@ fn publish_layout(
             .input_sender()
             .send(crate::InputCmd::SetHeads { heads });
     }
+    // The compositor drives the pointer on the display's cursor plane itself;
+    // sent after SetMonitors so it can index monitors the same way. Re-sent on
+    // every layout change, which also tells it to re-enable the plane.
+    if let Some(hw) = output.hw_cursor() {
+        geom.set_hw_cursor(hw.clone());
+        let _ = host.input_sender().send(crate::InputCmd::SetHwCursor(hw));
+    }
     (total_w, total_h)
 }
 
