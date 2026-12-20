@@ -38,7 +38,7 @@ use wayland_server::{Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, 
 /// Highest protocol version we speak (there is only v1).
 const VERSION: u32 = 1;
 /// Workspaces per monitor.
-const WS: u8 = veil_config::WORKSPACE_COUNT;
+const WS: u8 = theia_config::WORKSPACE_COUNT;
 /// Minimum gap between diffs. Switching is human-speed.
 const SYNC_INTERVAL: std::time::Duration = std::time::Duration::from_millis(30);
 /// Cap on activations waiting for a `commit` (a client that never commits).
@@ -46,7 +46,7 @@ const MAX_PENDING: usize = 64;
 
 /// Stable per-workspace id: unique across monitors, survives reconnects.
 fn ws_id(mon: usize, n: u8) -> String {
-    format!("veil-{mon}-{}", n + 1)
+    format!("theia-{mon}-{}", n + 1)
 }
 
 /// What panels show: "1".."9", matching `SwitchWorkspace(n)`.
@@ -253,7 +253,7 @@ fn commit(state: &mut State, client: &ClientId) {
     }
     let active = active_monitor_idx(state);
     if let Some((_, _, n)) = mine.iter().rev().find(|(_, mon, _)| *mon == active) {
-        dispatch_action(state, veil_config::Action::SwitchWorkspace(n + 1));
+        dispatch_action(state, theia_config::Action::SwitchWorkspace(n + 1));
     }
 }
 
@@ -345,8 +345,8 @@ mod tests {
 
     #[test]
     fn ids_are_unique_across_monitors_and_names_start_at_one() {
-        assert_eq!(ws_id(0, 0), "veil-0-1");
-        assert_eq!(ws_id(1, 8), "veil-1-9");
+        assert_eq!(ws_id(0, 0), "theia-0-1");
+        assert_eq!(ws_id(1, 8), "theia-1-9");
         assert_ne!(ws_id(0, 2), ws_id(1, 2));
         assert_eq!(ws_name(0), "1");
         assert_eq!(ws_name(8), "9");

@@ -13,8 +13,8 @@ pub struct SessionEntry {
     pub exec: String,
 }
 
-/// Every session velogin offers: the `.desktop` files in the standard
-/// wayland/x11 session directories (Veil ships its own, see `dist/veil.desktop`),
+/// Every session cerberus offers: the `.desktop` files in the standard
+/// wayland/x11 session directories (Theia ships its own, see `dist/theia.desktop`),
 /// sorted by name, then a plain login shell. Nothing is hardcoded.
 pub fn detect() -> Vec<SessionEntry> {
     let mut sessions: Vec<SessionEntry> = Vec::new();
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn desktop_file_without_exec_is_skipped() {
-        let dir = std::env::temp_dir().join(format!("velogin-sess-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cerberus-sess-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let good = dir.join("good.desktop");
         let bad = dir.join("bad.desktop");

@@ -1,9 +1,9 @@
-name: Velogin Release
+name: Cerberus Release
 on:
   workflow_dispatch:
     inputs:
       append_to_latest:
-        description: "Append velogin.tar.gz to the latest existing release"
+        description: "Append cerberus.tar.gz to the latest existing release"
         type: boolean
         required: true
         default: false
@@ -17,7 +17,7 @@ permissions:
   contents: write
 jobs:
   build-package:
-    name: Build and package velogin
+    name: Build and package cerberus
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -25,28 +25,28 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libseat-dev libgbm-dev libdrm-dev libegl1-mesa-dev libfontconfig1-dev libfreetype6-dev libinput-dev libpam0g-dev libudev-dev libwayland-dev pkg-config build-essential
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-      - name: Build velogin
-        run: cargo build --release --bin velogin
+      - name: Build cerberus
+        run: cargo build --release --bin cerberus
       - name: Stage release bundle
         run: |
           set -eu
           rm -rf release
-          mkdir -p release/velogin/dist/pam.d
-          cp target/release/velogin release/velogin/velogin
-          cp crates/veil-login/dist/velogin.service release/velogin/dist/velogin.service
-          cp crates/veil-login/dist/pam.d/velogin release/velogin/dist/pam.d/velogin
-          cp crates/veil-login/dist/install.sh release/velogin/install.sh
-          chmod 755 release/velogin/velogin release/velogin/install.sh
-      - name: Create velogin tarball
+          mkdir -p release/cerberus/dist/pam.d
+          cp target/release/cerberus release/cerberus/cerberus
+          cp crates/cerberus/dist/cerberus.service release/cerberus/dist/cerberus.service
+          cp crates/cerberus/dist/pam.d/cerberus release/cerberus/dist/pam.d/cerberus
+          cp crates/cerberus/dist/install.sh release/cerberus/install.sh
+          chmod 755 release/cerberus/cerberus release/cerberus/install.sh
+      - name: Create cerberus tarball
         run: |
           set -eu
           cd release
-          tar -czf velogin.tar.gz velogin
+          tar -czf cerberus.tar.gz cerberus
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v7
         with:
-          name: velogin-release-artifact
-          path: release/velogin.tar.gz
+          name: cerberus-release-artifact
+          path: release/cerberus.tar.gz
       - name: Resolve release target
         id: release_target
         env:
@@ -76,4 +76,4 @@ jobs:
         with:
           tag_name: ${{ steps.release_target.outputs.tag_name }}
           name: ${{ steps.release_target.outputs.release_name }}
-          files: release/velogin.tar.gz
+          files: release/cerberus.tar.gz

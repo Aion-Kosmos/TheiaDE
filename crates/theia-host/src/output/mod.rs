@@ -32,7 +32,7 @@ static GAMMA_QUEUE: std::sync::Mutex<Vec<(usize, Option<Vec<u16>>)>> =
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DisplayPlan {
     /// The `[display."NAME"]` tables: positions, and modes by `WxH@Hz`.
-    pub displays: std::collections::BTreeMap<String, veil_config::DisplayConfig>,
+    pub displays: std::collections::BTreeMap<String, theia_config::DisplayConfig>,
     /// Exact mode picks, head name -> index into the head's listed modes.
     /// These win over `displays[..].mode`: a whole-Hz `mode` string cannot
     /// tell 59.94 from 60.00, a client of wlr-output-management can.
@@ -287,20 +287,20 @@ pub fn is_bare_tty() -> bool {
 #[derive(Clone)]
 pub struct TerminalOpts {
     /// `None` when `gpu_render = false`, otherwise `Some(gpu_power)`.
-    pub gpu: Option<veil_config::GpuPower>,
+    pub gpu: Option<theia_config::GpuPower>,
     /// Resolved `quality` (never `Auto`/`Sixel`).
-    pub quality: veil_config::Quality,
+    pub quality: theia_config::Quality,
     /// DRM display-mode refresh selection; ignored by the terminal backend.
-    pub refresh: veil_config::RefreshPref,
+    pub refresh: theia_config::RefreshPref,
     /// `[display."NAME"]` tables: per-connector mode at startup.
-    pub displays: std::collections::BTreeMap<String, veil_config::DisplayConfig>,
+    pub displays: std::collections::BTreeMap<String, theia_config::DisplayConfig>,
 }
 
 /// Auto-detect best output backend for current environment.
 ///
-/// `VEIL_OUTPUT=drm` forces DRM/KMS unconditionally — even nested under a
+/// `THEIA_OUTPUT=drm` forces DRM/KMS unconditionally — even nested under a
 /// real compositor — and errors loudly if it can't init, instead of
-/// silently falling back; `VEIL_OUTPUT=terminal` forces terminal the same
+/// silently falling back; `THEIA_OUTPUT=terminal` forces terminal the same
 /// way. Both are an explicit one-off override and win over everything else.
 ///
 /// `pref` is config.toml's `output` field. Unlike the env var, `pref ==
@@ -308,29 +308,29 @@ pub struct TerminalOpts {
 /// it only replaces the SSH-session check with an unconditional DRM/KMS
 /// attempt on what still looks like a bare TTY. It's a persistent "trust
 /// bare-TTY sessions to have real GPU hardware" setting, not a sledgehammer:
-/// running `veil-host run` under Niri with `output = "drm"` in config still uses the terminal backend.
+/// running `theia-host run` under Niri with `output = "drm"` in config still uses the terminal backend.
 ///
 /// `opts` is forwarded straight to `TerminalOutput::new`: it has no effect on
 /// `DrmOutput`, which doesn't use the GPU encoder or the terminal quality ladder.
 pub fn detect(
-    pref: veil_config::OutputPref,
+    pref: theia_config::OutputPref,
     opts: TerminalOpts,
 ) -> io::Result<Box<dyn OutputBackend>> {
     let refresh = opts.refresh;
     let displays = opts.displays.clone();
-    let force = match std::env::var("VEIL_OUTPUT").ok().as_deref() {
+    let force = match std::env::var("THEIA_OUTPUT").ok().as_deref() {
         Some("drm" | "kms") => Some(Force::Drm),
         Some("terminal" | "term") => Some(Force::Terminal),
         _ => None,
     };
 
     if force == Some(Force::Terminal) {
-        eprintln!("[veil-host] VEIL_OUTPUT=terminal → terminal output");
+        eprintln!("[theia-host] THEIA_OUTPUT=terminal → terminal output");
         return Ok(Box::new(TerminalOutput::new(opts)?));
     }
 
     if force == Some(Force::Drm) {
-        eprintln!("[veil-host] VEIL_OUTPUT=drm → forcing DRM/KMS");
+        eprintln!("[theia-host] THEIA_OUTPUT=drm → forcing DRM/KMS");
         return Ok(Box::new(DrmOutput::new(refresh, &displays)?));
     }
 
@@ -339,53 +339,53 @@ pub fn detect(
 
     // On a bare TTY console with GPU hardware available, try DRM/KMS directly
     // even if stale WAYLAND_DISPLAY / DISPLAY / SSH_TTY env vars exist from a prior session.
-    if bare_tty && has_dri && pref != veil_config::OutputPref::Terminal {
-        eprintln!("[veil-host] bare TTY + GPU detected → attempting DRM/KMS");
+    if bare_tty && has_dri && pref != theia_config::OutputPref::Terminal {
+        eprintln!("[theia-host] bare TTY + GPU detected → attempting DRM/KMS");
         match DrmOutput::new(refresh, &displays) {
             Ok(drm) => {
-                eprintln!("[veil-host] DRM/KMS initialized on bare metal framebuffer");
+                eprintln!("[theia-host] DRM/KMS initialized on bare metal framebuffer");
                 return Ok(Box::new(drm));
             }
             Err(e) => {
-                eprintln!("[veil-host] DRM/KMS failed on bare TTY: {e}");
+                eprintln!("[theia-host] DRM/KMS failed on bare TTY: {e}");
             }
         }
     }
 
     // If running under a Wayland/X11 compositor, use terminal output.
     if std::env::var("WAYLAND_DISPLAY").is_ok() || std::env::var("DISPLAY").is_ok() {
-        eprintln!("[veil-host] detected compositor via env, using terminal output");
+        eprintln!("[theia-host] detected compositor via env, using terminal output");
         return Ok(Box::new(TerminalOutput::new(opts)?));
     }
 
-    if pref == veil_config::OutputPref::Terminal {
-        eprintln!("[veil-host] config.toml output=terminal → terminal output");
+    if pref == theia_config::OutputPref::Terminal {
+        eprintln!("[theia-host] config.toml output=terminal → terminal output");
         return Ok(Box::new(TerminalOutput::new(opts)?));
     }
 
-    if pref == veil_config::OutputPref::Drm {
-        eprintln!("[veil-host] config.toml output=drm → forcing DRM/KMS (bare TTY assumed)");
+    if pref == theia_config::OutputPref::Drm {
+        eprintln!("[theia-host] config.toml output=drm → forcing DRM/KMS (bare TTY assumed)");
         return Ok(Box::new(DrmOutput::new(refresh, &displays)?));
     }
 
     // If SSH session (and not on a bare TTY console), use terminal output
     if std::env::var("SSH_CLIENT").is_ok() || std::env::var("SSH_TTY").is_ok() {
-        eprintln!("[veil-host] detected SSH session, using terminal output");
+        eprintln!("[theia-host] detected SSH session, using terminal output");
         return Ok(Box::new(TerminalOutput::new(opts)?));
     }
 
     // Fallback: try DRM/KMS
     match DrmOutput::new(refresh, &displays) {
         Ok(drm) => {
-            eprintln!("[veil-host] DRM/KMS available, using bare-metal framebuffer output");
+            eprintln!("[theia-host] DRM/KMS available, using bare-metal framebuffer output");
             Ok(Box::new(drm))
         }
         Err(e) => {
-            eprintln!("[veil-host] DRM/KMS unavailable: {e}");
+            eprintln!("[theia-host] DRM/KMS unavailable: {e}");
             if force == Some(Force::Drm) {
                 return Err(e);
             }
-            eprintln!("[veil-host] falling back to terminal output");
+            eprintln!("[theia-host] falling back to terminal output");
             Ok(Box::new(TerminalOutput::new(opts)?))
         }
     }

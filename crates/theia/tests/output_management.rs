@@ -12,8 +12,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use veil_host::output_management::{HeadInfo, ModeInfo};
-use veil_host::{Host, HostConfig, InputCmd, ShellOptions};
+use theia_host::output_management::{HeadInfo, ModeInfo};
+use theia_host::{Host, HostConfig, InputCmd, ShellOptions};
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::{event_created_child, Connection, Dispatch, EventQueue, Proxy, QueueHandle};
 use wayland_protocols_wlr::output_management::v1::client::{
@@ -41,7 +41,7 @@ fn start() -> Option<Env> {
         .map(PathBuf::from)
         .filter(|p| p.is_dir())?;
     let tag = format!(
-        "veil-om-{}-{}",
+        "theia-om-{}-{}",
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
     );
@@ -54,23 +54,23 @@ fn start() -> Option<Env> {
         fps: 10,
         // Keep the supervised launcher and every optional shell process out.
         spawn: Some(vec!["true".to_string()]),
-        bar: veil_config::BarConfig {
+        bar: theia_config::BarConfig {
             shell: false,
             ..Default::default()
         },
-        notify: veil_config::NotifyConfig {
+        notify: theia_config::NotifyConfig {
             shell: false,
             ..Default::default()
         },
-        polkit: veil_config::PolkitConfig { shell: false },
-        idle: veil_config::IdleConfig {
+        polkit: theia_config::PolkitConfig { shell: false },
+        idle: theia_config::IdleConfig {
             enabled: false,
-            lid_action: veil_config::LidAction::Nothing,
+            lid_action: theia_config::LidAction::Nothing,
             ..Default::default()
         },
         shell: ShellOptions {
             ipc_socket: Some(dir.join("ipc.sock")),
-            shell_exe: Some(PathBuf::from(env!("CARGO_BIN_EXE_veil"))),
+            shell_exe: Some(PathBuf::from(env!("CARGO_BIN_EXE_theia"))),
             trusted_namespaces: vec![],
         },
         ..HostConfig::default()
@@ -372,10 +372,10 @@ impl Client {
 }
 
 /// Wait for the compositor to queue a plan, as the output thread would.
-fn take_plan() -> Option<veil_host::output::DisplayPlan> {
+fn take_plan() -> Option<theia_host::output::DisplayPlan> {
     let end = Instant::now() + Duration::from_secs(3);
     while Instant::now() < end {
-        if let Some(p) = veil_host::output::take_display_plan() {
+        if let Some(p) = theia_host::output::take_display_plan() {
             return Some(p);
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -413,7 +413,7 @@ fn a_client_can_list_test_apply_and_be_refused() {
     let qh = c.queue.handle();
 
     // ── test: a valid configuration succeeds and changes nothing ────────────
-    veil_host::output::take_display_plan();
+    theia_host::output::take_display_plan();
     let cfg = c.configuration();
     let h = cfg.enable_head(&dp_obj, &qh, ());
     h.set_mode(&slow_mode);
@@ -421,7 +421,7 @@ fn a_client_can_list_test_apply_and_be_refused() {
     assert!(c.wait(Duration::from_secs(2), |a| a.result.is_some()));
     assert_eq!(c.app.result.take(), Some("succeeded"));
     assert!(
-        veil_host::output::take_display_plan().is_none(),
+        theia_host::output::take_display_plan().is_none(),
         "`test` must not apply anything"
     );
 
@@ -447,7 +447,7 @@ fn a_client_can_list_test_apply_and_be_refused() {
         );
     }
     assert!(
-        veil_host::output::take_display_plan().is_none(),
+        theia_host::output::take_display_plan().is_none(),
         "a refused configuration queues nothing"
     );
 
@@ -507,7 +507,7 @@ fn a_client_can_list_test_apply_and_be_refused() {
     cfg.apply();
     assert!(c.wait(Duration::from_secs(2), |a| a.result.is_some()));
     assert_eq!(c.app.result.take(), Some("cancelled"));
-    veil_host::output::take_display_plan();
+    theia_host::output::take_display_plan();
 }
 
 #[test]
@@ -538,5 +538,5 @@ fn an_apply_the_display_never_honours_fails_instead_of_hanging() {
         "an unanswered apply must not hang forever"
     );
     assert_eq!(c.app.result.take(), Some("failed"));
-    veil_host::output::take_display_plan();
+    theia_host::output::take_display_plan();
 }

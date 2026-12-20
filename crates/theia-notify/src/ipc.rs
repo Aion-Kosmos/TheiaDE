@@ -1,4 +1,4 @@
-//! veil-notify's side of the Veil IPC: publish the bell state, receive control
+//! theia-notify's side of the Theia IPC: publish the bell state, receive control
 //! events. Pure plumbing, no notification logic.
 //!
 //! One thread owns the connection's writes and the heartbeat; a second blocks
@@ -22,8 +22,8 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TrySendError};
 use serde_json::Value;
-use veil_ipc::notify::{Control, NotificationsState};
-use veil_ipc::{commands, topics, ClientMessage, FrameBuffer, ServerMessage, PROTOCOL_VERSION};
+use theia_ipc::notify::{Control, NotificationsState};
+use theia_ipc::{commands, topics, ClientMessage, FrameBuffer, ServerMessage, PROTOCOL_VERSION};
 
 use crate::waker::Waker;
 
@@ -59,8 +59,8 @@ pub struct IpcConfig {
 
 impl Default for IpcConfig {
     fn default() -> Self {
-        let socket = std::env::var("VEIL_IPC_SOCKET")
-            .map_or_else(|_| veil_ipc::socket_path(), PathBuf::from);
+        let socket = std::env::var("THEIA_IPC_SOCKET")
+            .map_or_else(|_| theia_ipc::socket_path(), PathBuf::from);
         IpcConfig {
             socket,
             ping: Duration::from_secs(3),
@@ -94,7 +94,7 @@ impl Ipc {
         let (tx, rx) = crossbeam_channel::unbounded();
         let own_tx = tx.clone();
         let thread = std::thread::Builder::new()
-            .name("veil-notify-ipc".into())
+            .name("theia-notify-ipc".into())
             .spawn(move || run(cfg, rx, own_tx, in_tx))?;
         Ok(Ipc {
             incoming,
@@ -180,7 +180,7 @@ struct Conn {
 
 impl Conn {
     fn send(&mut self, msg: &ClientMessage) -> io::Result<()> {
-        let bytes = veil_ipc::encode(msg).map_err(io::Error::other)?;
+        let bytes = theia_ipc::encode(msg).map_err(io::Error::other)?;
         self.w.write_all(&bytes)
     }
 
@@ -219,7 +219,7 @@ fn session(
         }
     };
     let reader = std::thread::Builder::new()
-        .name("veil-notify-ipc-rx".into())
+        .name("theia-notify-ipc-rx".into())
         .spawn({
             let tx = tx.clone();
             move || read_frames(reader_stream, generation, tx)
@@ -358,7 +358,7 @@ fn emit(incoming: &Sender<Incoming>, waker: Option<&Waker>, ev: Incoming) {
 mod tests {
     use super::*;
     use std::os::unix::net::UnixListener;
-    use veil_ipc::notify::DndMode;
+    use theia_ipc::notify::DndMode;
 
     fn state(count: u32, dnd: bool) -> NotificationsState {
         NotificationsState { count, dnd }
@@ -438,7 +438,7 @@ mod tests {
 
         fn send(&mut self, msg: &ServerMessage) {
             self.stream
-                .write_all(&veil_ipc::encode(msg).unwrap())
+                .write_all(&theia_ipc::encode(msg).unwrap())
                 .unwrap();
         }
     }

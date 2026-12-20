@@ -4,7 +4,7 @@
 //! scrolls; rows are laid out first and the opaque header is drawn over them.
 
 use tiny_skia::Pixmap;
-use veil_ui::{fill_rect, fill_rounded_rect, stroke_rounded_rect, Role, TextSystem, Theme};
+use theia_ui::{fill_rect, fill_rounded_rect, stroke_rounded_rect, Role, TextSystem, Theme};
 
 use crate::layout::Rect;
 use crate::model::{Notification, Urgency};

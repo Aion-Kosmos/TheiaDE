@@ -310,7 +310,7 @@ pub(super) fn layer_keyboard_tick(state: &mut State, now: Instant) {
                 "SHELL",
                 format!(
                     "{} STOPPED ANSWERING",
-                    ns.trim_start_matches("veil-").to_uppercase()
+                    ns.trim_start_matches("theia-").to_uppercase()
                 ),
                 None,
                 Duration::from_secs(4),
@@ -353,7 +353,7 @@ pub(super) fn layer_click_focus(state: &mut State) -> bool {
 }
 
 /// `layers.list`: what the compositor believes about every layer surface,
-/// for `veil ctl` and the headless integration tests.
+/// for `theia ctl` and the headless integration tests.
 pub(super) fn layers_json(state: &State) -> serde_json::Value {
     let focus = state.keyboard.current_focus();
     let grab = exclusive_grab_surface(state).map(|s| s.id());
@@ -443,14 +443,14 @@ pub(super) fn layer_work_area(state: &State, idx: usize) -> (i32, i32, u32, u32)
     }
 }
 
-/// Is the supervised `veil-bar` mapped on this monitor *and* showing
+/// Is the supervised `theia-bar` mapped on this monitor *and* showing
 /// something? Until its first buffer lands the built-in bar stays, so a monitor
 /// is never left with no bar while the shell bar is still starting.
 pub(super) fn shell_bar_mapped(state: &State, idx: usize) -> bool {
     state.bar.shell
         && state.layer_outputs.get(idx).is_some_and(|o| {
             layer_map_for_output(o).layers().any(|l| {
-                l.namespace() == "veil-bar"
+                l.namespace() == "theia-bar"
                     && state.surface_buffers.contains_key(&l.wl_surface().id())
             })
         })
@@ -520,7 +520,7 @@ pub(super) fn blit_layers_animated(
 
 /// What the compositor needs to blur behind a surface while compositing.
 pub(super) struct BlurCtx<'a> {
-    pub(super) cfg: &'a veil_config::BlurConfig,
+    pub(super) cfg: &'a theia_config::BlurConfig,
     pub(super) effects: &'a crate::background_effect::BackgroundEffectState,
     pub(super) scratch: &'a mut crate::blur::BlurScratch,
 }

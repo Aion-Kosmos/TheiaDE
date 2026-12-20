@@ -1,6 +1,6 @@
 //! DRM/KMS framebuffer output backend for bare TTY.
 //!
-//! When there's no terminal to draw into, veil-host *becomes* the display
+//! When there's no terminal to draw into, theia-host *becomes* the display
 //! server: it mode-sets a CRTC per connected output and scans out frames
 //! directly from GPU memory. Device access + VT switching go through
 //! libseat ([`crate::seat::Seat`]), so we cooperate with logind instead of
@@ -165,9 +165,9 @@ fn connector_name(iface: connector::Interface, id: u32) -> String {
 /// rather than failing the whole backend.
 fn pick_mode(
     modes: &[drm::control::Mode],
-    refresh: veil_config::RefreshPref,
+    refresh: theia_config::RefreshPref,
 ) -> Option<drm::control::Mode> {
-    use veil_config::RefreshPref;
+    use theia_config::RefreshPref;
     let first = *modes.first()?;
     let same_size = || modes.iter().filter(|m| m.size() == first.size());
     let chosen = match refresh {
@@ -181,7 +181,7 @@ fn pick_mode(
                 *m
             } else {
                 eprintln!(
-                    "[veil-host] DRM: no {}x{}@{n}Hz mode, using the preferred mode",
+                    "[theia-host] DRM: no {}x{}@{n}Hz mode, using the preferred mode",
                     first.size().0,
                     first.size().1
                 );
@@ -227,7 +227,7 @@ pub struct DrmOutput {
     /// restores text mode — handing a clean console back to fbcon / the
     /// resuming compositor.
     _vt: VtGuard,
-    /// Set from `VEIL_DRM_TRACE=1`. Prints per-phase timing (drain_flips /
+    /// Set from `THEIA_DRM_TRACE=1`. Prints per-phase timing (drain_flips /
     /// blit / page_flip) and flip outcome counts (ok / EBUSY / error /
     /// "skipped, still pending") every 60 `render_frame` calls, plus every
     /// real page_flip error immediately. Zero cost when unset.
@@ -281,8 +281,8 @@ impl DrmOutput {
     /// back to terminal) if not on an active VT or no card has any
     /// connected, usable display.
     pub fn new(
-        refresh: veil_config::RefreshPref,
-        displays: &std::collections::BTreeMap<String, veil_config::DisplayConfig>,
+        refresh: theia_config::RefreshPref,
+        displays: &std::collections::BTreeMap<String, theia_config::DisplayConfig>,
     ) -> io::Result<Self> {
         let mut seat = Seat::open()?;
 
@@ -309,12 +309,12 @@ impl DrmOutput {
                 Ok((card, mut card_monitors)) => {
                     let card_idx = cards.len();
                     eprintln!(
-                        "[veil-host] DRM: {path} → {} display(s)",
+                        "[theia-host] DRM: {path} → {} display(s)",
                         card_monitors.len()
                     );
                     for m in &card_monitors {
                         eprintln!(
-                            "[veil-host] DRM:   {}x{}@{:.2}Hz",
+                            "[theia-host] DRM:   {}x{}@{:.2}Hz",
                             m.width,
                             m.height,
                             mode_mhz(&m.mode) as f64 / 1000.0
@@ -327,7 +327,7 @@ impl DrmOutput {
                     monitors.extend(card_monitors);
                 }
                 Err(e) => {
-                    eprintln!("[veil-host] DRM: {path} unusable: {e}");
+                    eprintln!("[theia-host] DRM: {path} unusable: {e}");
                     last_err = Some(e);
                 }
             }
@@ -339,10 +339,10 @@ impl DrmOutput {
                 .unwrap_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no usable DRM card")));
         }
 
-        let trace = std::env::var("VEIL_DRM_TRACE").is_ok();
+        let trace = std::env::var("THEIA_DRM_TRACE").is_ok();
         if trace {
             eprintln!(
-                "[veil-drm] VEIL_DRM_TRACE on — timing + flip stats every 60th render_frame call"
+                "[theia-drm] THEIA_DRM_TRACE on — timing + flip stats every 60th render_frame call"
             );
         }
 
@@ -368,8 +368,8 @@ impl DrmOutput {
     fn try_card_all(
         seat: &mut Seat,
         path: &str,
-        refresh: veil_config::RefreshPref,
-        displays: &std::collections::BTreeMap<String, veil_config::DisplayConfig>,
+        refresh: theia_config::RefreshPref,
+        displays: &std::collections::BTreeMap<String, theia_config::DisplayConfig>,
     ) -> io::Result<(Card, Vec<Monitor>)> {
         let dev = seat.open_device(path)?;
         let card = Card { dev };
@@ -419,7 +419,7 @@ impl DrmOutput {
                         con.modes()[i]
                     } else {
                         eprintln!(
-                            "[veil-host] DRM: {name} lists no {spec} mode, using the automatic one"
+                            "[theia-host] DRM: {name} lists no {spec} mode, using the automatic one"
                         );
                         auto
                     }
@@ -606,7 +606,7 @@ impl DrmOutput {
                     // only, with the running total.
                     if self.flip_err.is_power_of_two() {
                         eprintln!(
-                            "[veil-host] deferred page_flip failed on monitor {idx}: {e} (error #{})",
+                            "[theia-host] deferred page_flip failed on monitor {idx}: {e} (error #{})",
                             self.flip_err
                         );
                     }
@@ -723,7 +723,7 @@ impl OutputBackend for DrmOutput {
                     // unplugged monitor fails every single flip.
                     if self.flip_err.is_power_of_two() {
                         eprintln!(
-                            "[veil-host] page_flip failed on monitor {monitor}: {e} (error #{})",
+                            "[theia-host] page_flip failed on monitor {monitor}: {e} (error #{})",
                             self.flip_err
                         );
                     }
@@ -739,7 +739,7 @@ impl OutputBackend for DrmOutput {
                     (t_drain0, t_drain1, t_blit1, t_flip1)
                 {
                     eprintln!(
-                        "[veil-drm] drain={:.2}ms blit={:.2}ms flip_call={:.2}ms damage_rows={}  \
+                        "[theia-drm] drain={:.2}ms blit={:.2}ms flip_call={:.2}ms damage_rows={}  \
                          flip: ok={} ebusy={} err={} skipped_pending={}",
                         (d1 - d0).as_secs_f64() * 1000.0,
                         (b1 - d1).as_secs_f64() * 1000.0,
@@ -820,7 +820,7 @@ impl OutputBackend for DrmOutput {
         if switch_in && self.seat.is_active() {
             for idx in 0..self.monitors.len() {
                 if let Err(e) = self.reassert_crtc(idx) {
-                    eprintln!("[veil-host] on_vt_switch: re-modeset failed on monitor {idx}: {e}");
+                    eprintln!("[theia-host] on_vt_switch: re-modeset failed on monitor {idx}: {e}");
                 }
             }
         }
@@ -1030,7 +1030,7 @@ impl OutputBackend for DrmOutput {
         if on {
             for i in 0..self.monitors.len() {
                 if let Err(e) = self.reassert_crtc(i) {
-                    eprintln!("[veil-drm] DPMS on failed for monitor {i}: {e}");
+                    eprintln!("[theia-drm] DPMS on failed for monitor {i}: {e}");
                 }
             }
         } else {
@@ -1058,12 +1058,12 @@ impl DrmOutput {
         if let Err(e) = self.seat.dispatch() {
             // Runs every loop iteration, so report a persistent failure once.
             if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                eprintln!("[veil-host] seat dispatch failed (further errors suppressed): {e}");
+                eprintln!("[theia-host] seat dispatch failed (further errors suppressed): {e}");
             }
         }
         if let Some(vt) = crate::seat::take_pending_vt() {
             if let Err(e) = self.seat.switch_session(vt) {
-                eprintln!("[veil-host] VT switch to {vt} failed: {e}");
+                eprintln!("[theia-host] VT switch to {vt} failed: {e}");
             }
         }
     }
@@ -1094,7 +1094,7 @@ impl DrmOutput {
                     m.flip_pending = false;
                     m.needs_flip = false;
                     eprintln!(
-                        "[veil-host] monitor {idx} unplugged; output paused until it returns"
+                        "[theia-host] monitor {idx} unplugged; output paused until it returns"
                     );
                 }
                 Some(true) => {
@@ -1102,7 +1102,7 @@ impl DrmOutput {
                     m.was_active = false; // forces a re-modeset (sync_active_state)
                     m.flip_pending = false;
                     m.needs_flip = false;
-                    eprintln!("[veil-host] monitor {idx} reconnected; restoring its mode");
+                    eprintln!("[theia-host] monitor {idx} reconnected; restoring its mode");
                 }
                 None => {}
             }
@@ -1134,7 +1134,7 @@ impl DrmOutput {
                     // Rate-limited: this retries on every loop iteration.
                     if m.modeset_err.is_power_of_two() {
                         eprintln!(
-                            "[veil-host] re-modeset failed on monitor {monitor}, retrying: {e} (failure #{})",
+                            "[theia-host] re-modeset failed on monitor {monitor}, retrying: {e} (failure #{})",
                             m.modeset_err
                         );
                     }

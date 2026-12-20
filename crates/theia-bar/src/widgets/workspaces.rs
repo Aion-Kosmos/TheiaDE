@@ -2,8 +2,8 @@
 
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_text::{Role, TextSystem};
-use veil_ui::{fill_rounded_rect, Action, Metrics, Theme, Widget};
+use theia_text::{Role, TextSystem};
+use theia_ui::{fill_rounded_rect, Action, Metrics, Theme, Widget};
 
 /// Pill width and gap at the default font size.
 const PILL_W: f32 = 26.0;

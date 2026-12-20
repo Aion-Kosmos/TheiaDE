@@ -1,17 +1,17 @@
 [package]
-name        = "veil-bar"
+name        = "theia-bar"
 version     = "0.1.0"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Supervised desktop bar for Veil"
+description = "Supervised desktop bar for Theia"
 
 
 [dependencies]
-veil-ui                = { path = "../veil-ui" }
-veil-text              = { path = "../veil-text" }
-veil-ipc               = { path = "../veil-ipc" }
-veil-palette           = { path = "../veil-palette" }
+theia-ui                = { path = "../theia-ui" }
+theia-text              = { path = "../theia-text" }
+theia-ipc               = { path = "../theia-ipc" }
+theia-palette           = { path = "../theia-palette" }
 tiny-skia              = { workspace = true }
 smithay-client-toolkit = { workspace = true }
 wayland-client         = { workspace = true }
@@ -30,7 +30,7 @@ futures-lite           = { workspace = true }
 
 [dev-dependencies]
 tempfile               = { workspace = true }
-veil-config            = { path = "../veil-config" }
+theia-config            = { path = "../theia-config" }
 
 [lints]
 workspace = true

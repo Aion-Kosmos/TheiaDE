@@ -32,7 +32,7 @@ impl<T: Clone + Send + 'static> Poller<T> {
         });
         let worker = shared.clone();
         let spawned = std::thread::Builder::new()
-            .name(format!("veil-bar-{name}"))
+            .name(format!("theia-bar-{name}"))
             .spawn(move || {
                 while !worker.stop.load(Ordering::Relaxed) {
                     let (v, wait) = sample();

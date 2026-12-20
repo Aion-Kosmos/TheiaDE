@@ -3,7 +3,7 @@
 //! tear-off and re-docking.
 //!
 //! Smithay 0.7 has no server side for it, so it sits on the `wayland-protocols`
-//! bindings and Veil's own floating windows:
+//! bindings and Theia's own floating windows:
 //! - `get_xdg_toplevel_drag` ties a drag object to the `wl_data_source`.
 //! - When the client starts that source's drag (`ClientDndGrabHandler::started`)
 //!   and has attached a toplevel, the window is floated under the pointer; an

@@ -215,7 +215,7 @@ mod tests {
     /// Framework 12 (charge and current, not energy and power).
     fn fake(name: &str, status: &str) -> PathBuf {
         let base =
-            std::env::temp_dir().join(format!("veil-lock-battery-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("theia-lock-battery-{}-{name}", std::process::id()));
         let bat = base.join("BAT1");
         fs::create_dir_all(&bat).unwrap();
         for (f, v) in [
@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn no_battery_gives_no_reading() {
         let base =
-            std::env::temp_dir().join(format!("veil-lock-battery-{}-none", std::process::id()));
+            std::env::temp_dir().join(format!("theia-lock-battery-{}-none", std::process::id()));
         fs::create_dir_all(base.join("ACAD")).unwrap();
         assert!(Battery::at(&base, Instant::now()).reading().is_none());
         assert!(Battery::at("/definitely/not/a/dir", Instant::now())

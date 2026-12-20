@@ -1,7 +1,7 @@
-# veil-bare configuration: the Veil compositor without the shell.
+# theia-bare configuration: the Theia compositor without the shell.
 #
-# This file is ~/.config/veil-bare/config.toml. It uses the same keys as the
-# full `veil` config (the keybind palette is identical); only the shell parts
+# This file is ~/.config/theia-bare/config.toml. It uses the same keys as the
+# full `theia` config (the keybind palette is identical); only the shell parts
 # (bar, notifications, settings app, lock screen) are not in this build.
 #
 # Press <mod_key> + / at any time to see every keybind. Top-level keys must
@@ -41,7 +41,7 @@ apps = [
     ["enter", "@TERMINAL@"],
 ]
 
-# What veil-bare can draw itself. Only the launcher is on; everything else is
+# What theia-bare can draw itself. Only the launcher is on; everything else is
 # opt-in, so it never fights with the bar, notifications or menus you run
 # yourself (waybar, mako, rofi, wlogout, DankMaterialShell, ...). An off switch
 # removes the feature and its keybind completely.
@@ -57,7 +57,7 @@ enabled = false             # on-screen notices: volume, brightness, caps lock
 
 [idle]
 enabled = true
-lock_timeout = 0            # veil-bare has no lock screen; run hyprlock/gtklock/swaylock yourself
+lock_timeout = 0            # theia-bare has no lock screen; run hyprlock/gtklock/swaylock yourself
 dpms_timeout = 600          # seconds until the display blanks (0 = never)
 suspend_timeout = 0         # seconds until auto-suspend (0 = never)
 lid_action = "suspend"      # nothing | suspend

@@ -7,7 +7,7 @@
 
 use crate::layout::Rect;
 use std::collections::BTreeMap;
-use veil_config::DisplayConfig;
+use theia_config::DisplayConfig;
 
 /// The result of [`arrange`].
 #[derive(Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ fn normalize(mut p: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
 /// Place every monitor: a configured `x`/`y` wins, anything unset is
 /// automatic. Automatic means "to the right of everything placed before it,
 /// top-aligned", so with no config at all this is the plain left-to-right row
-/// Veil always used. Overlapping rectangles would make pointer routing
+/// Theia always used. Overlapping rectangles would make pointer routing
 /// ambiguous, so any overlap rejects the configured positions and falls back
 /// to the plain row, with a warning saying why.
 pub fn arrange(

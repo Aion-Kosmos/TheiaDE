@@ -30,7 +30,7 @@ impl SettingsApp {
     /// Save the whole list as one `config.set`.
     fn save_startup(&mut self, items: Vec<String>, ok: &str) -> bool {
         self.flush();
-        if let Some(def) = veil_config::schema::find("autostart") {
+        if let Some(def) = theia_config::schema::find("autostart") {
             if let Err(e) = def.check(&EditValue::List(items.clone())) {
                 self.status = Status::Err(e);
                 return false;

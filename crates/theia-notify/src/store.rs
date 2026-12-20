@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn save_and_load_round_trip() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("veil").join("notify-history.json");
+        let path = dir.path().join("theia").join("notify-history.json");
         let mut s = Store::new(100);
         for id in 1..=3 {
             let mut note = n(id, &format!("note {id}"));
@@ -379,7 +379,7 @@ mod tests {
     #[test]
     fn file_and_directory_are_private_and_no_temp_is_left() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("veil").join("notify-history.json");
+        let path = dir.path().join("theia").join("notify-history.json");
         Store::new(10).save(&path, 1).unwrap();
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(&path), 0o600);

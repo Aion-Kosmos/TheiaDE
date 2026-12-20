@@ -39,8 +39,8 @@ pub fn apply_wayland_env(cmd: &mut Command, socket_name: &str) {
         cmd.env("DISPLAY", format!(":{xd}"));
     }
     cmd.env("XDG_SESSION_TYPE", "wayland");
-    cmd.env("XDG_CURRENT_DESKTOP", "veil");
-    cmd.env("XDG_SESSION_DESKTOP", "veil");
+    cmd.env("XDG_CURRENT_DESKTOP", "theia");
+    cmd.env("XDG_SESSION_DESKTOP", "theia");
     cmd.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland");
     cmd.env("OZONE_PLATFORM", "wayland");
     cmd.env("MOZ_ENABLE_WAYLAND", "1");
@@ -71,10 +71,10 @@ pub(super) fn spawn_command(socket_name: &str, exec: &str) {
 /// Key names are resolved against XKB case-insensitively; the press is
 /// compared on its unmodified keysyms so `Shift+Print` still matches `Print`.
 pub(super) fn matching_chord(
-    binds: &veil_config::Keybinds,
+    binds: &theia_config::Keybinds,
     mods: &ModifiersState,
     keysym: &KeysymHandle<'_>,
-) -> Option<veil_config::ChordAction> {
+) -> Option<theia_config::ChordAction> {
     use smithay::input::keyboard::xkb;
     binds.chords.iter().find_map(|(c, action)| {
         if c.ctrl != mods.ctrl || c.alt != mods.alt || c.shift != mods.shift || c.logo != mods.logo
@@ -86,13 +86,13 @@ pub(super) fn matching_chord(
     })
 }
 
-pub(super) fn run_chord(state: &mut State, action: veil_config::ChordAction) {
+pub(super) fn run_chord(state: &mut State, action: theia_config::ChordAction) {
     match action {
-        veil_config::ChordAction::Screenshot(kind) => {
+        theia_config::ChordAction::Screenshot(kind) => {
             // The component is this same binary; use its own path so the key
-            // works without `veil` being on PATH.
+            // works without `theia` being on PATH.
             let exe =
-                std::env::current_exe().map_or_else(|_| "veil".into(), |p| p.display().to_string());
+                std::env::current_exe().map_or_else(|_| "theia".into(), |p| p.display().to_string());
             let exec = format!("{} shell screenshot {}", sh_quote(&exe), kind.as_str());
             spawn_command(&state.socket_name, &exec);
         }
@@ -104,8 +104,8 @@ pub(super) fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
-    use veil_config::Action::*;
+pub(super) fn dispatch_action(state: &mut State, action: theia_config::Action) {
+    use theia_config::Action::*;
     let idx = active_monitor_idx(state);
     let ws = state.monitors[idx].active_workspace; // pulled out once; every filter below needs it
     match action {
@@ -148,7 +148,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
                 .supervisor
                 .toggle_component("settings", Instant::now())
             {
-                eprintln!("[veil-host] could not start the settings app: {e}");
+                eprintln!("[theia-host] could not start the settings app: {e}");
                 state.show_osd(
                     "SETTINGS",
                     "Could not start the settings app",
@@ -227,7 +227,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
         }
         ToggleFloating => toggle_floating(state, idx),
         ToggleLayout => state.monitors[idx].layout.toggle_mode(),
-        veil_config::Action::ToggleMonocle => state.monitors[idx].layout.toggle_monocle(),
+        theia_config::Action::ToggleMonocle => state.monitors[idx].layout.toggle_monocle(),
         ToggleFakeFullscreen => state.monitors[idx].layout.toggle_zoom(),
         ToggleFullscreen => {
             let focused = state.monitors[idx].layout.focused;
@@ -266,7 +266,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
             return;
         }
         SwitchWorkspace(n) => {
-            let target = n.saturating_sub(1).min(veil_config::WORKSPACE_COUNT - 1);
+            let target = n.saturating_sub(1).min(theia_config::WORKSPACE_COUNT - 1);
             if target != state.monitors[idx].active_workspace {
                 // Save the outgoing workspace's tiling state and restore the
                 // target's, so hopping back later finds it exactly as left —
@@ -309,7 +309,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
             }
         }
         MoveToWorkspace(n) => {
-            let target = n.saturating_sub(1).min(veil_config::WORKSPACE_COUNT - 1);
+            let target = n.saturating_sub(1).min(theia_config::WORKSPACE_COUNT - 1);
             // Real Vec index of whatever's focused right now, found the same
             // way Close/ToggleFullscreen do — `layout.focused` is a
             // position among LIVE ACTIVE-WORKSPACE windows on THIS monitor,
@@ -377,7 +377,7 @@ pub(super) fn dispatch_action(state: &mut State, action: veil_config::Action) {
             return;
         }
         Launch(cmd) => spawn_command(&state.socket_name, &cmd),
-        veil_config::Action::ToggleOverview => {
+        theia_config::Action::ToggleOverview => {
             super::overview::toggle(state);
             return;
         }
@@ -400,14 +400,14 @@ pub(super) fn handle_launcher_key(
     let cp = smithay::input::keyboard::xkb::keysym_to_utf32(keysym.modified_sym());
 
     let mod_held = match state.keybinds.mod_key {
-        veil_config::ModKey::Super => mods.logo,
-        veil_config::ModKey::Ctrl => mods.ctrl,
-        veil_config::ModKey::Alt => mods.alt,
-        veil_config::ModKey::Shift => mods.shift,
+        theia_config::ModKey::Super => mods.logo,
+        theia_config::ModKey::Ctrl => mods.ctrl,
+        theia_config::ModKey::Alt => mods.alt,
+        theia_config::ModKey::Shift => mods.shift,
     };
     if mod_held
         && keysym_char(keysym).is_some_and(|key| {
-            state.keybinds.action_for(key) == Some(veil_config::Action::ToggleLauncher)
+            state.keybinds.action_for(key) == Some(theia_config::Action::ToggleLauncher)
         })
     {
         state.launcher = None;
@@ -497,7 +497,7 @@ pub(super) fn handle_launcher_key(
 
 /// Run whatever's selected: the highlighted `.desktop` match if there is
 /// one, else the raw typed query as a shell command. Fire-and-forget — the
-/// child is reaped on its own thread but never ties into veil's own
+/// child is reaped on its own thread but never ties into theia's own
 /// lifetime (that coupling, on the ORIGINAL `run` spawn, is what stranded
 /// abyss when the last window closed).
 pub(super) fn launch_selected(state: &mut State) {
@@ -532,14 +532,14 @@ pub(super) fn handle_power_menu_key(
 
     // <mod_key>+P closes the menu too — same chord opens and closes it.
     let mod_held = match state.keybinds.mod_key {
-        veil_config::ModKey::Super => mods.logo,
-        veil_config::ModKey::Ctrl => mods.ctrl,
-        veil_config::ModKey::Alt => mods.alt,
-        veil_config::ModKey::Shift => mods.shift,
+        theia_config::ModKey::Super => mods.logo,
+        theia_config::ModKey::Ctrl => mods.ctrl,
+        theia_config::ModKey::Alt => mods.alt,
+        theia_config::ModKey::Shift => mods.shift,
     };
     if mod_held
         && keysym_char(keysym).is_some_and(|key| {
-            state.keybinds.action_for(key) == Some(veil_config::Action::TogglePower)
+            state.keybinds.action_for(key) == Some(theia_config::Action::TogglePower)
         })
     {
         state.power_menu = None;
@@ -575,7 +575,7 @@ pub(super) fn handle_power_menu_key(
 /// no-bloat call as the launcher: one Enter press, no "are you sure?").
 /// Poweroff/Reboot shell out to systemd the same way `Launch` does; Logout
 /// reuses the exact graceful-quit path Shift+Alt+E already uses — there's
-/// no session manager here, so "logout" just means "stop veil-host".
+/// no session manager here, so "logout" just means "stop theia-host".
 pub(super) fn execute_power_menu_selection(state: &mut State) {
     let Some(menu) = state.power_menu.take() else {
         return;
@@ -605,10 +605,10 @@ pub(super) fn handle_wallpaper_chooser_key(
     // Allow the configured wallpaper_chooser action (defaults to <mod>+Y) to
     // close the overlay — same chord that opened it.
     let mod_held = match state.keybinds.mod_key {
-        veil_config::ModKey::Super => mods.logo,
-        veil_config::ModKey::Ctrl => mods.ctrl,
-        veil_config::ModKey::Alt => mods.alt,
-        veil_config::ModKey::Shift => mods.shift,
+        theia_config::ModKey::Super => mods.logo,
+        theia_config::ModKey::Ctrl => mods.ctrl,
+        theia_config::ModKey::Alt => mods.alt,
+        theia_config::ModKey::Shift => mods.shift,
     };
     if mod_held {
         if let Some(ch) = keysym_char(keysym) {
@@ -617,7 +617,7 @@ pub(super) fn handle_wallpaper_chooser_key(
                 .keybinds
                 .binds
                 .iter()
-                .find(|(_, a)| *a == veil_config::Action::WallpaperChooser)
+                .find(|(_, a)| *a == theia_config::Action::WallpaperChooser)
                 .map(|(c, _)| *c);
             if bound_char == Some(ch) {
                 state.wallpaper_chooser = None;

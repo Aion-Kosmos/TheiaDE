@@ -1,4 +1,4 @@
-//! Word wrapping for toast and panel text. `veil-text` measures one line at a
+//! Word wrapping for toast and panel text. `theia-text` measures one line at a
 //! time, so wrapping lives here. Pure: the measurer is passed in, which makes it
 //! testable without fonts.
 //!

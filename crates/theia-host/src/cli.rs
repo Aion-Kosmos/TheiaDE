@@ -1,10 +1,10 @@
-//! Standalone runner: spawn a Wayland app inside veil-host and render
+//! Standalone runner: spawn a Wayland app inside theia-host and render
 //! its frames via auto-detected output backend (terminal or DRM/KMS).
 //!
 //! Usage:
-//!   veil-host run weston-terminal
-//!   veil-host run -d foot
-//!   veil-host run -s wayland-veil-0 firefox
+//!   theia-host run weston-terminal
+//!   theia-host run -d foot
+//!   theia-host run -s wayland-theia-0 firefox
 
 use std::fs::OpenOptions;
 use std::os::unix::io::AsRawFd;
@@ -22,13 +22,13 @@ use std::time::Duration;
 // (wayland-server internals, allocator churn, etc).
 use crate::input_backend::{self, InputCtx, InputGeometry};
 use crate::{Host, HostConfig};
-use veil_config::detect_quality;
+use theia_config::detect_quality;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Persistent debug-log path (NOT /tmp — that's tmpfs and is wiped by the
 /// reboot after a hard lock, taking the crash evidence with it).
-/// `$XDG_STATE_HOME/veil/veil.log`, falling back to `~/.local/state/...`.
+/// `$XDG_STATE_HOME/theia/theia.log`, falling back to `~/.local/state/...`.
 fn log_path() -> std::path::PathBuf {
     let base = std::env::var("XDG_STATE_HOME").map_or_else(
         |_| {
@@ -37,14 +37,14 @@ fn log_path() -> std::path::PathBuf {
         },
         std::path::PathBuf::from,
     );
-    base.join("veil").join("veil.log")
+    base.join("theia").join("theia.log")
 }
 
 fn print_help() {
-    println!("veil-host {VERSION} — nested Wayland compositor → terminal renderer");
+    println!("theia-host {VERSION} — nested Wayland compositor → terminal renderer");
     println!();
     println!("USAGE");
-    println!("  veil-host <subcommand> [flags] [args]");
+    println!("  theia-host <subcommand> [flags] [args]");
     println!();
     println!("SUBCOMMANDS");
     println!("  run <command> [args...]   Launch a GUI app inside the compositor");
@@ -55,7 +55,7 @@ fn print_help() {
     println!("  list-modes                List all render modes and which one would be chosen");
     println!();
     println!("RUN / START FLAGS");
-    println!("  -a, --append              Add the app to an already-running veil instance");
+    println!("  -a, --append              Add the app to an already-running theia instance");
     println!("                            (launches against its socket; works cross-VT).");
     println!("                            No -s: auto-discovers the socket from the lock");
     println!("                            file — pass -s explicitly to reach an -O instance.");
@@ -64,29 +64,29 @@ fn print_help() {
     println!("                            it's unregistered: -a auto-discovery won't find it");
     println!("                            (pass -s on both ends), and it needs its own -s to");
     println!("                            bind at all, since the default socket's taken.");
-    println!("  -d, --debug               Redirect all logs to $XDG_STATE_HOME/veil/veil.log");
+    println!("  -d, --debug               Redirect all logs to $XDG_STATE_HOME/theia/theia.log");
     println!("  -w, --width <px>          Override compositor width  (default: cols × 8)");
     println!("  -h, --height <px>         Override compositor height (default: rows × 16)");
-    println!("  -s, --socket <name>       Wayland socket name (default: wayland-veil-0)");
+    println!("  -s, --socket <name>       Wayland socket name (default: wayland-theia-0)");
     println!();
     println!("GLOBAL FLAGS");
     println!("  -v, --version             Print version and exit");
     println!("      --help                Print this help and exit");
     println!();
     println!("EXAMPLES");
-    println!("  veil-host run thunar");
-    println!("  veil-host run -a dolphin          # add to a running instance (any VT)");
-    println!("  veil-host run -d firefox");
+    println!("  theia-host run thunar");
+    println!("  theia-host run -a dolphin          # add to a running instance (any VT)");
+    println!("  theia-host run -d firefox");
     println!(
-        "  veil-host run -O -s wayland-veil-2 weston-terminal   # second, unregistered instance"
+        "  theia-host run -O -s wayland-theia-2 weston-terminal   # second, unregistered instance"
     );
-    println!("  veil-host start                    # empty desktop, launcher open, pick an app");
-    println!("  veil-host stop                     # stop the running default instance");
-    println!("  veil-host probe");
-    println!("  veil-host list-modes");
+    println!("  theia-host start                    # empty desktop, launcher open, pick an app");
+    println!("  theia-host stop                     # stop the running default instance");
+    println!("  theia-host probe");
+    println!("  theia-host list-modes");
     println!();
     println!("CONFIG");
-    println!("  Place config.toml at ./config.toml or ~/.config/veil/config.toml");
+    println!("  Place config.toml at ./config.toml or ~/.config/theia/config.toml");
     println!("    quality = \"auto\"   -- auto | kitty | pixel | pixel256 | pixel16 | ascii | ascii_edge");
     println!("    fps     = 60       -- compositor frame rate cap (0 = match the display)");
     println!("    refresh = \"max\"   -- DRM mode: preferred | max | <Hz>");
@@ -102,7 +102,7 @@ pub fn run_cli() -> std::io::Result<()> {
             return Ok(());
         }
         "-v" | "--version" => {
-            println!("veil-host {VERSION}");
+            println!("theia-host {VERSION}");
             return Ok(());
         }
         "--help" => {
@@ -118,7 +118,7 @@ pub fn run_cli() -> std::io::Result<()> {
         "run" | "start" => {}
         _ => {
             eprintln!("unknown subcommand: {subcmd:?}");
-            eprintln!("run 'veil-host --help' for usage");
+            eprintln!("run 'theia-host --help' for usage");
             std::process::exit(2);
         }
     }
@@ -182,7 +182,7 @@ pub fn run_cli() -> std::io::Result<()> {
                 explicit_socket = true;
             }
             other if other.starts_with('-') => {
-                eprintln!("unknown flag: {other}\nrun 'veil-host --help' for usage");
+                eprintln!("unknown flag: {other}\nrun 'theia-host --help' for usage");
                 std::process::exit(2);
             }
             cmd => {
@@ -200,15 +200,15 @@ pub fn run_cli() -> std::io::Result<()> {
             std::process::exit(2);
         }
     } else if spawn.is_empty() {
-        eprintln!("error: 'run' requires a command\nrun 'veil-host --help' for usage");
+        eprintln!("error: 'run' requires a command\nrun 'theia-host --help' for usage");
         std::process::exit(2);
     }
 
     // --append: don't start a compositor — launch the app against an
-    // already-running veil instance's socket and exit. Works cross-VT because
+    // already-running theia instance's socket and exit. Works cross-VT because
     // the socket lives in the shared per-user $XDG_RUNTIME_DIR. No explicit
     // -s: auto-discover the socket name from the lock file (the registered
-    // default instance) instead of assuming "wayland-veil-0" — falls back to
+    // default instance) instead of assuming "wayland-theia-0" — falls back to
     // the default if there's no live lock (matches prior behavior, so a
     // pre-lockfile / -O instance on the default name still attaches fine).
     if append {
@@ -220,7 +220,7 @@ pub fn run_cli() -> std::io::Result<()> {
                 .unwrap_or(cfg.socket_name)
         };
         if let Err(e) = attach(&socket, &spawn) {
-            eprintln!("[veil-host] {e}");
+            eprintln!("[theia-host] {e}");
             std::process::exit(1);
         }
         return Ok(());
@@ -235,7 +235,7 @@ pub fn run_cli() -> std::io::Result<()> {
 
     // Load config.toml (see `config_path()`) for keybinds + output pref etc.
     // Falls back to defaults if no config file is found or it fails to parse.
-    let vcfg = load_veil_config();
+    let vcfg = load_theia_config();
     cfg.keybinds = vcfg.keybinds.clone();
     cfg.background = vcfg.background;
     cfg.theme = vcfg.theme;
@@ -249,14 +249,14 @@ pub fn run_cli() -> std::io::Result<()> {
     cfg.polkit = vcfg.polkit.clone();
     cfg.blur = vcfg.blur.clone();
     cfg.idle = vcfg.idle.clone();
-    // `VEIL_NO_AUTOSTART=1` skips the list: a nested dev session inside Veil
+    // `THEIA_NO_AUTOSTART=1` skips the list: a nested dev session inside Theia
     // would otherwise start a second copy of every login app.
-    if !std::env::var("VEIL_NO_AUTOSTART").is_ok_and(|v| !v.is_empty() && v != "0") {
+    if !std::env::var("THEIA_NO_AUTOSTART").is_ok_and(|v| !v.is_empty() && v != "0") {
         cfg.autostart.clone_from(&vcfg.autostart);
         // Then the XDG autostart apps meant for this desktop, when asked for.
         // A command the list already has is not started twice.
         if vcfg.autostart_xdg {
-            for e in veil_config::xdg_autostart::xdg_entries() {
+            for e in theia_config::xdg_autostart::xdg_entries() {
                 if !cfg.autostart.contains(&e.exec) {
                     cfg.autostart.push(e.exec);
                 }
@@ -315,7 +315,7 @@ pub fn run_cli() -> std::io::Result<()> {
     }
 
     eprintln!(
-        "[veil-host] socket={} size={}x{} spawn={:?} debug={}",
+        "[theia-host] socket={} size={}x{} spawn={:?} debug={}",
         cfg.socket_name, cfg.width, cfg.height, cfg.spawn, debug
     );
 
@@ -372,7 +372,7 @@ pub fn run_cli() -> std::io::Result<()> {
     let n_monitors = output.monitor_count();
     let sizes: Vec<(u32, u32)> = (0..n_monitors).map(|i| output.get_size(i)).collect();
     eprintln!(
-        "[veil-host] output backend initialized: {n_monitors} display(s) detected: {sizes:?}"
+        "[theia-host] output backend initialized: {n_monitors} display(s) detected: {sizes:?}"
     );
 
     // Compositor started against a startup guess (terminal cell size, or
@@ -380,14 +380,14 @@ pub fn run_cli() -> std::io::Result<()> {
     // output detection is done, tell it where every monitor is. Runs again
     // whenever the display plan changes (a mode switch, moved monitors).
     let (total_w, total_h) = publish_layout(&*output, &host, &geom, &vcfg.displays);
-    eprintln!("[veil-host] retargeting compositor: {n_monitors} monitor(s), virtual space {total_w}x{total_h}");
+    eprintln!("[theia-host] retargeting compositor: {n_monitors} monitor(s), virtual space {total_w}x{total_h}");
 
     // ── frame loop ────────────────────────────────────────────────────────────
     let mut fps_frame_count = 0u32;
     let mut fps_last = std::time::Instant::now();
-    // Per-second main-loop timing, printed as `[veil-loop]` under VEIL_TICK_TRACE:
+    // Per-second main-loop timing, printed as `[theia-loop]` under THEIA_TICK_TRACE:
     // where this thread spends its time (seat pump / waiting / render_frame).
-    let loop_trace = std::env::var("VEIL_TICK_TRACE").is_ok();
+    let loop_trace = std::env::var("THEIA_TICK_TRACE").is_ok();
     let (mut loop_seat, mut loop_wait, mut loop_render) =
         (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     let (mut loop_iters, mut loop_frames) = (0u32, 0u32);
@@ -452,7 +452,7 @@ pub fn run_cli() -> std::io::Result<()> {
         // early-continue below so a queued restore is never starved.
         for (mon, ramp) in crate::output::take_gamma() {
             if let Err(e) = output.set_gamma(mon, ramp.as_deref()) {
-                eprintln!("[veil-host] gamma ramp for monitor {mon} failed: {e}");
+                eprintln!("[theia-host] gamma ramp for monitor {mon} failed: {e}");
             }
         }
 
@@ -555,10 +555,10 @@ pub fn run_cli() -> std::io::Result<()> {
         let elapsed = fps_last.elapsed();
         if elapsed.as_secs_f32() >= 1.0 {
             let fps = fps_frame_count as f32 / elapsed.as_secs_f32();
-            eprintln!("[veil-host] fps: {fps:.0}  compositor: {logged_w}x{logged_h}px");
+            eprintln!("[theia-host] fps: {fps:.0}  compositor: {logged_w}x{logged_h}px");
             if loop_trace {
                 eprintln!(
-                    "[veil-loop] iters={loop_iters} frames={loop_frames} seat={:.1}ms wait={:.1}ms render={:.1}ms (per second)",
+                    "[theia-loop] iters={loop_iters} frames={loop_frames} seat={:.1}ms wait={:.1}ms render={:.1}ms (per second)",
                     loop_seat.as_secs_f64() * 1000.0,
                     loop_wait.as_secs_f64() * 1000.0,
                     loop_render.as_secs_f64() * 1000.0,
@@ -574,17 +574,17 @@ pub fn run_cli() -> std::io::Result<()> {
     Ok(())
 }
 
-/// Launch `argv` as a client of an already-running veil instance, then return.
+/// Launch `argv` as a client of an already-running theia instance, then return.
 /// No IPC with the running process — we just exec the app pointed at its
 /// Wayland socket in `$XDG_RUNTIME_DIR`, detached from this TTY's session so it
-/// survives when this shell exits (the veil instance may be on another VT).
+/// survives when this shell exits (the theia instance may be on another VT).
 fn attach(socket: &str, argv: &[String]) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
 
     let runtime = std::env::var("XDG_RUNTIME_DIR").map_err(|_| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
-            "XDG_RUNTIME_DIR unset — can't locate the veil socket",
+            "XDG_RUNTIME_DIR unset — can't locate the theia socket",
         )
     })?;
     let sock_path = std::path::Path::new(&runtime).join(socket);
@@ -596,7 +596,7 @@ fn attach(socket: &str, argv: &[String]) -> std::io::Result<()> {
         return Err(std::io::Error::new(
             std::io::ErrorKind::NotConnected,
             format!(
-                "no live veil instance at {} ({e}) — start one with `veil-host run …` first",
+                "no live theia instance at {} ({e}) — start one with `theia-host run …` first",
                 sock_path.display()
             ),
         ));
@@ -606,7 +606,7 @@ fn attach(socket: &str, argv: &[String]) -> std::io::Result<()> {
     cmd.args(&argv[1..]);
     crate::server::apply_wayland_env(&mut cmd, socket);
     // Detach into a new session: no controlling TTY, so closing this shell
-    // won't SIGHUP the client. It's reparented to init and belongs to veil now.
+    // won't SIGHUP the client. It's reparented to init and belongs to theia now.
     unsafe {
         cmd.pre_exec(|| {
             libc::setsid();
@@ -618,7 +618,7 @@ fn attach(socket: &str, argv: &[String]) -> std::io::Result<()> {
         .spawn()
         .map_err(|e| std::io::Error::new(e.kind(), format!("spawn {:?}: {e}", argv[0])))?;
     println!(
-        "[veil-host] attached {argv:?} (pid {}) → {socket}",
+        "[theia-host] attached {argv:?} (pid {}) → {socket}",
         child.id()
     );
     Ok(())
@@ -632,7 +632,7 @@ fn publish_layout(
     output: &dyn crate::output::OutputBackend,
     host: &Host,
     geom: &InputGeometry,
-    displays: &std::collections::BTreeMap<String, veil_config::DisplayConfig>,
+    displays: &std::collections::BTreeMap<String, theia_config::DisplayConfig>,
 ) -> (u32, u32) {
     let n = output.monitor_count();
     let sizes: Vec<(u32, u32)> = (0..n).map(|i| output.get_size(i)).collect();
@@ -642,7 +642,7 @@ fn publish_layout(
     let names: Vec<String> = heads.iter().map(|h| h.name.clone()).collect();
     let arranged = crate::arrange::arrange(&names, &sizes, displays);
     if let Some(w) = &arranged.warning {
-        eprintln!("[veil-host] {w}");
+        eprintln!("[theia-host] {w}");
     }
     let rects: Vec<crate::layout::Rect> = arranged
         .positions
@@ -685,7 +685,7 @@ fn apply_mode_plan(
     let (changes, warnings) =
         crate::output::modes::mode_changes(&heads, &plan.displays, &plan.exact_modes);
     for w in warnings {
-        eprintln!("[veil-host] {w}");
+        eprintln!("[theia-host] {w}");
     }
     for (monitor, mode) in changes {
         let m = &heads[monitor].modes[mode];
@@ -697,8 +697,8 @@ fn apply_mode_plan(
             m.refresh_mhz as f64 / 1000.0
         );
         match output.set_mode(monitor, mode) {
-            Ok(()) => eprintln!("[veil-host] display mode: {what}"),
-            Err(e) => eprintln!("[veil-host] display mode {what} failed: {e}"),
+            Ok(()) => eprintln!("[theia-host] display mode: {what}"),
+            Err(e) => eprintln!("[theia-host] display mode {what} failed: {e}"),
         }
     }
 }
@@ -714,11 +714,11 @@ fn term_pixel_size() -> Option<(u32, u32)> {
 }
 
 fn config_path() -> Option<std::path::PathBuf> {
-    veil_config::config_path()
+    theia_config::config_path()
 }
 
-fn load_veil_config() -> veil_config::VeilConfig {
-    veil_config::load_user_config()
+fn load_theia_config() -> theia_config::TheiaConfig {
+    theia_config::load_user_config()
 }
 
 // ─── list-modes ───────────────────────────────────────────────────────────────
@@ -797,27 +797,27 @@ fn cmd_probe() -> std::io::Result<()> {
     let cfg_path = config_path();
     let vcfg = cfg_path
         .as_ref()
-        .map(|p| veil_config::load(p))
+        .map(|p| theia_config::load(p))
         .unwrap_or_default();
 
     let detected = detect_quality();
     let ssh_mode = std::env::var("SSH_CLIENT").is_ok() || std::env::var("SSH_TTY").is_ok();
     let compositor_mode = wayland != "unset" || display != "unset";
 
-    // Mirrors `output::detect`'s actual precedence — VEIL_OUTPUT > nested
+    // Mirrors `output::detect`'s actual precedence — THEIA_OUTPUT > nested
     // compositor check > config.toml `output` pref > SSH session > try DRM.
     // Keep this in sync with that function; probe is only useful if it tells
     // you the truth about what `run` will actually pick.
-    let veil_output_env = std::env::var("VEIL_OUTPUT").ok();
-    let predicted_backend: &str = match veil_output_env.as_deref() {
-        Some("drm" | "kms") => "DRM/KMS (VEIL_OUTPUT forces it)",
-        Some("terminal" | "term") => "terminal (VEIL_OUTPUT forces it)",
+    let theia_output_env = std::env::var("THEIA_OUTPUT").ok();
+    let predicted_backend: &str = match theia_output_env.as_deref() {
+        Some("drm" | "kms") => "DRM/KMS (THEIA_OUTPUT forces it)",
+        Some("terminal" | "term") => "terminal (THEIA_OUTPUT forces it)",
         _ if compositor_mode => "terminal (nested compositor detected)",
         _ => match vcfg.output {
-            veil_config::OutputPref::Terminal => "terminal (config.toml output=terminal)",
-            veil_config::OutputPref::Drm => "DRM/KMS (config.toml output=drm, forced)",
-            veil_config::OutputPref::Auto if ssh_mode => "terminal (SSH session)",
-            veil_config::OutputPref::Auto => "DRM/KMS (if available), else terminal",
+            theia_config::OutputPref::Terminal => "terminal (config.toml output=terminal)",
+            theia_config::OutputPref::Drm => "DRM/KMS (config.toml output=drm, forced)",
+            theia_config::OutputPref::Auto if ssh_mode => "terminal (SSH session)",
+            theia_config::OutputPref::Auto => "DRM/KMS (if available), else terminal",
         },
     };
 
@@ -858,7 +858,7 @@ fn cmd_probe() -> std::io::Result<()> {
         }
     );
     println!("output backend  : {predicted_backend}");
-    println!("socket (default): wayland-veil-0");
+    println!("socket (default): wayland-theia-0");
     Ok(())
 }
 
@@ -867,17 +867,17 @@ fn cmd_probe() -> std::io::Result<()> {
 /// found this way; `kill` its pid directly.
 fn cmd_stop() -> std::io::Result<()> {
     let Some(info) = crate::lockfile::read_live() else {
-        eprintln!("[veil-host] no running instance found (checked the lock file)");
+        eprintln!("[theia-host] no running instance found (checked the lock file)");
         std::process::exit(1);
     };
 
     eprintln!(
-        "[veil-host] stopping pid {} (socket {:?})...",
+        "[theia-host] stopping pid {} (socket {:?})...",
         info.pid, info.socket_name
     );
     if unsafe { libc::kill(info.pid, libc::SIGTERM) } != 0 {
         let e = std::io::Error::last_os_error();
-        eprintln!("[veil-host] failed to signal pid {}: {e}", info.pid);
+        eprintln!("[theia-host] failed to signal pid {}: {e}", info.pid);
         std::process::exit(1);
     }
 
@@ -886,12 +886,12 @@ fn cmd_stop() -> std::io::Result<()> {
     // Give it a couple seconds before reporting it as still running.
     for _ in 0..20 {
         if unsafe { libc::kill(info.pid, 0) } != 0 {
-            eprintln!("[veil-host] stopped");
+            eprintln!("[theia-host] stopped");
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    eprintln!("[veil-host] pid {} still alive after 2s — send SIGKILL yourself if it's wedged: kill -9 {}", info.pid, info.pid);
+    eprintln!("[theia-host] pid {} still alive after 2s — send SIGKILL yourself if it's wedged: kill -9 {}", info.pid, info.pid);
     std::process::exit(1);
 }
 
@@ -942,13 +942,13 @@ fn init_debug_log() -> std::io::Result<()> {
         }
     }
     std::mem::forget(f);
-    eprintln!("\n[veil-host] ── debug log opened ── ({})", path.display());
+    eprintln!("\n[theia-host] ── debug log opened ── ({})", path.display());
     Ok(())
 }
 
-/// Point stderr at `$XDG_STATE_HOME/veil/veil-host.log` (default
-/// `~/.local/state/veil/`), keeping the previous run as `.log.1`, and turn on
-/// libseat's own diagnostics unless `VEIL_LOG` says otherwise. The seat/DRM
+/// Point stderr at `$XDG_STATE_HOME/theia/theia-host.log` (default
+/// `~/.local/state/theia/`), keeping the previous run as `.log.1`, and turn on
+/// libseat's own diagnostics unless `THEIA_LOG` says otherwise. The seat/DRM
 /// handshake is where a login-manager launch dies, and its reason is only
 /// ever reported through that log.
 fn redirect_stderr_to_session_log() {
@@ -963,12 +963,12 @@ fn redirect_stderr_to_session_log() {
     else {
         return;
     };
-    let dir = base.join("veil");
+    let dir = base.join("theia");
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let path = dir.join("veil-host.log");
-    let _ = std::fs::rename(&path, dir.join("veil-host.log.1"));
+    let path = dir.join("theia-host.log");
+    let _ = std::fs::rename(&path, dir.join("theia-host.log.1"));
     let Ok(file) = std::fs::OpenOptions::new()
         .create(true)
         .write(true)
@@ -978,9 +978,9 @@ fn redirect_stderr_to_session_log() {
     else {
         return;
     };
-    eprintln!("[veil-host] session log: {}", path.display());
-    if std::env::var_os("VEIL_LOG").is_none() {
-        std::env::set_var("VEIL_LOG", "warn,libseat=debug");
+    eprintln!("[theia-host] session log: {}", path.display());
+    if std::env::var_os("THEIA_LOG").is_none() {
+        std::env::set_var("THEIA_LOG", "warn,libseat=debug");
     }
     // `file` closes its own fd on drop; fd 2 stays pointing at the log.
     unsafe {
@@ -993,7 +993,7 @@ fn init_tracing(debug: bool) {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
         let filter =
-            std::env::var("VEIL_LOG")
+            std::env::var("THEIA_LOG")
                 .ok()
                 .or_else(|| if debug { Some("debug".into()) } else { None });
         if let Some(f) = filter {

@@ -17,7 +17,7 @@ impl CompositorHandler for State {
         if let Some(d) = client.get_data::<XWaylandClientData>() {
             return &d.compositor_state;
         }
-        eprintln!("[veil-host] unknown client type — disconnecting");
+        eprintln!("[theia-host] unknown client type — disconnecting");
         static FALLBACK: std::sync::OnceLock<CompositorClientState> = std::sync::OnceLock::new();
         FALLBACK.get_or_init(CompositorClientState::default)
     }
@@ -574,11 +574,11 @@ impl XdgShellHandler for State {
     fn grab(&mut self, surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {
         // H9: record the grab so a press outside the popup's client can send
         // `popup_done` (see `dismiss_popup_grabs_on_press`). Smithay's own
-        // PopupPointerGrab/PopupKeyboardGrab are deliberately not used: Veil
+        // PopupPointerGrab/PopupKeyboardGrab are deliberately not used: Theia
         // routes input through its own hit-testing and a plain `ptr.button`,
         // and those grabs would fight it. Keyboard focus stays on the parent
         // toplevel, which both Qt and GTK handle for menu navigation. The
-        // seat/serial aren't validated — Veil has a single seat.
+        // seat/serial aren't validated — Theia has a single seat.
         self.popup_grabs
             .retain(smithay::wayland::shell::xdg::PopupSurface::alive);
         self.popup_grabs.push(surface);

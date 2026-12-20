@@ -4,8 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Metrics, Theme, Widget};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatteryInfo {

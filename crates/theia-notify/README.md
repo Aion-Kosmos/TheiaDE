@@ -1,7 +1,7 @@
-# veil-notify
+# theia-notify
 
-The Veil notification service (phase 4 of the Veil Shell Architecture).
-Scope and decisions live in `Veil_Shell.md`, section 11, Phase 4.
+The Theia notification service (phase 4 of the Theia Shell Architecture).
+Scope and decisions live in `Theia_Shell.md`, section 11, Phase 4.
 
 ## State: step 5 of 7 (toasts work end to end)
 
@@ -10,16 +10,16 @@ Scope and decisions live in `Veil_Shell.md`, section 11, Phase 4.
 | 1 | `text`, `markup`, `model`, `store`, `rate` | done |
 | 2 | `timers` (expiry state machine), `layout` (toast stack geometry) | done |
 | 3 | `dbus` (zbus 6 service, signals, name queueing), `ids` | done |
-| 4 | `ipc` client, host relay (`veil-host`), bell fix (`veil-bar`), shared payloads (`veil-ipc`) | done, 79 tests here |
-| 5 | toasts: `engine`, `toast`, `wrap`, `layout`, `waker`, `app`; `veil shell notify` entry | done, 118 tests here + 3 end-to-end |
+| 4 | `ipc` client, host relay (`theia-host`), bell fix (`theia-bar`), shared payloads (`theia-ipc`) | done, 79 tests here |
+| 5 | toasts: `engine`, `toast`, `wrap`, `layout`, `waker`, `app`; `theia shell notify` entry | done, 118 tests here + 3 end-to-end |
 | 6 | history panel | next |
 | 7 | supervisor registration (`shell.notify` config key), `notify.*` config keys | |
 
 No Wayland yet. Everything except `dbus` is deterministic and takes the clock as
-an argument. `dbus` runs one worker thread (`veil-notify-dbus`) and talks to the
+an argument. `dbus` runs one worker thread (`theia-notify-dbus`) and talks to the
 main loop only through channels. Try it without any UI:
 
-    cargo run -p veil-notify --example headless
+    cargo run -p theia-notify --example headless
     notify-send -A yes=Yes --wait "hi"        # prints: yes
 
 ## Invariants (do not break)
@@ -36,7 +36,7 @@ main loop only through channels. Try it without any UI:
   `ids::IdGen` (atomic, shared with the D-Bus thread, which must return an id
   synchronously); the main loop saves `IdGen::peek()` with the history and
   `store::Loaded::next_id` is lifted above the highest stored id on load.
-- **History file**: `$XDG_RUNTIME_DIR/veil/notify-history.json`, 0600, directory
+- **History file**: `$XDG_RUNTIME_DIR/theia/notify-history.json`, 0600, directory
   0700, written by temp file plus rename. Loading never fails: a missing,
   foreign-owned, oversized, corrupt or wrong-version file is an empty store.
   Images are not persisted. Restored entries are history only, never re-toasted.
@@ -68,7 +68,7 @@ main loop only through channels. Try it without any UI:
 - **One layer surface per toast**, each its own Wayland connection, anchored
   top-right with its stack position as the top margin. Gaps are real gaps, so
   clicks fall through with no input-region tricks (the host's handling of input
-  regions is an open question, see the ignored test in `crates/veil/tests/layer_shell.rs`).
+  regions is an open question, see the ignored test in `crates/theia/tests/layer_shell.rs`).
   `margin_top` is only the visual gap: the host already places a zero-zone
   overlay below the bar's exclusive zone (measured, same file). The first toast
   is always shown; later ones only while the stack stays under `max_height`.
@@ -91,8 +91,8 @@ rate limit 20 per 10 s per app, default timeout 5 s (clamped 0.5 s to 1 h),
 ## Known limits
 
 - We do not emit the optional `ActivationToken` signal (spec 1.3).
-- Two zbus builds exist in the workspace: 6.x here and in `veil-bar`, 5.19 pulled
-  in by Slint (velogin). Harmless, costs compile time only.
+- Two zbus builds exist in the workspace: 6.x here and in `theia-bar`, 5.19 pulled
+  in by Slint (cerberus). Harmless, costs compile time only.
 - `x<y and z>w` reads as a tag and loses `<y and z>`. Ambiguous input; the
   alternative is rendering real tags as text, which is worse.
 - `<br>` is accepted as a newline though the spec does not list it; apps send it.
@@ -112,5 +112,5 @@ rate limit 20 per 10 s per app, default timeout 5 s (clamped 0.5 s to 1 h),
 
 ## Test
 
-    cargo test -p veil-notify
-    cargo clippy -p veil-notify --all-targets -- -D warnings
+    cargo test -p theia-notify
+    cargo clippy -p theia-notify --all-targets -- -D warnings

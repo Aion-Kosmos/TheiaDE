@@ -13,13 +13,13 @@ pub(super) fn focused_title(state: &State) -> String {
     .unwrap_or_default()
 }
 
-/// Run one `veil ctl` / shell-component command.
+/// Run one `theia ctl` / shell-component command.
 pub(super) fn ipc_command(
     state: &mut State,
     cmd: &str,
     args: &serde_json::Value,
 ) -> Result<Option<serde_json::Value>, String> {
-    use veil_ipc::commands as c;
+    use theia_ipc::commands as c;
     let str_arg = |key: &str| args.get(key).and_then(|v| v.as_str());
     match cmd {
         c::CONFIG_RELOAD => {
@@ -33,11 +33,11 @@ pub(super) fn ipc_command(
             // also refreshes `config_mtime`, so the 1 s poll does not fire a
             // second, announced reload for our own write.
             let edits = crate::config_set::edits_from_args(args)?;
-            let report = veil_config::writer::apply(&edits).map_err(|e| e.to_string())?;
+            let report = theia_config::writer::apply(&edits).map_err(|e| e.to_string())?;
             reload_config_with(state, false);
             Ok(Some(serde_json::json!({
                 "path": report.path.display().to_string(),
-                // Set when Veil is reading some other file (a ./config.toml
+                // Set when Theia is reading some other file (a ./config.toml
                 // in the working directory wins), so the change won't show.
                 "shadowed_by": report.shadowed_by.map(|p| p.display().to_string()),
             })))
@@ -49,7 +49,7 @@ pub(super) fn ipc_command(
                 .ok_or("workspace.switch needs {\"n\": 1..9}")?;
             dispatch_action(
                 state,
-                veil_config::Action::SwitchWorkspace(n.min(255) as u8),
+                theia_config::Action::SwitchWorkspace(n.min(255) as u8),
             );
             Ok(None)
         }
@@ -173,10 +173,10 @@ pub(super) fn ipc_command(
             let fit = state
                 .wallpaper
                 .config()
-                .map_or(veil_config::WallpaperFit::Fill, |c| c.fit);
+                .map_or(theia_config::WallpaperFit::Fill, |c| c.fit);
             set_wallpaper_config(
                 state,
-                Some(veil_config::WallpaperConfig {
+                Some(theia_config::WallpaperConfig {
                     paths: vec![path],
                     interval_secs: 0,
                     shuffle: false,
@@ -194,7 +194,7 @@ pub(super) fn ipc_command(
         ))),
         // Focused window's rectangle in global pixels (layout rects are
         // monitor-local, so add the monitor's origin). Used by
-        // `veil shell screenshot window`.
+        // `theia shell screenshot window`.
         "window.focused" => {
             let surface = state
                 .keyboard
@@ -227,7 +227,7 @@ pub(super) fn ipc_command(
 /// Drive IPC and the supervisor once. Called every tick; returns true when
 /// anything happened (so the tick doesn't back off).
 pub(super) fn ipc_pump(state: &mut State) -> bool {
-    use veil_ipc::{topics, ClientMessage, ServerMessage};
+    use theia_ipc::{topics, ClientMessage, ServerMessage};
     let now = Instant::now();
     let mut busy = false;
 
@@ -259,7 +259,7 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
         }
     }
 
-    // PolicyKit authentication agent (veil-polkit): persistent supervisor child.
+    // PolicyKit authentication agent (theia-polkit): persistent supervisor child.
     if state.shell_ready && state.polkit_cfg.shell && !state.polkit_started {
         state.polkit_started = true;
         if let Err(e) = state.supervisor.start_component("polkit", now) {
@@ -267,12 +267,12 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
         }
     }
 
-    // `veil-host start`: the launcher component, or the built-in one when the
+    // `theia-host start`: the launcher component, or the built-in one when the
     // component cannot start.
     if state.shell_ready && state.launcher_on_ready {
         state.launcher_on_ready = false;
         if !state.components.launch {
-            // turned off: `veil-host start` opens no launcher
+            // turned off: `theia-host start` opens no launcher
         } else if state.supervisor.toggle_component("launch", now).is_err() {
             state.launcher = Some(Launcher::new());
             mark_dirty_full(state);
@@ -291,7 +291,7 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
                 state.ipc_last_ws = None;
                 state.ipc_last_focus = None;
             }
-            // Heartbeat direction is client -> server (see veil-bar).
+            // Heartbeat direction is client -> server (see theia-bar).
             ClientMessage::Ping => {
                 if let Some(name) = state.ipc.client_name(cid) {
                     state.supervisor.on_pong(&name, now);
@@ -299,7 +299,7 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
             }
             _ => {}
         }
-        if matches!(msg, ClientMessage::Subscribe { ref topics } if topics.iter().any(|t| t == veil_ipc::topics::VOLUME))
+        if matches!(msg, ClientMessage::Subscribe { ref topics } if topics.iter().any(|t| t == theia_ipc::topics::VOLUME))
         {
             state.media.send(crate::media::MediaCmd::VolumeQuery);
         }
@@ -337,7 +337,7 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
     }
     // One OSD notice per component that gave up (crash loop).
     for name in state.supervisor.take_failed() {
-        tracing::error!("shell: {name} is crash-looping; not restarting (veil ctl restart {name})");
+        tracing::error!("shell: {name} is crash-looping; not restarting (theia ctl restart {name})");
         state.show_osd(
             "SHELL",
             format!("{} KEEPS CRASHING", name.to_uppercase()),
@@ -397,7 +397,7 @@ pub(super) fn ipc_pump(state: &mut State) -> bool {
 
     // Events, only on change. Each monitor has its own workspaces, so the
     // payload carries one (active, occupied) entry per monitor, in monitor
-    // order; the bar picks its own by output name (`veil-host-<n>`).
+    // order; the bar picks its own by output name (`theia-host-<n>`).
     let monitors: Vec<serde_json::Value> = (0..state.monitors.len())
         .map(|mon| {
             let mut occupied: Vec<usize> = state

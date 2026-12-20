@@ -133,7 +133,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("veil-lock-avatar-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("theia-lock-avatar-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -142,7 +142,7 @@ mod tests {
         RgbaImage::from_pixel(w, h, px).save(path).unwrap();
     }
 
-    /// Run by hand: `cargo test -p veil-lock real_accounts -- --ignored --nocapture`.
+    /// Run by hand: `cargo test -p theia-lock real_accounts -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the system bus and accounts-daemon"]
     fn real_accountsservice_lookup_finds_this_users_picture() {

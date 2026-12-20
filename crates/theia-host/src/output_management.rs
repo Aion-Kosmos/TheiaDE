@@ -42,7 +42,7 @@ use wayland_server::{
 
 use crate::output::DisplayPlan;
 use crate::server::State;
-use veil_config::DisplayConfig;
+use theia_config::DisplayConfig;
 
 /// How long an `apply` waits for the output thread before it is `failed`.
 pub const APPLY_TIMEOUT: Duration = Duration::from_secs(4);
@@ -417,7 +417,7 @@ impl OutputManagement {
             .is_some_and(|p| Instant::now() >= p.deadline || !p.config.is_alive())
         {
             if let Some(p) = self.pending.take() {
-                eprintln!("[veil-host] output-management: the requested configuration did not take effect");
+                eprintln!("[theia-host] output-management: the requested configuration did not take effect");
                 p.config.failed();
             }
         }
@@ -564,7 +564,7 @@ impl Dispatch<ZwlrOutputConfigurationV1, ConfigData, State> for State {
                 let testing = matches!(request, zwlr_output_configuration_v1::Request::Test);
                 match target {
                     Err(why) => {
-                        eprintln!("[veil-host] output-management: refused: {why}");
+                        eprintln!("[theia-host] output-management: refused: {why}");
                         config.failed();
                     }
                     Ok(_) if testing => config.succeeded(),

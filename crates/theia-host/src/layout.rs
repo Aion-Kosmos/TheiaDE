@@ -1,6 +1,6 @@
 //! Dwindle tiling layout — Combo 3.
 //!
-//! veil-host tiles up to four toplevels. The window *order* is owned by
+//! theia-host tiles up to four toplevels. The window *order* is owned by
 //! `State.toplevels`; this module owns only what can't be derived from that
 //! list — which window has focus, and whether the primary split is flipped —
 //! plus the pure geometry that turns `(count, width, height)` into rects.
@@ -146,12 +146,12 @@ pub enum LayoutMode {
     Monocle,
 }
 
-impl From<veil_config::DefaultLayout> for LayoutMode {
-    fn from(d: veil_config::DefaultLayout) -> Self {
+impl From<theia_config::DefaultLayout> for LayoutMode {
+    fn from(d: theia_config::DefaultLayout) -> Self {
         match d {
-            veil_config::DefaultLayout::Dwindle => LayoutMode::Dwindle,
-            veil_config::DefaultLayout::Scroller => LayoutMode::Scroll,
-            veil_config::DefaultLayout::Monocle => LayoutMode::Monocle,
+            theia_config::DefaultLayout::Dwindle => LayoutMode::Dwindle,
+            theia_config::DefaultLayout::Scroller => LayoutMode::Scroll,
+            theia_config::DefaultLayout::Monocle => LayoutMode::Monocle,
         }
     }
 }

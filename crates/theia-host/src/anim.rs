@@ -10,7 +10,7 @@
 //! tick loop can stay at `fast` rate while animations run, then back off
 //! when everything settles.
 //!
-//! The easing function (`ease_out`) is re-exported from `veil-palette` so
+//! The easing function (`ease_out`) is re-exported from `theia-palette` so
 //! the full codebase uses the same curve everywhere.
 //!
 //! # Naming conventions used in this file
@@ -19,7 +19,7 @@
 //! - `prop` / `AnimProp` — an animated property holding typed start/end.
 //! - `busy` — boolean: "animation is in flight, please keep the tick fast."
 
-pub use veil_palette::ease_out;
+pub use theia_palette::ease_out;
 
 use std::time::{Duration, Instant};
 
@@ -113,7 +113,7 @@ impl Lerp for [u8; 4] {
 ///
 /// # Example
 /// ```
-/// use veil_host::anim::{AnimProp, FADE_MS};
+/// use theia_host::anim::{AnimProp, FADE_MS};
 /// use std::time::{Duration, Instant};
 ///
 /// let mut alpha: AnimProp<f32> = AnimProp::immediate(1.0);
@@ -811,7 +811,7 @@ mod tests {
         assert!(!anim_busy([false, false, false]));
     }
 
-    // ── Easing (re-exported from veil-palette) ───────────────────────────────
+    // ── Easing (re-exported from theia-palette) ───────────────────────────────
 
     #[test]
     fn ease_out_endpoints() {

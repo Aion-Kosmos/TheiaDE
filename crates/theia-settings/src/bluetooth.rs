@@ -321,7 +321,7 @@ pub fn spawn_worker() -> (BtJobs, Receiver<BtDone>) {
     let (job_tx, job_rx) = mpsc::channel::<BtJob>();
     let (done_tx, done_rx) = mpsc::channel::<BtDone>();
     let _ = std::thread::Builder::new()
-        .name("veil-settings-bluetooth".into())
+        .name("theia-settings-bluetooth".into())
         .spawn(move || {
             while let Ok(job) = job_rx.recv() {
                 let (ok_msg, result) = match job {

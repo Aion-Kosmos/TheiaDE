@@ -8,7 +8,7 @@ pub fn reload_config(state: &mut State) {
 
 /// The XKB names Smithay wants, from `[keyboard]`. Empty strings leave the
 /// choice to xkbcommon (its `XKB_DEFAULT_*` env vars, else US).
-pub(super) fn xkb_config(cfg: &veil_config::KeyboardConfig) -> XkbConfig<'_> {
+pub(super) fn xkb_config(cfg: &theia_config::KeyboardConfig) -> XkbConfig<'_> {
     XkbConfig {
         layout: &cfg.layout,
         variant: &cfg.variant,
@@ -25,7 +25,7 @@ pub(super) fn apply_components(state: &mut State) {
     // The bare build has no components to run: the supervisor refuses all of
     // them, so the configured launcher and power-menu keys fall back to the
     // compositor's own overlays instead of trying to spawn a missing shell.
-    let bare = veil_config::is_bare();
+    let bare = theia_config::is_bare();
     for (name, on) in [
         ("launch", c.launch),
         ("power", c.power),
@@ -43,7 +43,7 @@ pub(super) fn apply_components(state: &mut State) {
     mark_dirty_full(state);
 }
 
-pub(super) fn apply_keyboard_config(state: &mut State, new: &veil_config::KeyboardConfig) {
+pub(super) fn apply_keyboard_config(state: &mut State, new: &theia_config::KeyboardConfig) {
     if state.keyboard_cfg == *new {
         return;
     }
@@ -51,7 +51,7 @@ pub(super) fn apply_keyboard_config(state: &mut State, new: &veil_config::Keyboa
     if (&old.layout, &old.variant, &old.options) != (&new.layout, &new.variant, &new.options) {
         let keyboard = state.keyboard.clone();
         if let Err(e) = keyboard.set_xkb_config(state, xkb_config(new)) {
-            eprintln!("[veil-host] [keyboard] layout rejected ({e}); keeping the current keymap");
+            eprintln!("[theia-host] [keyboard] layout rejected ({e}); keeping the current keymap");
             state.show_osd(
                 "KEYBOARD",
                 "Layout not found; kept the old one",
@@ -76,7 +76,7 @@ pub(super) fn toast_config_warnings(state: &mut State, path: &std::path::Path) -
     let Ok(src) = std::fs::read_to_string(path) else {
         return false;
     };
-    let warnings = veil_config::lint_source(&src);
+    let warnings = theia_config::lint_source(&src);
     let Some(first) = warnings.first() else {
         return false;
     };
@@ -98,7 +98,7 @@ pub(super) fn toast_config_warnings(state: &mut State, path: &std::path::Path) -
 
 /// At session start: toast whatever is wrong with the config as it loaded.
 pub(super) fn announce_startup_config_warnings(state: &mut State) {
-    if let Some(p) = veil_config::config_path() {
+    if let Some(p) = theia_config::config_path() {
         toast_config_warnings(state, &p);
     }
 }
@@ -106,9 +106,9 @@ pub(super) fn announce_startup_config_warnings(state: &mut State) {
 /// `announce = false` skips the "CONFIG RELOADED" toast. The settings app's
 /// writes use it: a toast per slider move would be noise. Errors always show.
 pub fn reload_config_with(state: &mut State, announce: bool) {
-    let path = veil_config::config_path();
+    let path = theia_config::config_path();
     let new_cfg = match path.as_ref() {
-        Some(p) => match veil_config::try_load(p) {
+        Some(p) => match theia_config::try_load(p) {
             Ok(cfg) => cfg,
             Err(e) => {
                 let short_err = e.lines().next().unwrap_or("Syntax error").to_string();
@@ -117,7 +117,7 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
                 return;
             }
         },
-        None => veil_config::VeilConfig::default(),
+        None => theia_config::TheiaConfig::default(),
     };
 
     state.config_mtime = path
@@ -237,7 +237,7 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
                 );
             }
         }
-        eprintln!("[veil-host] reloaded config from {}", p.display());
+        eprintln!("[theia-host] reloaded config from {}", p.display());
     } else {
         if announce {
             state.show_osd(
@@ -247,7 +247,7 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
                 Duration::from_secs(2),
             );
         }
-        eprintln!("[veil-host] reloaded default config (no config.toml found)");
+        eprintln!("[theia-host] reloaded default config (no config.toml found)");
     }
     mark_dirty_full(state);
 }

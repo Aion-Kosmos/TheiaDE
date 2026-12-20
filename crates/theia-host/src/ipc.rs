@@ -1,4 +1,4 @@
-//! Veil IPC Server: Unix socket listener, client supervision, SO_PEERCRED validation,
+//! Theia IPC Server: Unix socket listener, client supervision, SO_PEERCRED validation,
 //! subscription event broadcasting, and command dispatch.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -9,7 +9,7 @@ use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 
-use veil_ipc::{
+use theia_ipc::{
     ClientMessage, FrameBuffer, IpcError, ServerMessage, MAX_SUBSCRIBER_QUEUE, PROTOCOL_VERSION,
 };
 
@@ -36,7 +36,7 @@ pub struct IpcServer {
 
 impl IpcServer {
     pub fn new() -> Self {
-        Self::with_path(veil_ipc::socket_path())
+        Self::with_path(theia_ipc::socket_path())
     }
 
     pub fn with_path(path: PathBuf) -> Self {
@@ -66,7 +66,7 @@ impl IpcServer {
             let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
         }
 
-        // Clean up a stale socket, but never steal a live one: a second veil
+        // Clean up a stale socket, but never steal a live one: a second theia
         // (e.g. a nested test run inside a real session) must not take the IPC
         // socket away from the session that owns it.
         if self.socket_path.exists() {
@@ -74,7 +74,7 @@ impl IpcServer {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::AddrInUse,
                     format!(
-                        "{} is owned by another running veil",
+                        "{} is owned by another running theia",
                         self.socket_path.display()
                     ),
                 ));
@@ -246,7 +246,7 @@ impl IpcServer {
 
     /// Send a ServerMessage to a specific client.
     pub fn send_to(&mut self, client_id: usize, msg: &ServerMessage) -> Result<(), IpcError> {
-        let bytes = veil_ipc::encode(msg)?;
+        let bytes = theia_ipc::encode(msg)?;
         if let Some(client) = self.clients.get_mut(&client_id) {
             if client.outgoing.len() + bytes.len() > MAX_SUBSCRIBER_QUEUE {
                 self.clients.remove(&client_id);
@@ -271,7 +271,7 @@ impl IpcServer {
             topic: topic.to_string(),
             data,
         };
-        let bytes = match veil_ipc::encode(&event) {
+        let bytes = match theia_ipc::encode(&event) {
             Ok(b) => b,
             Err(e) => {
                 tracing::error!("Failed to encode broadcast event: {e}");
@@ -300,14 +300,14 @@ impl IpcServer {
 
     /// The notification commands. `notifications.set` (from `notify`) is cached
     /// and rebroadcast as the `notifications` event; `notify.dnd` and
-    /// `notify.panel` (from keybinds, `veil ctl`, the bar) go to `notify` as a
+    /// `notify.panel` (from keybinds, `theia ctl`, the bar) go to `notify` as a
     /// `notify.control` event. `None` when `cmd` is not one of them.
     pub fn notify_command(
         &mut self,
         cmd: &str,
         args: &serde_json::Value,
     ) -> Option<Result<Option<serde_json::Value>, String>> {
-        use veil_ipc::{
+        use theia_ipc::{
             commands as c,
             notify::{Control, NotificationsState},
             topics,
@@ -369,7 +369,7 @@ impl IpcServer {
             }
             ClientMessage::Subscribe { topics } => {
                 let wants_notifications =
-                    topics.iter().any(|t| t == veil_ipc::topics::NOTIFICATIONS);
+                    topics.iter().any(|t| t == theia_ipc::topics::NOTIFICATIONS);
                 if let Some(client) = self.clients.get_mut(&client_id) {
                     for t in topics {
                         client.subscriptions.insert(t);
@@ -378,7 +378,7 @@ impl IpcServer {
                 if wants_notifications {
                     if let Some(data) = self.notifications.clone() {
                         let event = ServerMessage::Event {
-                            topic: veil_ipc::topics::NOTIFICATIONS.into(),
+                            topic: theia_ipc::topics::NOTIFICATIONS.into(),
                             data,
                         };
                         let _ = self.send_to(client_id, &event);
@@ -404,7 +404,7 @@ impl Default for IpcServer {
 impl Drop for IpcServer {
     fn drop(&mut self) {
         // Only unlink a socket we actually bound; after a failed bind the
-        // path belongs to another running veil.
+        // path belongs to another running theia.
         if self.listener.is_some() && self.socket_path.exists() {
             let _ = fs::remove_file(&self.socket_path);
         }
@@ -441,7 +441,7 @@ mod tests {
             name: "test-client".into(),
         };
         client
-            .write_all(&veil_ipc::encode(&hello).unwrap())
+            .write_all(&theia_ipc::encode(&hello).unwrap())
             .unwrap();
 
         let msgs = server.poll_incoming();
@@ -629,8 +629,8 @@ mod tests {
     #[test]
     fn real_notify_client_and_real_server_agree() {
         use std::time::{Duration, Instant};
-        use veil_ipc::notify::{Control, DndMode, NotificationsState};
-        use veil_notify::ipc::{Incoming, Ipc, IpcConfig};
+        use theia_ipc::notify::{Control, DndMode, NotificationsState};
+        use theia_notify::ipc::{Incoming, Ipc, IpcConfig};
 
         let dir = tempdir().unwrap();
         let (mut server, path) = server_at(&dir);
@@ -702,7 +702,7 @@ mod tests {
             )]
         );
 
-        // `veil ctl notify.dnd` (no arguments) reaches notify as a toggle.
+        // `theia ctl notify.dnd` (no arguments) reaches notify as a toggle.
         server
             .notify_command("notify.dnd", &serde_json::Value::Null)
             .unwrap()

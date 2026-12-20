@@ -7,9 +7,9 @@
 
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
-use veil_ipc::WeatherSettings;
-use veil_text::TextSystem;
-use veil_ui::{Metrics, Theme, Widget};
+use theia_ipc::WeatherSettings;
+use theia_text::TextSystem;
+use theia_ui::{Metrics, Theme, Widget};
 
 use crate::poll::{Poller, Seen};
 use crate::util::label;

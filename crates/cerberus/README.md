@@ -1,4 +1,4 @@
-# Abyss (Velogin)
+# Abyss (Cerberus)
 
 **Graphical TTY Login Manager for the Void Ecosystem**
 
@@ -8,9 +8,9 @@ Abyss is a modern, minimal login manager built with Slint UI that runs on bare T
 
 - **Graphical UI on TTY** — Runs on bare metal (DRM/KMS), no parent compositor needed
 - **PAM Authentication** — Full two-stage PAM flow, keyring support, account lockout respect
-- **Session Selection** — Choose between VoidWM (Veil), shell, or custom sessions
+- **Session Selection** — Choose between VoidWM (Theia), shell, or custom sessions
 - **Avatar Support** — Load user avatars from system (fallback to placeholder)
-- **Wallpaper Background** — Custom background image at `/etc/velogin/background.png`
+- **Wallpaper Background** — Custom background image at `/etc/cerberus/background.png`
 - **Login Cooldown** — Progressive backoff after failed attempts (security)
 - **Virtual Keyboard** — Onscreen keyboard support for touch/accessibility
 - **GPU Rendering** — Slint with GPU via EGL/GBM, fallback to software
@@ -18,17 +18,17 @@ Abyss is a modern, minimal login manager built with Slint UI that runs on bare T
 
 ## Install
 
-See main Void/Veil README for installation instructions.
+See main Void/Theia README for installation instructions.
 
 ## Configuration
 
 ### Background Image
 
-Place your background image at `/etc/velogin/background.png`:
+Place your background image at `/etc/cerberus/background.png`:
 
 ```bash
-sudo mkdir -p /etc/velogin
-sudo cp your-background.png /etc/velogin/background.png
+sudo mkdir -p /etc/cerberus
+sudo cp your-background.png /etc/cerberus/background.png
 ```
 
 Supported formats: PNG, JPEG. Recommended: 1920×1080 or higher.
@@ -37,7 +37,7 @@ Supported formats: PNG, JPEG. Recommended: 1920×1080 or higher.
 
 Sessions are detected from:
 - `/usr/share/xsessions/` — Desktop files (standard XDG format)
-- Hardcoded defaults: VoidWM (Veil), Bash shell
+- Hardcoded defaults: VoidWM (Theia), Bash shell
 
 To add a custom session, create `/usr/share/xsessions/mysession.desktop`:
 
@@ -75,8 +75,8 @@ Configure your system to launch Abyss on TTY1:
 # Disable getty on tty1
 sudo systemctl disable getty@tty1.service
 
-# Install velogin service
-sudo systemctl enable --now velogin.service
+# Install cerberus service
+sudo systemctl enable --now cerberus.service
 ```
 
 On next boot, you'll see Abyss instead of a text login prompt.
@@ -100,7 +100,7 @@ Launches Abyss on the current TTY.
 ## Architecture
 
 ```
-Abyss (velogin binary)
+Abyss (cerberus binary)
   ├─ Slint UI framework (graphical rendering)
   ├─ DRM/KMS backend (direct framebuffer on TTY)
   ├─ libseat session manager (VT switching, seat access)
@@ -138,8 +138,8 @@ Flow:
 
 **Fix:**
 1. Ctrl+C to return to Abyss
-2. Check if session path exists: `which veil-host`
-3. Verify permissions: `ls -la /usr/bin/veil-host`
+2. Check if session path exists: `which theia-host`
+3. Verify permissions: `ls -la /usr/bin/theia-host`
 4. Try Bash shell session instead
 
 ### "Authentication failed" loop
@@ -154,12 +154,12 @@ Flow:
 
 ### No background image showing
 
-**Cause:** `/etc/velogin/background.png` missing or invalid.
+**Cause:** `/etc/cerberus/background.png` missing or invalid.
 
 **Fix:**
-1. Verify file exists: `ls -la /etc/velogin/background.png`
-2. Check permissions: `sudo chmod 644 /etc/velogin/background.png`
-3. Verify format: `file /etc/velogin/background.png`
+1. Verify file exists: `ls -la /etc/cerberus/background.png`
+2. Check permissions: `sudo chmod 644 /etc/cerberus/background.png`
+3. Verify format: `file /etc/cerberus/background.png`
 4. If missing, Abyss will use solid background (fallback works fine)
 
 ### GPU rendering not working, falling back to software
@@ -186,14 +186,14 @@ Flow:
 Requires Rust 1.70+:
 
 ```bash
-git clone https://github.com/viewerofall/veil.git
-cd veil/veil-login
+git clone https://github.com/TheHolyVeil/veilTDC.git
+cd theia/cerberus
 
 cargo build --release
 
-sudo install -m755 target/release/velogin /usr/local/bin/velogin
-sudo install -m644 dist/velogin.service /etc/systemd/system/velogin.service
-sudo install -m644 dist/pam.d/velogin /etc/pam.d/velogin
+sudo install -m755 target/release/cerberus /usr/local/bin/cerberus
+sudo install -m644 dist/cerberus.service /etc/systemd/system/cerberus.service
+sudo install -m644 dist/pam.d/cerberus /etc/pam.d/cerberus
 ```
 
 ## Dependencies
@@ -215,11 +215,11 @@ sudo install -m644 dist/pam.d/velogin /etc/pam.d/velogin
 
 ## License
 
-Same as Veil/Void ecosystem (check main repo).
+Same as Theia/Void ecosystem (check main repo).
 
 ## Contributing
 
-Issues & PRs welcome: https://github.com/viewerofall/veil/issues
+Issues & PRs welcome: https://github.com/viewerofall/theia/issues
 
 ---
 

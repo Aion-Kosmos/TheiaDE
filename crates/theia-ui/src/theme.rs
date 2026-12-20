@@ -63,7 +63,7 @@ impl Theme {
     /// Build a theme from the shared palette tokens (what the compositor
     /// publishes). Keeps the string `tokens` field in step for code that
     /// still reads hex.
-    pub fn from_palette(p: &veil_palette::Tokens) -> Self {
+    pub fn from_palette(p: &theia_palette::Tokens) -> Self {
         let entries = p.hex_entries();
         let get = |name: &str| {
             entries

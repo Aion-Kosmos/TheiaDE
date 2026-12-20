@@ -1,6 +1,6 @@
-//! The Veil lock screen: an `ext-session-lock-v1` client (`veil shell lock`).
+//! The Theia lock screen: an `ext-session-lock-v1` client (`theia shell lock`).
 //!
-//! The compositor does the locking (see `veil-host`'s `session_lock`); this
+//! The compositor does the locking (see `theia-host`'s `session_lock`); this
 //! client shows the clock and password field, checks the password with PAM,
 //! and asks the compositor to unlock.
 
@@ -12,7 +12,7 @@ mod wayland;
 
 use screen::LockScreen;
 
-/// Entry point for `veil shell lock`.
+/// Entry point for `theia shell lock`.
 pub fn run_lock() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -21,7 +21,7 @@ pub fn run_lock() -> Result<(), Box<dyn std::error::Error>> {
 
     // The hello is what tells the supervisor this component is up, so it comes
     // first, and the stream stays open for as long as we run.
-    let link = veil_ui::link::connect("lock");
+    let link = theia_ui::link::connect("lock");
     let user = auth::current_user().ok_or("cannot tell which account to unlock")?;
     if auth::pam_service().is_none() {
         tracing::error!("lock: no PAM service found; the password will never be accepted");

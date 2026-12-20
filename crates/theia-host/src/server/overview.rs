@@ -187,7 +187,7 @@ fn choose(state: &mut State, idx: usize, sel: usize) {
     if ws != state.monitors[idx].active_workspace {
         // Same path as the workspace keybind: saves/restores per-workspace
         // layout state and runs the slide.
-        dispatch_action(state, veil_config::Action::SwitchWorkspace(ws + 1));
+        dispatch_action(state, theia_config::Action::SwitchWorkspace(ws + 1));
     }
     // Position of the window among its workspace's live windows.
     let pos = state
@@ -225,10 +225,10 @@ pub(super) fn handle_key(state: &mut State, mods: &ModifiersState, keysym: Keysy
     let (cols, _) = grid_dims(n);
     let sym = keysym.modified_sym().raw();
     let mod_held = match state.keybinds.mod_key {
-        veil_config::ModKey::Super => mods.logo,
-        veil_config::ModKey::Ctrl => mods.ctrl,
-        veil_config::ModKey::Alt => mods.alt,
-        veil_config::ModKey::Shift => mods.shift,
+        theia_config::ModKey::Super => mods.logo,
+        theia_config::ModKey::Ctrl => mods.ctrl,
+        theia_config::ModKey::Alt => mods.alt,
+        theia_config::ModKey::Shift => mods.shift,
     };
     let next = match sym {
         keysyms::KEY_Escape => return close(state, idx),
@@ -260,7 +260,7 @@ pub(super) fn draw(
     es: &[Entry],
     area: Rect,
     sel: usize,
-    theme: &veil_config::Theme,
+    theme: &theia_config::Theme,
     clip: Rect,
 ) {
     let full = Rect { x: 0, y: 0, w, h }.intersect(&clip.clamp_to(w, h));

@@ -215,7 +215,7 @@ pub struct Monitor {
     pub pointer_pos: (f64, f64),
     pub fullscreen: Option<WlSurface>,
     pub layout: Layout,
-    pub workspace_layouts: [Layout; veil_config::WORKSPACE_COUNT as usize],
+    pub workspace_layouts: [Layout; theia_config::WORKSPACE_COUNT as usize],
     pub active_workspace: u8,
     pub layout_rects: Vec<Rect>,
     /// Same indexing as `layout_rects`: whether that window floats. Drives
@@ -283,7 +283,7 @@ impl Monitor {
             pointer_pos: (0.0, 0.0),
             fullscreen: None,
             layout,
-            workspace_layouts: [layout; veil_config::WORKSPACE_COUNT as usize],
+            workspace_layouts: [layout; theia_config::WORKSPACE_COUNT as usize],
             active_workspace: 0,
             layout_rects: Vec::new(),
             rect_by_id: HashMap::new(),
@@ -338,7 +338,7 @@ pub struct State {
     pub dmabuf_state: DmabufState,
     pub _dmabuf_global: Option<DmabufGlobal>,
     /// GPU dmabuf importer for tiled/non-linear client buffers. `None` when no
-    /// render node / EGL is available — veil then stays CPU-only + linear-only.
+    /// render node / EGL is available — theia then stays CPU-only + linear-only.
     pub gpu: Option<GpuImporter>,
     /// Whether a DRM render node was found and imports work, per the startup
     /// probe — governs whether gpu_lazy() will attempt (re)creation at all.
@@ -386,7 +386,7 @@ pub struct State {
     /// same object as `output` above.
     pub layer_outputs: Vec<Output>,
     pub layer_shell: LayerShellManager,
-    /// Veil IPC socket (shell components + `veil ctl`) and the supervisor
+    /// Theia IPC socket (shell components + `theia ctl`) and the supervisor
     /// that spawns/restarts those components. Both are driven from the tick.
     pub ipc: IpcServer,
     pub supervisor: Supervisor,
@@ -403,7 +403,7 @@ pub struct State {
     pub(crate) output_mgmt: crate::output_management::OutputManagement,
     /// The `[display.*]` plan last handed to the output thread (`None` until
     /// the first config reload, which cannot tell what startup used).
-    pub(crate) display_cfg: Option<std::collections::BTreeMap<String, veil_config::DisplayConfig>>,
+    pub(crate) display_cfg: Option<std::collections::BTreeMap<String, theia_config::DisplayConfig>>,
     /// `wlr-gamma-control`: which monitors can take a ramp and who holds each.
     pub(crate) gamma: gamma_control::GammaControlState,
     /// `wlr-screencopy` requests waiting on a frame (see `screencopy`).
@@ -457,64 +457,64 @@ pub struct State {
     pub xwayland_shell_state: XWaylandShellState,
     /// Parsed `keybinds` config (Combo 4). Super+/ (hardcoded, not itself
     /// configurable) toggles `show_help`.
-    pub keybinds: veil_config::Keybinds,
+    pub keybinds: theia_config::Keybinds,
     pub show_help: bool,
     /// Bare background color (RGBA, alpha always 255) — fills the composite
     /// buffer before any window blit, so uncovered space is a solid color
     /// instead of black.
     pub background: [u8; 4],
     /// Resolved color set for launcher/help/sidebar chrome — see
-    /// `veil_config::Theme`. Swapped wholesale on `reload_config`.
-    pub theme: veil_config::Theme,
+    /// `theia_config::Theme`. Swapped wholesale on `reload_config`.
+    pub theme: theia_config::Theme,
     /// Which theme `theme` came from, and its light/dark lean.
-    pub theme_name: veil_config::ThemeName,
-    pub theme_mode: veil_config::ThemeMode,
+    pub theme_name: theia_config::ThemeName,
+    pub theme_mode: theia_config::ThemeMode,
     /// The token set every shell surface draws from (wallpaper-derived or a
     /// preset). `palette_dirty` makes the next IPC pump write palette.json
     /// and broadcast a `palette` event.
-    pub palette: veil_palette::Tokens,
+    pub palette: theia_palette::Tokens,
     pub palette_dirty: bool,
     /// What the last loaded wallpaper told us; kept so a `theme_mode` change
     /// can re-derive without reloading the image.
-    pub wallpaper_sample: Option<veil_palette::Sample>,
+    pub wallpaper_sample: Option<theia_palette::Sample>,
     /// The compositor's own text engine (launcher, help and the other
     /// built-in overlays). Same fonts as the bar: both read `font = { ... }`.
-    pub text: veil_text::TextSystem,
+    pub text: theia_text::TextSystem,
     /// Set when the font settings changed; the next IPC pump tells the
     /// shell components so they reload their fonts too.
     pub font_dirty: bool,
     /// The `bar` section changed on a config reload: broadcast it.
     pub bar_dirty: bool,
     pub last_volume_poll: Instant,
-    pub bar: veil_config::BarConfig,
-    /// `notify = { ... }` — see `veil_config::NotifyConfig`.
-    pub notify: veil_config::NotifyConfig,
+    pub bar: theia_config::BarConfig,
+    /// `notify = { ... }` — see `theia_config::NotifyConfig`.
+    pub notify: theia_config::NotifyConfig,
     /// The `notify` section changed on a config reload: broadcast it.
     pub notify_dirty: bool,
-    /// `veil shell notify` has been started for this session.
+    /// `theia shell notify` has been started for this session.
     pub notify_started: bool,
     /// `[windows] float`: extra float rules, and whether the built-in list applies.
     pub float_rules: Vec<String>,
     pub float_defaults: bool,
-    /// `veil shell polkit` has been started for this session.
+    /// `theia shell polkit` has been started for this session.
     pub polkit_started: bool,
-    /// `osd = { ... }` — see `veil_config::OsdConfig`. (`osd` below is the
+    /// `osd = { ... }` — see `theia_config::OsdConfig`. (`osd` below is the
     /// built-in fallback OSD.)
-    pub osd_cfg: veil_config::OsdConfig,
+    pub osd_cfg: theia_config::OsdConfig,
     /// `[components]`: launcher, power menu, settings and lock switches.
-    pub components: veil_config::ComponentsConfig,
-    pub polkit_cfg: veil_config::PolkitConfig,
-    /// `blur = { ... }` — see `veil_config::BlurConfig`.
-    pub blur_cfg: veil_config::BlurConfig,
-    /// `idle = { ... }` — see `veil_config::IdleConfig`.
-    pub idle_cfg: veil_config::IdleConfig,
+    pub components: theia_config::ComponentsConfig,
+    pub polkit_cfg: theia_config::PolkitConfig,
+    /// `blur = { ... }` — see `theia_config::BlurConfig`.
+    pub blur_cfg: theia_config::BlurConfig,
+    /// `idle = { ... }` — see `theia_config::IdleConfig`.
+    pub idle_cfg: theia_config::IdleConfig,
     /// Where the machine draws power from right now. Picks which of
     /// `idle_cfg`'s per-source overrides the idle timers and lid switch use
     /// (`state.idle_now()`). Stays `Ac` until something reports otherwise.
-    pub power_source: veil_config::PowerSource,
+    pub power_source: theia_config::PowerSource,
     /// `[keyboard]` as last applied, so a reload only rebuilds the keymap
     /// (which every client then re-receives) when it actually changed.
-    pub keyboard_cfg: veil_config::KeyboardConfig,
+    pub keyboard_cfg: theia_config::KeyboardConfig,
     /// `default_layout` — the layout a newly created monitor's workspaces
     /// start in. Existing monitors keep whatever layout each workspace is
     /// in now (a reload must not flip tiled windows under the user).
@@ -527,9 +527,9 @@ pub struct State {
     pub idle_suspended: bool,
     /// Work buffers for the blur pass, reused every frame.
     pub blur_scratch: crate::blur::BlurScratch,
-    /// `veil shell osd` has been started for this session.
+    /// `theia shell osd` has been started for this session.
     pub osd_started: bool,
-    /// Open the launcher once the session is up (`veil-host start`, no app to
+    /// Open the launcher once the session is up (`theia-host start`, no app to
     /// run). It must wait for the shell: the component needs the supervisor
     /// and the real monitor sizes, and the built-in launcher is only the
     /// fallback.
@@ -641,7 +641,7 @@ pub struct State {
     pub frame_serial: u64,
     pub running: bool,
     /// Same `Arc<AtomicBool>` `run()` was handed for external shutdown
-    /// (Ctrl-C/SIGTERM/`veil-host stop`) — Shift+Alt+E sets it from the
+    /// (Ctrl-C/SIGTERM/`theia-host stop`) — Shift+Alt+E sets it from the
     /// inside too, same graceful-quit path either direction.
     pub stop: Arc<AtomicBool>,
     pub start_time: Instant,
@@ -727,11 +727,11 @@ impl State {
         // A connected OSD component draws it; with none listening (starting,
         // restarting, crashed, turned off) the built-in OSD below does, so a
         // key press is never silent.
-        if self.ipc.has_subscriber(veil_ipc::topics::OSD) {
-            let output = format!("veil-host-{}", active_monitor_idx(self));
+        if self.ipc.has_subscriber(theia_ipc::topics::OSD) {
+            let output = format!("theia-host-{}", active_monitor_idx(self));
             let ms = duration.as_millis().min(u128::from(u32::MAX)) as u32;
-            let ev = veil_ipc::osd::OsdEvent::new(&title, &body, progress, ms, &output);
-            self.ipc.broadcast(veil_ipc::topics::OSD, ev.to_json());
+            let ev = theia_ipc::osd::OsdEvent::new(&title, &body, progress, ms, &output);
+            self.ipc.broadcast(theia_ipc::topics::OSD, ev.to_json());
             return;
         }
         self.osd = Some(OsdNotification {
@@ -749,7 +749,7 @@ impl State {
 
     /// The idle settings in force right now: `idle_cfg` with the overrides of
     /// the current `power_source` applied.
-    pub fn idle_now(&self) -> veil_config::IdleConfig {
+    pub fn idle_now(&self) -> theia_config::IdleConfig {
         self.idle_cfg.resolved(self.power_source)
     }
 

@@ -1,9 +1,9 @@
-//! Single "default instance" lock file at `$XDG_RUNTIME_DIR/veil-host.lock`.
+//! Single "default instance" lock file at `$XDG_RUNTIME_DIR/theia-host.lock`.
 //!
 //! Distinct from `wayland-server`'s own per-socket `.lock` flock (that one's
 //! a bind-time mutex tied to a specific socket path, not ours to repurpose).
-//! This one exists so a plain `veil-host run <cmd>` refuses to start a second
-//! time by accident, and so `veil-host run -a <cmd>` (no `-s`) can find
+//! This one exists so a plain `theia-host run <cmd>` refuses to start a second
+//! time by accident, and so `theia-host run -a <cmd>` (no `-s`) can find
 //! whatever's currently running without the caller having to know its socket
 //! name. `-O` opts an instance out of both — it's deliberately unregistered,
 //! so it won't be found by `-a` auto-discovery either; pass `-s` explicitly
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 fn lock_path() -> Option<PathBuf> {
     std::env::var("XDG_RUNTIME_DIR")
         .ok()
-        .map(|d| PathBuf::from(d).join("veil-host.lock"))
+        .map(|d| PathBuf::from(d).join("theia-host.lock"))
 }
 
 pub struct LockInfo {
@@ -51,7 +51,7 @@ pub fn read_live() -> Option<LockInfo> {
 
 /// Liveness probe. `kill(pid, 0)` says the pid exists (EPERM still means it
 /// does); then, where /proc is readable, the process must actually be a
-/// `veil-host`, so a stale lock whose pid was recycled by an unrelated process
+/// `theia-host`, so a stale lock whose pid was recycled by an unrelated process
 /// no longer blocks startup forever.
 fn pid_alive(pid: i32) -> bool {
     let exists = unsafe { libc::kill(pid, 0) } == 0
@@ -60,7 +60,7 @@ fn pid_alive(pid: i32) -> bool {
         return false;
     }
     match std::fs::read_to_string(format!("/proc/{pid}/comm")) {
-        Ok(comm) => comm.trim() == "veil-host",
+        Ok(comm) => comm.trim() == "theia-host",
         Err(_) => true,
     }
 }
@@ -117,23 +117,23 @@ fn acquire_at(path: &Path, socket_name: &str, is_live: &dyn Fn(i32) -> bool) -> 
 /// didn't ask to bypass that.
 pub fn acquire_or_exit(socket_name: &str, override_lock: bool) {
     if override_lock {
-        eprintln!("[veil-host] -O: running unregistered — `-a` auto-discovery won't find this instance, use -s explicitly");
+        eprintln!("[theia-host] -O: running unregistered — `-a` auto-discovery won't find this instance, use -s explicitly");
         return;
     }
     let Some(path) = lock_path() else {
-        eprintln!("[veil-host] warning: couldn't write lock file: XDG_RUNTIME_DIR unset");
+        eprintln!("[theia-host] warning: couldn't write lock file: XDG_RUNTIME_DIR unset");
         return;
     };
     match acquire_at(&path, socket_name, &pid_alive) {
         Acquire::Won => crate::vt::set_lock_path(&path.to_string_lossy()),
         Acquire::Held(info) => {
             eprintln!(
-                "[veil-host] already running (pid {}, socket {:?}) — use -O to start another instance without the lock file",
+                "[theia-host] already running (pid {}, socket {:?}) — use -O to start another instance without the lock file",
                 info.pid, info.socket_name
             );
             std::process::exit(1);
         }
-        Acquire::Unavailable(e) => eprintln!("[veil-host] warning: couldn't write lock file: {e}"),
+        Acquire::Unavailable(e) => eprintln!("[theia-host] warning: couldn't write lock file: {e}"),
     }
 }
 
@@ -142,16 +142,16 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("veil-lock-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("theia-lock-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        d.join("veil-host.lock")
+        d.join("theia-host.lock")
     }
 
     #[test]
     fn parse_requires_both_fields() {
-        let i = parse("pid=42\nsocket=wayland-veil-0\n").unwrap();
-        assert_eq!((i.pid, i.socket_name.as_str()), (42, "wayland-veil-0"));
+        let i = parse("pid=42\nsocket=wayland-theia-0\n").unwrap();
+        assert_eq!((i.pid, i.socket_name.as_str()), (42, "wayland-theia-0"));
         assert!(parse("pid=42\n").is_none());
         assert!(parse("socket=x\n").is_none());
         assert!(parse("").is_none());

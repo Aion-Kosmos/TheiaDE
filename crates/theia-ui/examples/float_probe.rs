@@ -1,6 +1,6 @@
 //! Test client for floating windows: opens a parent toplevel, then a dialog
 //! (xdg_toplevel with a parent) and a fixed-size window.
-//! `WAYLAND_DISPLAY=wayland-veil-0 cargo run -p veil-ui --example float_probe`
+//! `WAYLAND_DISPLAY=wayland-theia-0 cargo run -p theia-ui --example float_probe`
 
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
@@ -148,7 +148,7 @@ fn main() {
         let surface = compositor.create_surface(&qh);
         let w = xdg.create_window(surface, WindowDecorations::RequestServer, &qh);
         w.set_title(title);
-        w.set_app_id("veil.float_probe");
+        w.set_app_id("theia.float_probe");
         w
     };
 

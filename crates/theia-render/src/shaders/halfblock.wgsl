@@ -6,7 +6,7 @@
 // background produces the "gibberish symbols" artifact. Averaging every
 // source texel under each cell is the standard downsampling fix for that
 // aliasing class (still just non-aliased, not typographically crisp — the
-// AT-SPI text-overlay path in veil-render/src/lib.rs handles crispness for
+// AT-SPI text-overlay path in theia-render/src/lib.rs handles crispness for
 // ascii_luma/ascii_edge tiers).
 //
 // Output layout: 2 × u32 per cell, row-major.

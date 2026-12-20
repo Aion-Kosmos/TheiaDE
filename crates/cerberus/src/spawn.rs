@@ -2,7 +2,7 @@
 //!
 //! Runs on the main thread *after* the Slint event loop has quit and the UI
 //! has been dropped — the linuxkms backend must have released DRM master
-//! before the child (e.g. veil-host in DRM mode) tries to take it.
+//! before the child (e.g. theia-host in DRM mode) tries to take it.
 //!
 //! Standard login(1) choreography: open the PAM session as root, fork, and in
 //! the child acquire the TTY as controlling terminal, drop to the user's
@@ -165,7 +165,7 @@ pub fn verify(
     on_message: impl FnMut(String) + Send + 'static,
 ) -> Result<(), LaunchError> {
     let (conv, pw_handle) = UiConversation::new(username, password, on_message)?;
-    let mut ctx = Context::new("velogin", Some(username), conv)?;
+    let mut ctx = Context::new("cerberus", Some(username), conv)?;
     let res = (|| {
         ctx.authenticate(Flag::NONE)?;
         ctx.acct_mgmt(Flag::NONE)?;
@@ -214,12 +214,12 @@ pub fn launch(
     // This used to skip authenticate() to avoid a second physical touch for
     // pam_u2f with no UI to explain it. No security key is in use anymore. If
     // an interactive factor (u2f etc.) is ever added back to
-    // /etc/pam.d/velogin, this headless helper has no UI and will sit on it
+    // /etc/pam.d/cerberus, this headless helper has no UI and will sit on it
     // again — messages are only logged here.
     let (conv, pw_handle) = UiConversation::new(username, &password, |msg: String| {
-        eprintln!("[velogin:pam] {msg}");
+        eprintln!("[cerberus:pam] {msg}");
     })?;
-    let mut ctx = Context::new("velogin", Some(username), conv)?;
+    let mut ctx = Context::new("cerberus", Some(username), conv)?;
     ctx.authenticate(Flag::NONE)?;
     ctx.acct_mgmt(Flag::NONE)?;
     dbg(
@@ -328,16 +328,16 @@ pub fn launch(
     // Session open runs pam_systemd (registers the logind session, spins up
     // user@.service) and then our gkr-pam auto_start line (forks + unlocks the
     // keyring daemon). The eprintln breadcrumbs bracket it in the *journal*
-    // (persistent) rather than the /run/velogin trace file, which a reboot wipes.
+    // (persistent) rather than the /run/cerberus trace file, which a reboot wipes.
     eprintln!(
-        "[velogin] opening PAM session (seat0/vt{} + keyring)…",
+        "[cerberus] opening PAM session (seat0/vt{} + keyring)…",
         vtnr.unwrap_or(0)
     );
     // The greeter exports its own logind session id for the greeter's libseat;
     // it must not be visible to pam_systemd when it creates the *user's* session.
     std::env::remove_var("XDG_SESSION_ID");
     let session = ctx.open_session(Flag::NONE)?;
-    eprintln!("[velogin] PAM session opened, proceeding to fork/exec");
+    eprintln!("[cerberus] PAM session opened, proceeding to fork/exec");
     // pam_systemd returns success without creating a session when this process
     // is already inside one (it logs only at debug level). The compositor's
     // libseat (logind backend) then has no session and dies at startup, so say
@@ -348,7 +348,7 @@ pub fn launch(
         .any(|(k, _)| k == "XDG_SESSION_ID")
     {
         eprintln!(
-            "[velogin] WARNING: pam_systemd created no logind session for {username} \
+            "[cerberus] WARNING: pam_systemd created no logind session for {username} \
              (no XDG_SESSION_ID); the compositor will not be able to take the seat"
         );
     }
@@ -387,8 +387,8 @@ pub fn launch(
     set_default("LIBSEAT_BACKEND", "logind".to_string());
     set_default("XDG_SESSION_TYPE", "wayland".to_string());
     set_default("XDG_SESSION_CLASS", "user".to_string());
-    set_default("XDG_CURRENT_DESKTOP", "veil".to_string());
-    set_default("XDG_SESSION_DESKTOP", "veil".to_string());
+    set_default("XDG_CURRENT_DESKTOP", "theia".to_string());
+    set_default("XDG_SESSION_DESKTOP", "theia".to_string());
     set_default("ELECTRON_OZONE_PLATFORM_HINT", "wayland".to_string());
     set_default("OZONE_PLATFORM", "wayland".to_string());
     set_default("MOZ_ENABLE_WAYLAND", "1".to_string());
@@ -400,7 +400,7 @@ pub fn launch(
         set_default("XDG_RUNTIME_DIR", runtime_dir);
     }
 
-    // Session Exec= lines (e.g. `veil-session`) resolve through PATH, and
+    // Session Exec= lines (e.g. `theia-session`) resolve through PATH, and
     // per-user installs live in ~/.local/bin — make sure it's reachable even
     // before the shell's own profile has run.
     let local_bin = format!("{}/.local/bin", home.to_string_lossy());
@@ -485,7 +485,7 @@ pub fn launch(
     dbg(dbg_fd, "getgrouplist: done\n");
 
     // ── fork ────────────────────────────────────────────────────────────────
-    eprintln!("[velogin] forking session ({})", shell.to_string_lossy());
+    eprintln!("[cerberus] forking session ({})", shell.to_string_lossy());
     match unsafe { libc::fork() } {
         -1 => Err(std::io::Error::last_os_error().into()),
         0 => {
@@ -499,7 +499,7 @@ pub fn launch(
                     dbg(dbg_fd, "[child] tty open done\n");
                     if fd >= 0 {
                         // Steal the VT as the session's controlling terminal.
-                        // velogin itself owns it (systemd TTYPath=), so a plain
+                        // cerberus itself owns it (systemd TTYPath=), so a plain
                         // TIOCSCTTY(0) fails with EPERM, leaving the session with
                         // no controlling tty at all; the compositor's
                         // open("/dev/tty") + KDSETMODE then dies with ENXIO and
@@ -578,7 +578,7 @@ pub fn launch(
             } else {
                 format!("status {status:#x}")
             };
-            eprintln!("[velogin] session process ended: {how}");
+            eprintln!("[cerberus] session process ended: {how}");
 
             // Take the TTY back before the next greeter respawn.
             if let Some(tty) = &tty_c {
@@ -590,11 +590,11 @@ pub fn launch(
     }
 }
 
-/// Open `/run/velogin/fork-trace.log` for appending, or -1 (tracing off) if that
+/// Open `/run/cerberus/fork-trace.log` for appending, or -1 (tracing off) if that
 /// can't be done safely. Debug aid for hangs on the post-auth path; the
 /// directory is root-only so the trace can't be tampered with or read by users.
 fn open_trace() -> i32 {
-    open_trace_at(c"/run/velogin", c"/run/velogin/fork-trace.log")
+    open_trace_at(c"/run/cerberus", c"/run/cerberus/fork-trace.log")
 }
 
 /// The directory is created 0700 and refused unless it is a real directory
@@ -630,7 +630,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn scratch(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("velogin-test-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("cerberus-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         p
     }

@@ -1,5 +1,5 @@
 [package]
-name    = "veil-text"
+name    = "theia-text"
 version = "0.1.0"
 edition = "2021"
 license.workspace    = true

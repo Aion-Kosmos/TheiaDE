@@ -32,7 +32,7 @@ impl InputBackend for CrosstermInput {
             host_stop,
             geom,
         } = ctx;
-        eprintln!("[veil-host] input thread started (crossterm)");
+        eprintln!("[theia-host] input thread started (crossterm)");
 
         let mut tick = 0u32;
         let mut btns = [false; 3];
@@ -61,12 +61,12 @@ impl InputBackend for CrosstermInput {
                     // 600 ticks × 50ms = 30s, same cadence as before the
                     // poll interval changed (was 30_000 ticks × 1ms).
                     if idle_secs > 0 && tick.is_multiple_of(600) {
-                        eprintln!("[veil-host] input idle {idle_secs}s");
+                        eprintln!("[theia-host] input idle {idle_secs}s");
                     }
                     continue;
                 }
                 Err(e) => {
-                    eprintln!("[veil-host] poll error: {e}");
+                    eprintln!("[theia-host] poll error: {e}");
                     continue;
                 }
             }
@@ -81,7 +81,7 @@ impl InputBackend for CrosstermInput {
                             } else {
                                 "ctrl-c"
                             };
-                            eprintln!("[veil-host] {which} → shutdown");
+                            eprintln!("[theia-host] {which} → shutdown");
                             crate::vt::emergency_restore();
                             running.store(false, Ordering::Relaxed);
                             host_stop.store(true, Ordering::Relaxed);
@@ -110,10 +110,10 @@ impl InputBackend for CrosstermInput {
                         _ => {}
                     }
                 }
-                Err(e) => eprintln!("[veil-host] read error: {e}"),
+                Err(e) => eprintln!("[theia-host] read error: {e}"),
             }
         }
-        eprintln!("[veil-host] input thread exited (crossterm)");
+        eprintln!("[theia-host] input thread exited (crossterm)");
     }
 }
 
@@ -204,7 +204,7 @@ fn is_ctrl_c(k: &KeyEvent) -> bool {
 }
 
 /// Ctrl+Alt+Shift+Home is the compositor kill chord — an escape hatch that
-/// tears veil down even if the guest app wedges. A bare Home (Fn+Left on most
+/// tears theia down even if the guest app wedges. A bare Home (Fn+Left on most
 /// laptops) is an ordinary key and must reach the guest. Only fires on press,
 /// not release/repeat. Ctrl-C stays as a second exit; some terminals swallow
 /// Shift+Home for scrollback, which is why Ctrl-C is kept here.

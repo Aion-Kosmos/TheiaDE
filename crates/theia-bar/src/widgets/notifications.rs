@@ -1,15 +1,15 @@
 //! Notifications: a bell with the unread count. Click opens the history.
 //!
 //! Driven by the `notifications` IPC event (`{"count": n, "dnd": bool}`),
-//! which `veil-notify` publishes. The click asks `notify` to toggle its history
+//! which `theia-notify` publishes. The click asks `notify` to toggle its history
 //! panel (`notify.panel`). It must not use `component.toggle`: notify is a
 //! persistent service that owns the D-Bus name, and stopping it would make
 //! every `notify-send` fail until it is back.
 
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Action, Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Action, Metrics, Theme, Widget};
 
 use crate::util::button;
 
@@ -68,7 +68,7 @@ impl Widget for NotificationsWidget {
 
     fn on_click(&mut self, _x: f32) -> Option<Action> {
         Some(Action::Ipc {
-            cmd: veil_ipc::commands::NOTIFY_PANEL.into(),
+            cmd: theia_ipc::commands::NOTIFY_PANEL.into(),
             args: serde_json::json!({ "mode": "toggle" }),
         })
     }

@@ -1,10 +1,10 @@
 //! Alt+D-style app launcher (Combo 4 follow-up).
 //!
-//! Closing your only window used to strand you: veil-host's `run` spawns one
+//! Closing your only window used to strand you: theia-host's `run` spawns one
 //! client and ties its own process lifetime to that child's exit (see the
 //! reaper thread in `server.rs`), and there was no way to summon another
 //! client short of `run -a` from a second terminal, which doesn't exist if
-//! veil is the only thing on the TTY. This gives the compositor itself a
+//! theia is the only thing on the TTY. This gives the compositor itself a
 //! modal that can spawn a new client at any time, even with zero live
 //! toplevels.
 //!
@@ -216,7 +216,7 @@ fn parse_desktop_file(path: &Path, term: Option<&str>) -> Option<DesktopEntry> {
 /// etc.) and decode `%%` to a literal `%`. Character-by-character so mid-token
 /// codes (`--file=%u`) are caught — the old token filter only dropped tokens
 /// that were exactly `%x`, leaving `--file=%u` to reach the shell verbatim.
-/// Same logic as `veil-login`'s copy; unifying them needs a shared crate.
+/// Same logic as `cerberus`'s copy; unifying them needs a shared crate.
 fn clean_exec(exec: &str) -> String {
     let mut out = String::with_capacity(exec.len());
     let mut chars = exec.chars();

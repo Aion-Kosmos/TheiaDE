@@ -1,4 +1,4 @@
-//! `ext-background-effect-v1` implementation for Veil.
+//! `ext-background-effect-v1` implementation for Theia.
 //!
 //! Provides `ext_background_effect_manager_v1` global to allow surfaces to request
 //! background effects such as background blur.

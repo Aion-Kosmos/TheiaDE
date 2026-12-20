@@ -1,5 +1,5 @@
 //! The settings window: state, keys, pointer and drawing, as a
-//! `veil_ui::modal` app. Like the launcher it knows nothing about Wayland or
+//! `theia_ui::modal` app. Like the launcher it knows nothing about Wayland or
 //! sockets: saving goes through a `Sender` closure and re-reading the config
 //! through a `Loader`, so every behaviour here is tested without a display.
 
@@ -7,12 +7,12 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use tiny_skia::{Color, Pixmap};
-use veil_config::schema::{self, EditValue, Kind, SettingDef};
-use veil_config::VeilConfig;
-use veil_palette::Tokens;
-use veil_text::{FontConfig, Role, TextSystem};
-use veil_ui::modal::{Flow, Key, ModalApp, Pointer};
-use veil_ui::{
+use theia_config::schema::{self, EditValue, Kind, SettingDef};
+use theia_config::TheiaConfig;
+use theia_palette::Tokens;
+use theia_text::{FontConfig, Role, TextSystem};
+use theia_ui::modal::{Flow, Key, ModalApp, Pointer};
+use theia_ui::{
     fill_circle, fill_rect, fill_rounded_rect, stroke_rounded_rect, Keysym, LineEdit, Metrics,
     Theme,
 };
@@ -48,7 +48,7 @@ type Rect = (f32, f32, f32, f32);
 /// (`{"path": .., "shadowed_by": ..}`), or why it failed.
 pub type Sender = Box<dyn FnMut(&serde_json::Value) -> Result<Option<serde_json::Value>, String>>;
 /// Read the config file again (after a save, to show what is really in it).
-pub type Loader = Box<dyn FnMut() -> VeilConfig>;
+pub type Loader = Box<dyn FnMut() -> TheiaConfig>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
@@ -228,7 +228,7 @@ struct AppsState {
 // ── Main app ───────────────────────────────────────────────────────────────
 
 pub struct SettingsApp {
-    cfg: VeilConfig,
+    cfg: TheiaConfig,
     tabs: Vec<TabDef>,
     tab: usize,
     sel: usize,
@@ -285,7 +285,7 @@ pub struct Layout {
 
 impl SettingsApp {
     pub fn new(
-        cfg: VeilConfig,
+        cfg: TheiaConfig,
         tokens: Tokens,
         font: Option<&FontConfig>,
         sender: Sender,
@@ -584,7 +584,7 @@ impl SettingsApp {
             TabKind::Bluetooth if self.bt.needs_refresh() => self.bt.refresh(),
             TabKind::About if self.about.needs_refresh() => self.about.refresh(),
             TabKind::Startup => {
-                self.startup.xdg = veil_config::xdg_autostart::xdg_entries().len();
+                self.startup.xdg = theia_config::xdg_autostart::xdg_entries().len();
             }
             TabKind::Displays if !self.displays.loaded => self.displays_load(),
             TabKind::Battery if self.battery.needs_refresh() => self.battery.refresh(),
@@ -982,7 +982,7 @@ impl SettingsApp {
 }
 
 fn parse_swatch(text: &str) -> Option<Color> {
-    let [r, g, b] = veil_config::parse_hex_color(text)?;
+    let [r, g, b] = theia_config::parse_hex_color(text)?;
     Some(Color::from_rgba8(r, g, b, 255))
 }
 

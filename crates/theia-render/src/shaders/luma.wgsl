@@ -14,7 +14,7 @@
 // maximum (light-on-dark) pushes glyph cells to clearly dark or clearly bright
 // values. Adjacent glyph cells also become similarly extreme, collapsing
 // intra-region cell-to-cell contrast and reducing false |/- edge detection
-// inside text areas. Mirrors compute_luma in veil-render/src/lib.rs — both
+// inside text areas. Mirrors compute_luma in theia-render/src/lib.rs — both
 // paths must produce the same output for the same input frame.
 //
 // Output layout: 1 × u32 per cell, row-major.  Only the low 8 bits are used.

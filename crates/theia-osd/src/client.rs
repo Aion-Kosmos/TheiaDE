@@ -1,4 +1,4 @@
-//! veil-osd's side of the Veil IPC. One thread, one non-blocking socket: the
+//! theia-osd's side of the Theia IPC. One thread, one non-blocking socket: the
 //! main loop polls `fd()` together with the Wayland fd, so an idle OSD wakes
 //! once per ping and for nothing else.
 
@@ -9,8 +9,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use veil_ipc::osd::OsdEvent;
-use veil_ipc::{encode, topics, ClientMessage, FrameBuffer, ServerMessage, PROTOCOL_VERSION};
+use theia_ipc::osd::OsdEvent;
+use theia_ipc::{encode, topics, ClientMessage, FrameBuffer, ServerMessage, PROTOCOL_VERSION};
 
 /// The name sent in `hello`; the supervisor matches it to the component.
 pub const NAME: &str = "osd";
@@ -196,7 +196,7 @@ mod tests {
         );
 
         let mut conn = conn;
-        let ev = OsdEvent::new("Brightness", "", Some(70), 2000, "veil-host-0");
+        let ev = OsdEvent::new("Brightness", "", Some(70), 2000, "theia-host-0");
         for m in [
             ServerMessage::Hello {
                 version: PROTOCOL_VERSION,

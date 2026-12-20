@@ -1,8 +1,8 @@
-//! veil-palette: one wallpaper-to-colours algorithm for every Veil surface.
+//! theia-palette: one wallpaper-to-colours algorithm for every Theia surface.
 //!
 //! Two stages:
 //!
-//! 1. [`sample_rgba`] picks an accent from a wallpaper. This is velogin's
+//! 1. [`sample_rgba`] picks an accent from a wallpaper. This is cerberus's
 //!    tuned hue-binning (16 bins, colour-cast subtraction, neutral fallbacks)
 //!    ported as is, so the login screen and the shell agree about the same
 //!    picture. It is deliberately not k-means: a blue-graded wallpaper makes
@@ -16,7 +16,7 @@
 
 pub type Rgb = [u8; 3];
 
-/// The sage accent velogin ships with; used when a wallpaper gives no signal.
+/// The sage accent cerberus ships with; used when a wallpaper gives no signal.
 pub const DEFAULT_ACCENT: Rgb = [0x9d, 0xb0, 0x8a];
 
 /// How long components take to move to a new palette.
@@ -126,7 +126,7 @@ pub fn parse_hex(s: &str) -> Option<Rgb> {
     Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
 }
 
-// ── Stage 1: accent from a wallpaper (velogin's algorithm) ──────────────────
+// ── Stage 1: accent from a wallpaper (cerberus's algorithm) ──────────────────
 
 /// Circular distance between two of the 16 hue bins.
 fn bin_dist(a: usize, b: usize) -> usize {
@@ -646,7 +646,7 @@ mod tests {
     const NORD_BLUE: (u8, u8, u8) = (94, 129, 172);
     const NORD_ORANGE: (u8, u8, u8) = (208, 135, 112);
 
-    // ── accent extraction (ported from velogin) ──
+    // ── accent extraction (ported from cerberus) ──
 
     #[test]
     fn blue_graded_wallpaper_takes_its_accent_from_the_minority_hue() {

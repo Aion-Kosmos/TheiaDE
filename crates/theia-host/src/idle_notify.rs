@@ -1,14 +1,14 @@
 //! `ext-idle-notify-v1` (version 2).
 //!
 //! Smithay's own `IdleNotifierState<D>` wants a `LoopHandle<'static, D>`, but
-//! Veil's event loop carries `LoopData` (State + Display), so it can't be
-//! used as-is. This is the same behaviour on Veil's loop, with one change in
+//! Theia's event loop carries `LoopData` (State + Display), so it can't be
+//! used as-is. This is the same behaviour on Theia's loop, with one change in
 //! shape: Smithay re-arms a calloop timer per notification on every input
 //! event; here input only stamps `last_activity` (one clock read), and a
 //! single timer fires at the earliest deadline, re-checking each
 //! notification against the *current* `last_activity` when it does.
 //!
-//! Veil has exactly one seat, so the `wl_seat` argument is accepted and
+//! Theia has exactly one seat, so the `wl_seat` argument is accepted and
 //! ignored: any input activity counts for every notification.
 //!
 //! Idle inhibit is tracked here too (`inhibit`/`uninhibit` were no-ops):

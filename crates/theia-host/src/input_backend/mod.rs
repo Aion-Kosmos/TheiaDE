@@ -1,6 +1,6 @@
 //! Input abstraction — Combo 2.
 //!
-//! veil-host runs in two worlds:
+//! theia-host runs in two worlds:
 //!   * under a window manager / over SSH, reading the host terminal's
 //!     escape-sequence input via crossterm;
 //!   * on a bare TTY, reading raw `/dev/input/event*` devices via evdev.
@@ -137,7 +137,7 @@ pub trait InputBackend: Send {
 /// Pick an input backend for the current environment.
 ///
 /// Bare TTY (no `WAYLAND_DISPLAY`/`DISPLAY`, not SSH, and `/dev/input`
-/// readable) → libinput, or evdev with `VEIL_INPUT=evdev` (the old reader,
+/// readable) → libinput, or evdev with `THEIA_INPUT=evdev` (the old reader,
 /// kept as a fallback while libinput proves itself). Anything else →
 /// crossterm. Construction can fail (permissions, no devices); libinput then
 /// falls back to evdev, and evdev falls back to crossterm.
@@ -149,37 +149,37 @@ pub fn detect() -> Box<dyn InputBackend> {
 
     if bare_tty {
         let want_evdev =
-            std::env::var("VEIL_INPUT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("evdev"));
+            std::env::var("THEIA_INPUT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("evdev"));
         if !want_evdev {
             match LibinputInput::open() {
                 Ok(li) => {
-                    eprintln!("[veil-host] input: libinput (bare TTY)");
+                    eprintln!("[theia-host] input: libinput (bare TTY)");
                     return Box::new(li);
                 }
                 Err(e) => {
-                    eprintln!("[veil-host] !! input: libinput unavailable: {e}");
-                    eprintln!("[veil-host] !! falling back to evdev");
+                    eprintln!("[theia-host] !! input: libinput unavailable: {e}");
+                    eprintln!("[theia-host] !! falling back to evdev");
                 }
             }
         }
         match EvdevInput::open() {
             Ok(ev) => {
-                eprintln!("[veil-host] input: evdev (bare TTY)");
+                eprintln!("[theia-host] input: evdev (bare TTY)");
                 return Box::new(ev);
             }
             Err(e) => {
                 // On a bare TTY crossterm reads stdin, which gets nothing once
                 // we're in graphics mode — so this fallback means NO input.
                 // Make the cause and fix loud rather than silently dead.
-                eprintln!("[veil-host] !! input: evdev unavailable: {e}");
-                eprintln!("[veil-host] !! keyboard/mouse will NOT work on this TTY.");
-                eprintln!("[veil-host] !! fix: add yourself to the 'input' group:");
-                eprintln!("[veil-host] !!      sudo usermod -aG input $USER   (then re-login)");
+                eprintln!("[theia-host] !! input: evdev unavailable: {e}");
+                eprintln!("[theia-host] !! keyboard/mouse will NOT work on this TTY.");
+                eprintln!("[theia-host] !! fix: add yourself to the 'input' group:");
+                eprintln!("[theia-host] !!      sudo usermod -aG input $USER   (then re-login)");
             }
         }
     }
 
-    eprintln!("[veil-host] input: crossterm (terminal)");
+    eprintln!("[theia-host] input: crossterm (terminal)");
     Box::new(CrosstermInput::new())
 }
 

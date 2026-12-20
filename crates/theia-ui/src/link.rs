@@ -10,9 +10,9 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use veil_ipc::{ClientMessage, FrameBuffer, ServerMessage};
-use veil_palette::Tokens;
-use veil_text::FontConfig;
+use theia_ipc::{ClientMessage, FrameBuffer, ServerMessage};
+use theia_palette::Tokens;
+use theia_text::FontConfig;
 
 pub struct Link {
     /// Open when the compositor answered; commands go out on it.
@@ -21,10 +21,10 @@ pub struct Link {
     pub font: Option<FontConfig>,
 }
 
-/// Connect as `name` using `VEIL_IPC_SOCKET` or the default socket.
+/// Connect as `name` using `THEIA_IPC_SOCKET` or the default socket.
 pub fn connect(name: &str) -> Link {
-    let path = std::env::var("VEIL_IPC_SOCKET")
-        .map_or_else(|_| veil_ipc::socket_path(), std::path::PathBuf::from);
+    let path = std::env::var("THEIA_IPC_SOCKET")
+        .map_or_else(|_| theia_ipc::socket_path(), std::path::PathBuf::from);
     connect_to(&path, name, Duration::from_millis(200))
 }
 
@@ -45,10 +45,10 @@ pub fn connect_to(path: &Path, name: &str, reply_wait: Duration) -> Link {
     let _ = stream.set_read_timeout(Some(reply_wait));
 
     let hello = ClientMessage::Hello {
-        version: veil_ipc::PROTOCOL_VERSION,
+        version: theia_ipc::PROTOCOL_VERSION,
         name: name.into(),
     };
-    if veil_ipc::encode(&hello).is_ok_and(|b| stream.write_all(&b).is_ok()) {
+    if theia_ipc::encode(&hello).is_ok_and(|b| stream.write_all(&b).is_ok()) {
         read_hello(&mut stream, &mut link);
     }
     // Commands are written later and must not stall on a slow reader.
@@ -90,7 +90,7 @@ pub fn send_cmd(stream: &mut UnixStream, cmd: &str, args: serde_json::Value) -> 
         cmd: cmd.to_string(),
         args,
     };
-    veil_ipc::encode(&msg).is_ok_and(|b| stream.write_all(&b).is_ok())
+    theia_ipc::encode(&msg).is_ok_and(|b| stream.write_all(&b).is_ok())
 }
 
 /// A connection that can ask for something and wait for the answer, for the
@@ -130,7 +130,7 @@ impl Session {
             cmd: cmd.to_string(),
             args,
         };
-        let bytes = veil_ipc::encode(&msg).map_err(|e| format!("could not encode {cmd}: {e}"))?;
+        let bytes = theia_ipc::encode(&msg).map_err(|e| format!("could not encode {cmd}: {e}"))?;
         self.stream
             .write_all(&bytes)
             .map_err(|e| format!("lost the compositor connection: {e}"))?;
@@ -219,11 +219,11 @@ mod tests {
             reader.read_line(&mut line).unwrap();
             assert!(line.contains(r#""name":"launch""#), "{line}");
             let reply = ServerMessage::Hello {
-                version: veil_ipc::PROTOCOL_VERSION,
+                version: theia_ipc::PROTOCOL_VERSION,
                 palette: serde_json::json!({ "accent": "#112233" }),
                 config: serde_json::json!({ "font": { "size": 18.0 } }),
             };
-            conn.write_all(&veil_ipc::encode(&reply).unwrap()).unwrap();
+            conn.write_all(&theia_ipc::encode(&reply).unwrap()).unwrap();
             line.clear();
             reader.read_line(&mut line).unwrap();
             line
@@ -274,7 +274,7 @@ mod tests {
                 let v: serde_json::Value = serde_json::from_str(line.trim()).unwrap();
                 let id = v["id"].as_u64().unwrap();
                 for m in answer(id, &line) {
-                    conn.write_all(&veil_ipc::encode(&m).unwrap()).unwrap();
+                    conn.write_all(&theia_ipc::encode(&m).unwrap()).unwrap();
                 }
                 line.clear();
             }

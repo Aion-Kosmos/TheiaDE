@@ -12,8 +12,8 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Action, Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Action, Metrics, Theme, Widget};
 use zbus::OwnedVariant;
 
 use crate::util::{label, truncate_chars};
@@ -80,7 +80,7 @@ impl MediaWidget {
         let (tx, rx) = mpsc::channel();
         let worker = shared.clone();
         if let Err(e) = std::thread::Builder::new()
-            .name("veil-bar-media".into())
+            .name("theia-bar-media".into())
             .spawn(move || futures_lite::future::block_on(worker_loop(worker, rx)))
         {
             tracing::warn!("bar: could not start the media worker: {e}");

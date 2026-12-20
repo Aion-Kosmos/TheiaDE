@@ -170,12 +170,12 @@ impl FontIndex {
 
     // ── on-disk cache ──
 
-    /// `$XDG_CACHE_HOME/veil/fonts.tsv` (or `~/.cache/veil/fonts.tsv`).
+    /// `$XDG_CACHE_HOME/theia/fonts.tsv` (or `~/.cache/theia/fonts.tsv`).
     pub fn cache_path() -> Option<PathBuf> {
         let base = std::env::var_os("XDG_CACHE_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
-        Some(base.join("veil").join("fonts.tsv"))
+        Some(base.join("theia").join("fonts.tsv"))
     }
 
     pub fn load_cache() -> Option<Self> {
@@ -198,7 +198,7 @@ impl FontIndex {
     }
 
     pub fn to_cache_text(&self) -> String {
-        let mut out = String::from("veil-fonts 1\n");
+        let mut out = String::from("theia-fonts 1\n");
         for e in &self.entries {
             let p = e.path.to_string_lossy();
             // Tabs and newlines would break the format; no real font path or
@@ -216,7 +216,7 @@ impl FontIndex {
 
     pub fn parse_cache(text: &str) -> Option<Self> {
         let mut lines = text.lines();
-        if lines.next()? != "veil-fonts 1" {
+        if lines.next()? != "theia-fonts 1" {
             return None; // other version: rescan instead of guessing
         }
         let mut entries = Vec::new();
@@ -420,7 +420,7 @@ pub(crate) mod tests {
 
     #[test]
     fn reads_family_and_style_from_a_name_table() {
-        let dir = std::env::temp_dir().join(format!("veil-fonts-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("theia-fonts-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.ttf");
         std::fs::write(
@@ -445,7 +445,7 @@ pub(crate) mod tests {
 
     #[test]
     fn garbage_files_are_skipped_not_fatal() {
-        let dir = std::env::temp_dir().join(format!("veil-fonts-bad-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("theia-fonts-bad-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for (name, bytes) in [
             ("empty.ttf", vec![]),
@@ -533,14 +533,14 @@ pub(crate) mod tests {
             entry("/usr/share/fonts/c.otf", "Noto Sans", "bold"),
         ]);
         assert_eq!(FontIndex::parse_cache(&idx.to_cache_text()), Some(idx));
-        assert_eq!(FontIndex::parse_cache("veil-fonts 2\n"), None);
+        assert_eq!(FontIndex::parse_cache("theia-fonts 2\n"), None);
         assert_eq!(FontIndex::parse_cache("nonsense"), None);
-        assert_eq!(FontIndex::parse_cache("veil-fonts 1\nonly\ttwo\n"), None);
+        assert_eq!(FontIndex::parse_cache("theia-fonts 1\nonly\ttwo\n"), None);
     }
 
     #[test]
     fn scan_uses_the_cache_for_unchanged_files_and_rereads_changed_ones() {
-        let dir = std::env::temp_dir().join(format!("veil-fonts-scan-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("theia-fonts-scan-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         let a = dir.join("sub").join("a.ttf");
         std::fs::write(&a, fake_sfnt(&[(1, "Alpha"), (2, "Regular")])).unwrap();

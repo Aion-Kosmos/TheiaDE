@@ -25,7 +25,7 @@ use smithay_client_toolkit::{
     },
     shm::{slot::SlotPool, Shm, ShmHandler},
 };
-use veil_ui::modal::{Key, Repeater};
+use theia_ui::modal::{Key, Repeater};
 use wayland_client::{
     globals::registry_queue_init,
     protocol::{wl_keyboard, wl_output, wl_seat, wl_shm, wl_surface},
@@ -301,7 +301,7 @@ pub fn run(
 fn run_power(ipc: &mut Option<UnixStream>, action: PowerAction) {
     tracing::info!("lock: power action {action:?}");
     if let Some(stream) = ipc.as_mut() {
-        if veil_ui::link::send_cmd(stream, action.ipc_cmd(), ().into()) {
+        if theia_ui::link::send_cmd(stream, action.ipc_cmd(), ().into()) {
             return;
         }
         tracing::warn!("lock: compositor connection is gone; using systemctl");

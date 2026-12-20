@@ -1,8 +1,8 @@
 //! `wlr-output-power-management-unstable-v1`: `wlopm`, and the "screen off"
 //! action of idle daemons and shells (DankMaterialShell, swayidle's
-//! `dpms off`) that do not use Veil's own `idle = {}` config.
+//! `dpms off`) that do not use Theia's own `idle = {}` config.
 //!
-//! Veil has one DPMS switch for the whole session (`State::set_dpms`, the same
+//! Theia has one DPMS switch for the whole session (`State::set_dpms`, the same
 //! one the idle timeout and wake-on-input use), not one per output. So:
 //! - `set_mode` on any output switches every output, and the `mode` event goes
 //!   to every live control, so all clients see the same truth;

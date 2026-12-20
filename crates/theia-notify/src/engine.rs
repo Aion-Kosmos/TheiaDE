@@ -24,7 +24,7 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use veil_ipc::notify::{Control, DndMode, NotificationsState, PanelMode};
+use theia_ipc::notify::{Control, DndMode, NotificationsState, PanelMode};
 
 use crate::dbus::CloseReason;
 use crate::ids::IdGen;
@@ -43,7 +43,7 @@ pub enum Effect {
     Closed { id: u32, reason: CloseReason },
     /// `ActionInvoked` on the bus.
     Action { id: u32, key: String },
-    /// The bell changed; publish it over the Veil IPC.
+    /// The bell changed; publish it over the Theia IPC.
     Publish(NotificationsState),
     /// The history panel should be open (true) or closed (false).
     Panel(bool),
@@ -345,7 +345,7 @@ impl Core {
     fn push_suppressed_summary(&mut self, app: &str, count: u32, wall_ms: u64) {
         let note = Notification {
             id: self.ids.alloc(),
-            app_name: "veil".into(),
+            app_name: "theia".into(),
             summary: format!("{count} notifications from {app} were hidden"),
             body: String::new(),
             actions: Vec::new(),
@@ -678,7 +678,7 @@ mod tests {
                 summary.app_name.as_str(),
                 summary.created_ms
             ),
-            (Urgency::Low, "veil", 5555)
+            (Urgency::Low, "theia", 5555)
         );
         c.on_tick(at(t0, 60_000), 6000);
         assert_eq!(

@@ -7,8 +7,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use tiny_skia::{Color, Pixmap};
-use veil_text::{Role, TextSystem};
-use veil_ui::{fill_rounded_rect, Metrics, Theme};
+use theia_text::{Role, TextSystem};
+use theia_ui::{fill_rounded_rect, Metrics, Theme};
 
 /// Colour for a usage percentage: normal, warning, error.
 pub fn level_color(theme: &Theme, pct: f32, warn_at: f32, err_at: f32) -> Color {

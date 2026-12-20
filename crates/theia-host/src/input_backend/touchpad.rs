@@ -67,7 +67,7 @@ const HOLD_AFTER: Duration = Duration::from_millis(180);
 /// config.toml. The compositor writes them at startup and on every reload and
 /// the input thread reads them per report (the two run on different threads,
 /// and the input thread has no handle on the compositor's state; same pattern
-/// as `dwt::set_config`). The defaults are what Veil hard-coded before.
+/// as `dwt::set_config`). The defaults are what Theia hard-coded before.
 static NATURAL_SCROLL: AtomicBool = AtomicBool::new(true);
 static TAP_TO_CLICK: AtomicBool = AtomicBool::new(true);
 /// Percent of the built-in acceleration curve; 100 leaves it unchanged.

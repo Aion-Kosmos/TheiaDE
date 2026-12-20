@@ -1,17 +1,17 @@
 [package]
-name        = "veil-polkit"
+name        = "theia-polkit"
 version     = "0.1.0"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Native Polkit authentication agent for the Veil desktop shell"
+description = "Native Polkit authentication agent for the Theia desktop shell"
 
 [dependencies]
 blocking = "1.7"
-veil-ui            = { path = "../veil-ui" }
-veil-text          = { path = "../veil-text" }
-veil-palette       = { path = "../veil-palette" }
-veil-ipc           = { path = "../veil-ipc" }
+theia-ui            = { path = "../theia-ui" }
+theia-text          = { path = "../theia-text" }
+theia-palette       = { path = "../theia-palette" }
+theia-ipc           = { path = "../theia-ipc" }
 tiny-skia          = { workspace = true }
 tracing            = { workspace = true }
 tracing-subscriber = { workspace = true }

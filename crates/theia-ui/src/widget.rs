@@ -4,7 +4,7 @@
 use crate::theme::Theme;
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_text::{TextSystem, BASE_SIZE};
+use theia_text::{TextSystem, BASE_SIZE};
 
 /// What a click on a widget asks the host application to do.
 #[derive(Debug, Clone, PartialEq, Eq)]

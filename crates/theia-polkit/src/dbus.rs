@@ -1,4 +1,4 @@
-//! D-Bus listener and PolicyKit Authority registration for veil-polkit.
+//! D-Bus listener and PolicyKit Authority registration for theia-polkit.
 //!
 //! Implements `org.freedesktop.PolicyKit1.AuthenticationAgent` on the system bus
 //! and registers with `org.freedesktop.PolicyKit1.Authority`.
@@ -9,15 +9,15 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crossbeam_channel::{bounded, unbounded, Receiver, RecvTimeoutError, Sender};
-use veil_palette::Tokens;
-use veil_text::FontConfig;
+use theia_palette::Tokens;
+use theia_text::FontConfig;
 use zbus::{OwnedVariant, Variant};
 use zeroize::Zeroizing;
 
 use crate::agent::{helper_available, HelperEvent, HelperSession, HELPER_SOCKET};
 use crate::ui::{AuthChannels, AuthOutcome, AuthRequest, PolkitApp};
 
-pub const AGENT_OBJECT_PATH: &str = "/org/theholyveil/Veil/PolkitAgent";
+pub const AGENT_OBJECT_PATH: &str = "/org/theholyveil/Theia/PolkitAgent";
 
 #[derive(Debug, zbus::DBusError)]
 #[zbus(prefix = "org.freedesktop.PolicyKit1.Error")]
@@ -124,10 +124,10 @@ impl PolkitAgent {
                         authenticated: ui_auth,
                     },
                 );
-                if let Err(e) = veil_ui::modal::run(
+                if let Err(e) = theia_ui::modal::run(
                     Box::new(app),
-                    veil_ui::modal::Options {
-                        namespace: "veil-polkit",
+                    theia_ui::modal::Options {
+                        namespace: "theia-polkit",
                     },
                 ) {
                     tracing::warn!("Modal run error: {e}");
@@ -350,7 +350,7 @@ pub async fn register_agent(conn: &zbus::Connection, session: &str) -> zbus::Res
         )
         .await?;
 
-    tracing::info!("Veil Polkit agent registered successfully with PolicyKit Authority");
+    tracing::info!("Theia Polkit agent registered successfully with PolicyKit Authority");
     Ok(())
 }
 
@@ -372,7 +372,7 @@ pub async fn unregister_agent(conn: &zbus::Connection, session: &str) -> zbus::R
         )
         .await?;
 
-    tracing::info!("Veil Polkit agent unregistered");
+    tracing::info!("Theia Polkit agent unregistered");
     Ok(())
 }
 

@@ -1,19 +1,19 @@
-# veil-lock
+# theia-lock
 
-The Veil lock screen. An `ext-session-lock-v1` client run by the compositor as `veil shell lock`.
+The Theia lock screen. An `ext-session-lock-v1` client run by the compositor as `theia shell lock`.
 
 ## How locking works
 
-- **The compositor locks, this client unlocks.** While the session is locked the compositor draws only the dimmed wallpaper and the lock surfaces, runs no keybinds, and sends the keyboard only to a lock surface (see `veil-host/src/session_lock.rs`).
-- **The lock outlives this client.** If `veil-lock` crashes or is killed the session stays locked and the compositor starts it again. Only an `unlock_and_destroy` from the client that holds the lock ends the lock.
-- **Triggers:** `veil ctl session.lock`, the power menu, the idle timeout, and the lid action (`[idle]` in `config.toml`). With `lid_action = "lock+suspend"` the machine suspends only after the lock is in place.
+- **The compositor locks, this client unlocks.** While the session is locked the compositor draws only the dimmed wallpaper and the lock surfaces, runs no keybinds, and sends the keyboard only to a lock surface (see `theia-host/src/session_lock.rs`).
+- **The lock outlives this client.** If `theia-lock` crashes or is killed the session stays locked and the compositor starts it again. Only an `unlock_and_destroy` from the client that holds the lock ends the lock.
+- **Triggers:** `theia ctl session.lock`, the power menu, the idle timeout, and the lid action (`[idle]` in `config.toml`). With `lid_action = "lock+suspend"` the machine suspends only after the lock is in place.
 
 ## Authentication
 
-PAM, authentication only (no session, no account-management step). Services tried in order: `veil-lock`, `login`, `system-auth`.
+PAM, authentication only (no session, no account-management step). Services tried in order: `theia-lock`, `login`, `system-auth`.
 
 ```sh
-sudo install -Dm644 crates/veil-lock/dist/pam.d/veil-lock /etc/pam.d/veil-lock
+sudo install -Dm644 crates/theia-lock/dist/pam.d/theia-lock /etc/pam.d/theia-lock
 ```
 
 `system-auth` is the stack your login uses, so faillock and any `pam_u2f` / fingerprint setup apply here too; their prompts are shown on the lock screen. Typed passwords are wiped from memory when cleared or replaced.
@@ -37,7 +37,7 @@ Top right: battery level, with time left (discharging) or time to full (charging
 The compositor shows a notice on a dimmed screen and retries (every 2 s, then every 30 s after a crash loop). Switch to a TTY (`Ctrl+Alt+F3`), log in and run:
 
 ```sh
-veil ctl restart lock
+theia ctl restart lock
 ```
 
 VT switching is handled below the compositor's input layer and works while locked.
@@ -45,8 +45,8 @@ VT switching is handled below the compositor's input layer and works while locke
 ## Testing
 
 ```sh
-cargo test -p veil-lock          # key handling, rendering, PAM edge cases
-cargo test -p veil-host session_lock   # lock client respawn and suspend policy
+cargo test -p theia-lock          # key handling, rendering, PAM edge cases
+cargo test -p theia-host session_lock   # lock client respawn and suspend policy
 ```
 
-The protocol path (lock, crash recovery, takeover, unlock) needs a real session; see the checklist in the Veil docs.
+The protocol path (lock, crash recovery, takeover, unlock) needs a real session; see the checklist in the Theia docs.

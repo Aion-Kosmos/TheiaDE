@@ -1,9 +1,9 @@
-# veil-ui
+# theia-ui
 
-Drawing primitives, theme token synchronization, widget traits, and layer-shell client runtime for Veil components.
+Drawing primitives, theme token synchronization, widget traits, and layer-shell client runtime for Theia components.
 
 ## What it is
-`veil-ui` provides the shared UI toolkit for all supervised Veil child components (`veil-bar`, `veil-notify`, `veil-osd`, `veil-launch`, `veil-power`, `veil-settings`). It wraps `tiny-skia` for 2D software drawing, integrates `veil-text` for typography, provides dynamic palette theming, and encapsulates `smithay-client-toolkit` for zero-boilerplate `wlr-layer-shell` integration.
+`theia-ui` provides the shared UI toolkit for all supervised Theia child components (`theia-bar`, `theia-notify`, `theia-osd`, `theia-launch`, `theia-power`, `theia-settings`). It wraps `tiny-skia` for 2D software drawing, integrates `theia-text` for typography, provides dynamic palette theming, and encapsulates `smithay-client-toolkit` for zero-boilerplate `wlr-layer-shell` integration.
 
 ## Public Contract
 - **Drawing**: `fill_rect`, `fill_rounded_rect`, `stroke_rounded_rect`, `fill_circle`, `hex_color`.
@@ -12,10 +12,10 @@ Drawing primitives, theme token synchronization, widget traits, and layer-shell 
 - **Widget**: Trait for self-contained UI widgets (`update`, `draw`, `on_click`).
 
 ## Invariants
-1. **Never depends on veil-host**: Components link `veil-ui`, `veil-text`, `veil-ipc`, and `veil-config`. Never the compositor core.
-2. **Crash isolation**: Surface rendering errors inside `veil-ui` are caught cleanly without risking the compositor process.
+1. **Never depends on theia-host**: Components link `theia-ui`, `theia-text`, `theia-ipc`, and `theia-config`. Never the compositor core.
+2. **Crash isolation**: Surface rendering errors inside `theia-ui` are caught cleanly without risking the compositor process.
 
 ## How to test
 ```bash
-cargo test -p veil-ui
+cargo test -p theia-ui
 ```

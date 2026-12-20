@@ -1,4 +1,4 @@
-//! Supervised desktop bar for the Veil window manager.
+//! Supervised desktop bar for the Theia window manager.
 
 pub mod bar;
 pub mod poll;
@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 use popup::{CalendarState, PopupAction, PopupContent};
 use serde_json::Value;
 use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer};
-use veil_ipc::{BarSettings, ClientMessage, FrameBuffer, ServerMessage};
-use veil_ui::{Action, LayerOptions, LayerShellClient, OutputFilter, SurfacePosition, Theme, UiInputEvent};
+use theia_ipc::{BarSettings, ClientMessage, FrameBuffer, ServerMessage};
+use theia_ui::{Action, LayerOptions, LayerShellClient, OutputFilter, SurfacePosition, Theme, UiInputEvent};
 use widgets::{SystrayWidget, WeatherWidget};
 
 /// How long to wait for the compositor's `hello` before drawing the first
@@ -34,7 +34,7 @@ struct Ipc {
 
 impl Ipc {
     fn send(&mut self, msg: &ClientMessage) {
-        if let Ok(bytes) = veil_ipc::encode(msg) {
+        if let Ok(bytes) = theia_ipc::encode(msg) {
             let _ = self.stream.write_all(&bytes);
         }
     }
@@ -67,8 +67,8 @@ struct App {
     ipc: Option<Ipc>,
     /// Palette: `shown` is what is on screen right now; a `palette` event
     /// starts a crossfade from it to the new tokens.
-    shown: veil_palette::Tokens,
-    fade: Option<(veil_palette::Tokens, veil_palette::Tokens, Instant)>,
+    shown: theia_palette::Tokens,
+    fade: Option<(theia_palette::Tokens, theia_palette::Tokens, Instant)>,
     needs_redraw: bool,
     /// (at_top, height) the surface was last asked for.
     geometry: (bool, u32),
@@ -100,7 +100,7 @@ impl App {
 
     fn apply_config(&mut self, config: &Value) {
         if let Some(font) = config.get("font") {
-            let fc = veil_text::FontConfig::from_json(font);
+            let fc = theia_text::FontConfig::from_json(font);
             if self.bar.set_font(&fc) {
                 tracing::info!("bar: font reloaded to {:?}", self.bar.text.resolved_paths());
                 self.needs_redraw = true;
@@ -331,7 +331,7 @@ impl App {
             (Anchor::BOTTOM | Anchor::LEFT, (0, 0, 6, left_margin))
         };
         let opts = LayerOptions {
-            namespace: "veil-bar-popup".into(),
+            namespace: "theia-bar-popup".into(),
             layer: Layer::Overlay,
             anchor,
             size: (pw, ph),
@@ -464,11 +464,11 @@ impl App {
             return false;
         };
         let elapsed = started.elapsed().as_millis() as u64;
-        if elapsed >= veil_palette::CROSSFADE_MS {
+        if elapsed >= theia_palette::CROSSFADE_MS {
             self.shown = to;
             self.fade = None;
         } else {
-            self.shown = veil_palette::mix(&from, &to, veil_palette::crossfade_progress(elapsed));
+            self.shown = theia_palette::mix(&from, &to, theia_palette::crossfade_progress(elapsed));
         }
         self.bar.theme = Theme::from_palette(&self.shown);
         self.needs_redraw = true;
@@ -501,13 +501,13 @@ fn spawn_detached(cmd: &str) {
 /// reply so the first surface already has the right height, edge and font.
 /// Everything that arrives before the hello is handed back in order.
 fn connect_ipc() -> (Option<Ipc>, Vec<ServerMessage>) {
-    let socket_path = std::env::var("VEIL_IPC_SOCKET")
-        .map_or_else(|_| veil_ipc::socket_path(), std::path::PathBuf::from);
+    let socket_path = std::env::var("THEIA_IPC_SOCKET")
+        .map_or_else(|_| theia_ipc::socket_path(), std::path::PathBuf::from);
     let stream = match UnixStream::connect(&socket_path) {
         Ok(s) => s,
         Err(e) => {
             tracing::warn!(
-                "Could not connect to Veil IPC socket at {}: {e}",
+                "Could not connect to Theia IPC socket at {}: {e}",
                 socket_path.display()
             );
             return (None, Vec::new());
@@ -520,7 +520,7 @@ fn connect_ipc() -> (Option<Ipc>, Vec<ServerMessage>) {
         next_id: 0,
     };
     ipc.send(&ClientMessage::Hello {
-        version: veil_ipc::PROTOCOL_VERSION,
+        version: theia_ipc::PROTOCOL_VERSION,
         name: "bar".into(),
     });
     ipc.send(&ClientMessage::Subscribe {
@@ -568,10 +568,10 @@ fn connect_ipc() -> (Option<Ipc>, Vec<ServerMessage>) {
 
 /// Run the bar main loop.
 pub fn run_bar() -> Result<(), String> {
-    // Reached via `veil shell bar` (no standalone binary any more), so the
+    // Reached via `theia shell bar` (no standalone binary any more), so the
     // subscriber has to be set up here or every log line is dropped.
     // stderr, not the default stdout: the session log only captures stderr.
-    let filter = std::env::var("VEIL_LOG")
+    let filter = std::env::var("THEIA_LOG")
         .ok()
         .and_then(|f| tracing_subscriber::EnvFilter::try_new(f).ok())
         .unwrap_or_else(|| tracing_subscriber::EnvFilter::new("info"));
@@ -579,13 +579,13 @@ pub fn run_bar() -> Result<(), String> {
         .with_writer(std::io::stderr)
         .with_env_filter(filter)
         .try_init();
-    tracing::info!("Starting veil-bar...");
+    tracing::info!("Starting theia-bar...");
 
     // 1. IPC first: the hello carries the bar settings and the font.
     let (mut ipc, early) = connect_ipc();
 
     let mut bar = BarLayout::default();
-    let mut shown = veil_palette::Tokens::default();
+    let mut shown = theia_palette::Tokens::default();
     let mut config = Value::Null;
     for msg in &early {
         if let ServerMessage::Hello {
@@ -599,7 +599,7 @@ pub fn run_bar() -> Result<(), String> {
         }
     }
     if let Some(font) = config.get("font") {
-        bar.set_font(&veil_text::FontConfig::from_json(font));
+        bar.set_font(&theia_text::FontConfig::from_json(font));
     }
     if let Some(b) = config.get("bar") {
         bar.apply_settings(BarSettings::from_json(b));
@@ -609,7 +609,7 @@ pub fn run_bar() -> Result<(), String> {
     // 2. The layer-shell surface, already the right size and on the right edge.
     let geometry = (bar.at_top(), bar.height());
     let client = LayerShellClient::new(
-        "veil-bar",
+        "theia-bar",
         Layer::Top,
         if geometry.0 {
             SurfacePosition::Top
@@ -708,8 +708,8 @@ pub fn run_bar() -> Result<(), String> {
 
 /// A `palette` payload (flat `{"bg": "#rrggbb", ...}`) as tokens. Anything
 /// missing or unparsable keeps its default, so a partial palette still works.
-fn tokens_from_json(v: &Value) -> veil_palette::Tokens {
-    veil_palette::Tokens::from_hex_lookup(|k| v.get(k).and_then(|x| x.as_str()))
+fn tokens_from_json(v: &Value) -> theia_palette::Tokens {
+    theia_palette::Tokens::from_hex_lookup(|k| v.get(k).and_then(|x| x.as_str()))
 }
 
 #[cfg(test)]

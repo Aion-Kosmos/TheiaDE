@@ -62,7 +62,7 @@ impl SettingsApp {
                     .and_then(|v| v.as_str())
                     .map(str::to_string);
                 self.status = match shadow {
-                    Some(p) => Status::Warn(format!("Saved, but Veil is reading {p} instead")),
+                    Some(p) => Status::Warn(format!("Saved, but Theia is reading {p} instead")),
                     None => Status::Ok(ok.to_string()),
                 };
                 true

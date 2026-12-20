@@ -1,16 +1,16 @@
 [package]
-name        = "veil-settings"
+name        = "theia-settings"
 version     = "0.1.0"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Supervised on-demand settings app for Veil"
+description = "Supervised on-demand settings app for Theia"
 
 [dependencies]
-veil-ui                = { path = "../veil-ui" }
-veil-text              = { path = "../veil-text" }
-veil-palette           = { path = "../veil-palette" }
-veil-config            = { path = "../veil-config" }
+theia-ui                = { path = "../theia-ui" }
+theia-text              = { path = "../theia-text" }
+theia-palette           = { path = "../theia-palette" }
+theia-config            = { path = "../theia-config" }
 tiny-skia              = { workspace = true }
 tracing                = { workspace = true }
 tracing-subscriber     = { workspace = true }

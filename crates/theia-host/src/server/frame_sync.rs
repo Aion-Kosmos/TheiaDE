@@ -31,14 +31,14 @@ pub struct FrameSync {
 }
 
 impl FrameSync {
-    /// `VEIL_NO_FIFO=1` / `VEIL_NO_COMMIT_TIMING=1` leave the matching global
+    /// `THEIA_NO_FIFO=1` / `THEIA_NO_COMMIT_TIMING=1` leave the matching global
     /// out. Both change how clients pace their commits, so these are the
     /// switches for an A/B when frame rate or CPU use looks off.
     pub fn new(dh: &DisplayHandle) -> Self {
         let off = |var: &str| std::env::var_os(var).is_some_and(|v| v != "0");
         Self {
-            _fifo: (!off("VEIL_NO_FIFO")).then(|| FifoManagerState::new::<State>(dh)),
-            _commit_timing: (!off("VEIL_NO_COMMIT_TIMING"))
+            _fifo: (!off("THEIA_NO_FIFO")).then(|| FifoManagerState::new::<State>(dh)),
+            _commit_timing: (!off("THEIA_NO_COMMIT_TIMING"))
                 .then(|| CommitTimingManagerState::new::<State>(dh)),
             last_sweep: Instant::now(),
         }

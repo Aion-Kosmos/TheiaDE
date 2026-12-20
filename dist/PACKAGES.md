@@ -1,6 +1,6 @@
 # Recommended packages (Arch / CachyOS)
 
-Veil provides the session: compositor, bar, launcher, power menu, clipboard
+Theia provides the session: compositor, bar, launcher, power menu, clipboard
 and wallpaper. It does not ship its own apps; install whatever fits. The
 ones below are what the author runs and binds in `config.toml`.
 
@@ -13,7 +13,7 @@ ones below are what the author runs and binds in `config.toml`.
 Also useful on a bare session: `pipewire` + `wireplumber` (audio),
 `polkit` (privilege prompts), and a font package such as `ttf-dejavu`.
 
-Bind your own apps in `~/.config/veil/config.toml`; each launch bind also
+Bind your own apps in `~/.config/theia/config.toml`; each launch bind also
 gets a bar tile:
 
 ```toml
@@ -28,9 +28,9 @@ apps = [
 
 ## Authentication prompts (polkit)
 
-Veil runs its own PolicyKit agent for password prompts. If you use another
-agent (DankMaterialShell, `polkit-gnome`), turn Veil's off in
-`~/.config/veil/config.toml` (or Settings, Components). Components can only
+Theia runs its own PolicyKit agent for password prompts. If you use another
+agent (DankMaterialShell, `polkit-gnome`), turn Theia's off in
+`~/.config/theia/config.toml` (or Settings, Components). Components can only
 be switched off while modular mode is on, so both keys are needed:
 
 ```toml
@@ -40,14 +40,14 @@ lite_mode = true
 shell = false
 ```
 
-With it on, Veil's agent stays idle on its own when another agent already
-serves the session or when Veil was not started from a login session.
+With it on, Theia's agent stays idle on its own when another agent already
+serves the session or when Theia was not started from a login session.
 
 ## Portals (file chooser, screen sharing)
 
 Browsers and most GTK/Qt apps open "Open/Save" dialogs through
-`xdg-desktop-portal`. Veil publishes its session environment to D-Bus at
-startup and ships `veil-portals.conf` (installed by `install-session.sh`) so
+`xdg-desktop-portal`. Theia publishes its session environment to D-Bus at
+startup and ships `theia-portals.conf` (installed by `install-session.sh`) so
 the right backends are picked:
 
 | Role | Package |
@@ -57,29 +57,29 @@ the right backends are picked:
 | Screen capture / screenshot | `xdg-desktop-portal-wlr` |
 | Secrets (browser passwords) | `gnome-keyring` |
 
-A veil nested under another compositor leaves the activation environment
-alone; set `VEIL_NO_ENV_EXPORT=1` to opt out in a real session too.
+A theia nested under another compositor leaves the activation environment
+alone; set `THEIA_NO_ENV_EXPORT=1` to opt out in a real session too.
 
 
-## veil-bare: the compositor without the shell
+## theia-bare: the compositor without the shell
 
-`veil-bare` is the same compositor built without the shell (no bar,
+`theia-bare` is the same compositor built without the shell (no bar,
 notifications, settings app or lock screen), for people who bring their own
 (waybar, mako, DankMaterialShell, hyprlock, ...). About a third smaller.
 
 ```
-cargo build --release -p veil --no-default-features --bin veil-bare
+cargo build --release -p theia --no-default-features --bin theia-bare
 sudo dist/install-bare.sh
 ```
 
-Pick "Veil (bare)" at login. Its config is `~/.config/veil-bare/config.toml`,
+Pick "Theia (bare)" at login. Its config is `~/.config/theia-bare/config.toml`,
 written on first run with a terminal bind (Super+Enter), and the keybind list
 opens once by itself (Super+/ shows it again). The keys are the same as in
-the full `veil` config. Only the compositor's own launcher (Super+D) starts
+the full `theia` config. Only the compositor's own launcher (Super+D) starts
 on; the built-in bar, power menu (Super+P) and OSD are opt-in in the starter
 config (`[bar] enabled`, `[components] power`, `[osd] enabled`). Autostart
 your own bar with `autostart = ["waybar"]`.
 
-On Arch: `veil-git` (the full desktop) and `veil-bare-git` (compositor only)
+On Arch: `theia-git` (the full desktop) and `theia-bare-git` (compositor only)
 have PKGBUILDs in `dist/aur/`. Both can be installed; each adds its own
 session entry.

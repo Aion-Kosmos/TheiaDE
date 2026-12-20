@@ -15,9 +15,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use veil_host::{Host, HostConfig, InputCmd, ShellOptions};
-use veil_ipc::{ClientMessage, FrameBuffer, ServerMessage};
-use veil_ui::{Anchor, KeyboardInteractivity, Layer, LayerOptions, LayerShellClient, UiInputEvent};
+use theia_host::{Host, HostConfig, InputCmd, ShellOptions};
+use theia_ipc::{ClientMessage, FrameBuffer, ServerMessage};
+use theia_ui::{Anchor, KeyboardInteractivity, Layer, LayerOptions, LayerShellClient, UiInputEvent};
 
 const W: i32 = 1280;
 const H: i32 = 720;
@@ -46,7 +46,7 @@ fn start(shell_bar: bool, trusted: &[&str]) -> Option<Env> {
         return None;
     };
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tag = format!("veil-it-{}-{n}", std::process::id());
+    let tag = format!("theia-it-{}-{n}", std::process::id());
     let ipc_dir = rt.join(&tag);
     std::fs::create_dir_all(&ipc_dir).unwrap();
     let ipc_path = ipc_dir.join("ipc.sock");
@@ -64,30 +64,30 @@ fn start(shell_bar: bool, trusted: &[&str]) -> Option<Env> {
         // exits at once keeps the launcher closed; the compositor keeps
         // running when its anchor exits.
         spawn: Some(vec!["true".to_string()]),
-        bar: veil_config::BarConfig {
+        bar: theia_config::BarConfig {
             shell: shell_bar,
             ..Default::default()
         },
         // These tests are about the bar; keep the notification daemon (and the
         // session bus it wants) out of them.
-        notify: veil_config::NotifyConfig {
+        notify: theia_config::NotifyConfig {
             shell: false,
             ..Default::default()
         },
         // The agent registers with the machine's real PolicyKit, which has no
         // business in a test (and refuses a process outside a login session).
-        polkit: veil_config::PolkitConfig { shell: false },
+        polkit: theia_config::PolkitConfig { shell: false },
         // The defaults lock + `systemctl suspend` on lid close and on idle,
         // and the test host really spawns that. Tests must never touch the
         // machine's power state.
-        idle: veil_config::IdleConfig {
+        idle: theia_config::IdleConfig {
             enabled: false,
-            lid_action: veil_config::LidAction::Nothing,
+            lid_action: theia_config::LidAction::Nothing,
             ..Default::default()
         },
         shell: ShellOptions {
             ipc_socket: Some(ipc_path.clone()),
-            shell_exe: Some(PathBuf::from(env!("CARGO_BIN_EXE_veil"))),
+            shell_exe: Some(PathBuf::from(env!("CARGO_BIN_EXE_theia"))),
             trusted_namespaces: trusted
                 .iter()
                 .map(std::string::ToString::to_string)
@@ -235,7 +235,7 @@ impl Ipc {
             next_id: 1,
         };
         c.send(&ClientMessage::Hello {
-            version: veil_ipc::PROTOCOL_VERSION,
+            version: theia_ipc::PROTOCOL_VERSION,
             name: "it".into(),
         });
         match c.recv() {
@@ -247,7 +247,7 @@ impl Ipc {
 
     fn send(&mut self, msg: &ClientMessage) {
         self.stream
-            .write_all(&veil_ipc::encode(msg).unwrap())
+            .write_all(&theia_ipc::encode(msg).unwrap())
             .unwrap();
     }
 
@@ -403,7 +403,7 @@ fn opts(
         exclusive_zone: zone,
         keyboard: kbd,
         margin: (0, 0, 0, 0),
-        output: veil_ui::OutputFilter::All,
+        output: theia_ui::OutputFilter::All,
     }
 }
 
@@ -630,11 +630,11 @@ fn exclusive_grab_ends_when_the_holder_goes_away() {
 
 #[test]
 fn an_unsupervised_client_cannot_claim_overlay_or_exclusive_by_name() {
-    // "veil-launch" is the name a real component would use; the compositor
+    // "theia-launch" is the name a real component would use; the compositor
     // must not take the client's word for it.
     let Some(env) = start(false, &[]) else { return };
     let _evil = env.client(opts(
-        "veil-launch",
+        "theia-launch",
         Layer::Overlay,
         Anchor::empty(),
         (400, 200),
@@ -642,12 +642,12 @@ fn an_unsupervised_client_cannot_claim_overlay_or_exclusive_by_name() {
         KeyboardInteractivity::Exclusive,
     ));
     wait_for("mapped", Duration::from_secs(5), || {
-        mapped(&env, "veil-launch")
+        mapped(&env, "theia-launch")
     });
-    let l = env.layer("veil-launch").unwrap();
+    let l = env.layer("theia-launch").unwrap();
     assert_eq!(l["layer"], "top", "overlay downgraded");
     assert_eq!(l["keyboard"], "on_demand", "exclusive downgraded");
-    assert_ne!(env.keyboard_focus(), "veil-launch");
+    assert_ne!(env.keyboard_focus(), "theia-launch");
     assert_eq!(env.layers()["grab"], Value::Null);
 }
 
@@ -736,7 +736,7 @@ fn supervised_bar_comes_back_after_kill_9() {
 
     wait_for("bar running and mapped", Duration::from_secs(15), || {
         env.drain();
-        status(&env).is_some_and(|(s, _)| s == "running") && mapped(&env, "veil-bar")
+        status(&env).is_some_and(|(s, _)| s == "running") && mapped(&env, "theia-bar")
     });
     let (_, pid) = status(&env).unwrap();
     // The bar is a supervised child, so it is trusted and owns its zone.
@@ -751,7 +751,7 @@ fn supervised_bar_comes_back_after_kill_9() {
         || {
             env.drain();
             status(&env).is_some_and(|(s, p)| s == "running" && p != pid)
-                && mapped(&env, "veil-bar")
+                && mapped(&env, "theia-bar")
         },
     );
     assert_eq!(env.work_area(), vec![0, 36, W as i64, (H - 36) as i64]);
@@ -977,7 +977,7 @@ fn output_filter_limits_surfaces_to_one_output() {
             })
             .count()
     };
-    let o = |ns: &str, f: veil_ui::OutputFilter| {
+    let o = |ns: &str, f: theia_ui::OutputFilter| {
         let mut x = opts(
             ns,
             Layer::Overlay,
@@ -989,11 +989,11 @@ fn output_filter_limits_surfaces_to_one_output() {
         x.output = f;
         x
     };
-    let _all = env.client(o("f-all", veil_ui::OutputFilter::All));
-    let _first = env.client(o("f-first", veil_ui::OutputFilter::First));
+    let _all = env.client(o("f-all", theia_ui::OutputFilter::All));
+    let _first = env.client(o("f-first", theia_ui::OutputFilter::First));
     let _named = env.client(o(
         "f-named",
-        veil_ui::OutputFilter::Named("no-such-output".into()),
+        theia_ui::OutputFilter::Named("no-such-output".into()),
     ));
     wait_for("surfaces", Duration::from_secs(5), || {
         mapped(&env, "f-all") && mapped(&env, "f-first")
@@ -1044,7 +1044,7 @@ impl Drop for TestBus {
 struct Rig {
     env: Env,
     bus: TestBus,
-    handle: veil_notify::app::Handle,
+    handle: theia_notify::app::Handle,
     thread: Option<std::thread::JoinHandle<()>>,
     _history: tempfile::TempDir,
 }
@@ -1065,17 +1065,17 @@ impl Rig {
             return None;
         }
         let history = tempfile::tempdir().unwrap();
-        let cfg = veil_notify::app::Config {
+        let cfg = theia_notify::app::Config {
             history_path: history.path().join("h.json"),
             ..Default::default()
         };
-        let over = veil_notify::app::Overrides {
+        let over = theia_notify::app::Overrides {
             bus_address: Some(bus.address.clone()),
             ipc_socket: Some(env.ipc_path.clone()),
             wayland_socket: Some(env.wayland_socket.clone()),
         };
         let (tx, rx) = channel();
-        let thread = std::thread::spawn(move || match veil_notify::app::App::new(cfg, over) {
+        let thread = std::thread::spawn(move || match theia_notify::app::App::new(cfg, over) {
             Ok((app, handle)) => {
                 tx.send(Some(handle)).ok();
                 let _ = app.run();
@@ -1131,7 +1131,7 @@ impl Rig {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter(|l| l["namespace"] == "veil-notify")
+                .filter(|l| l["namespace"] == "theia-notify")
             {
                 let g: Vec<i64> = l["geometry"]
                     .as_array()
@@ -1244,7 +1244,7 @@ fn right_click_dismisses_and_the_sender_is_told() {
     let g = rig.toasts()[0];
     assert_eq!(
         pointer_focus_at(&rig.env, g[0] as i32 + 50, g[1] as i32 + 30),
-        "veil-notify"
+        "theia-notify"
     );
     assert!(
         child.try_wait().unwrap().is_none(),
@@ -1496,7 +1496,7 @@ fn the_namespace_switch_turns_a_requested_blur_off() {
     // blur.namespaces["test-glass"] = false in the compositor's config.
     let Some(rt) = runtime_dir() else { return };
     let _ = rt;
-    let mut cfg = veil_config::BlurConfig::default();
+    let mut cfg = theia_config::BlurConfig::default();
     cfg.namespaces.insert("test-glass".into(), false);
     assert!(!cfg.layer_allowed("test-glass"));
     assert!(cfg.layer_allowed("test-backdrop"));
@@ -1590,7 +1590,7 @@ fn grim_captures_the_whole_output_and_a_region() {
 }
 
 #[test]
-fn veil_shell_screenshot_full_saves_a_png() {
+fn theia_shell_screenshot_full_saves_a_png() {
     let Some(env) = start(false, &[]) else { return };
     if std::process::Command::new("grim")
         .arg("-h")
@@ -1601,13 +1601,13 @@ fn veil_shell_screenshot_full_saves_a_png() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_veil"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_theia"))
         .args(["shell", "screenshot", "full", "--no-copy", "--no-notify"])
         .env("WAYLAND_DISPLAY", &env.wayland_socket)
         .env_remove("WAYLAND_SOCKET")
-        .env("VEIL_SCREENSHOT_DIR", dir.path())
+        .env("THEIA_SCREENSHOT_DIR", dir.path())
         .output()
-        .expect("run veil shell screenshot");
+        .expect("run theia shell screenshot");
     assert!(
         out.status.success(),
         "stderr: {}",

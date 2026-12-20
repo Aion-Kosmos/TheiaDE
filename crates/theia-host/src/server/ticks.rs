@@ -1,7 +1,7 @@
 use super::*;
 
 /// Point the wallpaper engine at a (possibly new) config and start a load.
-pub(super) fn set_wallpaper_config(state: &mut State, cfg: Option<veil_config::WallpaperConfig>) {
+pub(super) fn set_wallpaper_config(state: &mut State, cfg: Option<theia_config::WallpaperConfig>) {
     if state.wallpaper.configure(cfg) {
         request_wallpaper(state);
     }
@@ -29,9 +29,9 @@ pub(super) fn request_wallpaper(state: &mut State) {
 /// config.toml's `[font]` table as the text engine's own config type.
 /// The shell bar's settings as they go over IPC. Components never parse the config file,
 /// so this typed form is all the bar ever sees of `bar = { ... }`.
-/// What `veil shell notify` needs from the `notify` section; `shell` is the
+/// What `theia shell notify` needs from the `notify` section; `shell` is the
 /// host's own business and is not sent.
-pub fn notify_settings_json(n: &veil_config::NotifyConfig) -> serde_json::Value {
+pub fn notify_settings_json(n: &theia_config::NotifyConfig) -> serde_json::Value {
     serde_json::json!({
         "timeout": n.timeout_ms,
         "max_visible": n.max_visible,
@@ -39,8 +39,8 @@ pub fn notify_settings_json(n: &veil_config::NotifyConfig) -> serde_json::Value 
     })
 }
 
-pub fn bar_settings_of(b: &veil_config::BarConfig) -> veil_ipc::BarSettings {
-    veil_ipc::BarSettings {
+pub fn bar_settings_of(b: &theia_config::BarConfig) -> theia_ipc::BarSettings {
+    theia_ipc::BarSettings {
         position: b.position.label().to_string(),
         height: b.height,
         left: b.left.clone(),
@@ -48,7 +48,7 @@ pub fn bar_settings_of(b: &veil_config::BarConfig) -> veil_ipc::BarSettings {
         right: b.right.clone(),
         clock_format: b.clock_format.clone(),
         disk_mount: b.disk_mount.clone(),
-        weather: b.weather.as_ref().map(|w| veil_ipc::WeatherSettings {
+        weather: b.weather.as_ref().map(|w| theia_ipc::WeatherSettings {
             lat: w.lat,
             lon: w.lon,
             units: w.units.clone(),
@@ -56,7 +56,7 @@ pub fn bar_settings_of(b: &veil_config::BarConfig) -> veil_ipc::BarSettings {
         custom: b
             .custom
             .iter()
-            .map(|c| veil_ipc::CustomWidget {
+            .map(|c| theia_ipc::CustomWidget {
                 name: c.name.clone(),
                 command: c.command.clone(),
                 interval: c.interval,
@@ -66,32 +66,32 @@ pub fn bar_settings_of(b: &veil_config::BarConfig) -> veil_ipc::BarSettings {
     .sanitized()
 }
 
-pub fn font_config_of(s: &veil_config::FontSettings) -> veil_text::FontConfig {
-    veil_text::FontConfig {
+pub fn font_config_of(s: &theia_config::FontSettings) -> theia_text::FontConfig {
+    theia_text::FontConfig {
         family: s.family.clone(),
         mono: s.mono.clone(),
         icons: s.icons.clone(),
         fallback: s.fallback.clone(),
         size: s.size.unwrap_or(0.0),
-        bold: s.weight == veil_config::FontWeight::Bold,
+        bold: s.weight == theia_config::FontWeight::Bold,
     }
 }
 
 /// Re-derive the shell palette from the current theme settings and the last
 /// wallpaper sample, and publish it if it changed.
 pub(super) fn refresh_palette(state: &mut State) {
-    let tokens = if state.theme_name == veil_config::ThemeName::Wallpaper {
+    let tokens = if state.theme_name == theia_config::ThemeName::Wallpaper {
         match state.wallpaper_sample {
-            Some(s) => veil_palette::from_accent(
+            Some(s) => theia_palette::from_accent(
                 s.accent,
-                veil_palette::resolve_mode(crate::palette::mode_of(state.theme_mode), s.lightness),
+                theia_palette::resolve_mode(crate::palette::mode_of(state.theme_mode), s.lightness),
             ),
-            None => veil_palette::Tokens::default(),
+            None => theia_palette::Tokens::default(),
         }
     } else {
         crate::palette::tokens_for_preset(&state.theme)
     };
-    if state.theme_name == veil_config::ThemeName::Wallpaper {
+    if state.theme_name == theia_config::ThemeName::Wallpaper {
         // The host's own chrome (launcher, help, overlays) follows too.
         state.theme = crate::palette::chrome_theme(&tokens);
         mark_dirty_full(state);
@@ -105,9 +105,9 @@ pub(super) fn refresh_palette(state: &mut State) {
 /// Install freshly loaded layers on every monitor of matching size.
 pub(super) fn apply_wallpaper_layers(state: &mut State, layers: Vec<crate::wallpaper::Layer>) {
     // The first layer is monitor 0's; it is what the theme is sampled from.
-    if state.theme_name == veil_config::ThemeName::Wallpaper {
+    if state.theme_name == theia_config::ThemeName::Wallpaper {
         if let Some(l) = layers.first() {
-            state.wallpaper_sample = Some(veil_palette::sample_rgba(&l.rgba, l.size.0, l.size.1));
+            state.wallpaper_sample = Some(theia_palette::sample_rgba(&l.rgba, l.size.0, l.size.1));
             refresh_palette(state);
         }
     }
@@ -126,7 +126,7 @@ pub(super) fn media_tick(state: &mut State) {
     while let Some(u) = state.media.try_recv() {
         if let Some((volume, muted)) = u.volume {
             state.ipc.broadcast(
-                veil_ipc::topics::VOLUME,
+                theia_ipc::topics::VOLUME,
                 serde_json::json!({ "volume": volume, "muted": muted }),
             );
         }
@@ -138,7 +138,7 @@ pub(super) fn media_tick(state: &mut State) {
     // changes made elsewhere (a mixer app). Only while someone listens.
     if state.last_volume_poll.elapsed() >= Duration::from_secs(5) {
         state.last_volume_poll = Instant::now();
-        if state.ipc.has_subscriber(veil_ipc::topics::VOLUME) {
+        if state.ipc.has_subscriber(theia_ipc::topics::VOLUME) {
             state.media.send(crate::media::MediaCmd::VolumeQuery);
         }
     }
@@ -254,7 +254,7 @@ pub(super) fn next_tick_delay(fast: Duration, idle_ticks: u32) -> Duration {
     }
 }
 
-/// A compositor tick longer than this is logged as `[veil-slow]`. Normal ticks
+/// A compositor tick longer than this is logged as `[theia-slow]`. Normal ticks
 /// are a few ms; at 100 ms a typed key visibly waits and the pointer stutters.
 pub(super) const SLOW_TICK: Duration = Duration::from_millis(100);
 

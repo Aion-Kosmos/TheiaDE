@@ -57,7 +57,7 @@ impl DefaultLayout {
     }
 }
 
-/// What a screenshot captures (`veil shell screenshot <kind>`).
+/// What a screenshot captures (`theia shell screenshot <kind>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenshotKind {
     Full,
@@ -156,13 +156,13 @@ pub struct ScreenshotMode {
     pub copy: bool,
 }
 
-/// `screenshot` table in config.toml. The keys are opt-in: Veil only grabs
+/// `screenshot` table in config.toml. The keys are opt-in: Theia only grabs
 /// them when the table exists (an empty `screenshot = {}` is enough, and then
 /// each kind has the default chord shown in `Default`); without it, only
-/// `veil shell screenshot <kind>` runs, from a launcher or a script.
+/// `theia shell screenshot <kind>` runs, from a launcher or a script.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScreenshotConfig {
-    /// `false`: Veil binds no screenshot keys and `veil shell screenshot` is
+    /// `false`: Theia binds no screenshot keys and `theia shell screenshot` is
     /// left to whatever tool you run instead.
     pub shell: bool,
     /// Where files go; `None` = `~/Pictures/Screenshots`.
@@ -435,7 +435,7 @@ pub enum Action {
     /// Open (or close) the wallpaper chooser overlay.
     WallpaperChooser,
     /// Switch the active workspace (1-indexed 1..=9, matches the Super+1..9
-    /// keys visually — converted to a 0-indexed array slot in veil-host).
+    /// keys visually — converted to a 0-indexed array slot in theia-host).
     SwitchWorkspace(u8),
     /// Move the focused window to a workspace and follow it there (matches
     /// niri's default convention — move-and-stay would leave you looking at

@@ -1,9 +1,9 @@
-//! Power menu panel — state machine + tiny-skia rendering with Veil tokens and fonts.
+//! Power menu panel — state machine + tiny-skia rendering with Theia tokens and fonts.
 
 use tiny_skia::*;
-use veil_palette::Tokens;
-use veil_text::{FontConfig, Role, TextSystem};
-use veil_ui::draw::{fill_circle, fill_rounded_rect, stroke_circle, stroke_rounded_rect};
+use theia_palette::Tokens;
+use theia_text::{FontConfig, Role, TextSystem};
+use theia_ui::draw::{fill_circle, fill_rounded_rect, stroke_circle, stroke_rounded_rect};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {

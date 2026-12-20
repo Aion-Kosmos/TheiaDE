@@ -1,15 +1,15 @@
 #!/bin/sh
-# Build a .deb for one Veil flavor. Used by .github/workflows/release.yml;
+# Build a .deb for one Theia flavor. Used by .github/workflows/release.yml;
 # needs dpkg-dev (dpkg-deb, dpkg-shlibdeps) and the -dev packages the binary
 # was linked against installed, so the runtime Depends come out accurate.
 #
-#   dist/build-deb.sh <veil|veil-bare> <binary> <version> <deb-arch> <outdir>
+#   dist/build-deb.sh <theia|theia-bare> <binary> <version> <deb-arch> <outdir>
 #
-#   veil       full desktop: package `veil-host`, installs veil-host + session
-#   veil-bare  compositor only: package `veil-bare`
+#   theia       full desktop: package `theia-host`, installs theia-host + session
+#   theia-bare  compositor only: package `theia-bare`
 set -eu
 
-[ $# -eq 5 ] || { echo "usage: $0 <veil|veil-bare> <binary> <version> <deb-arch> <outdir>" >&2; exit 2; }
+[ $# -eq 5 ] || { echo "usage: $0 <theia|theia-bare> <binary> <version> <deb-arch> <outdir>" >&2; exit 2; }
 flavor=$1 bin=$2 version=$3 arch=$4 out=$5
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,30 +26,30 @@ pkg=$work/pkg
 install -d "$pkg/DEBIAN"
 
 case "$flavor" in
-  veil)
-    name=veil-host
-    desc="Veil Wayland compositor and desktop shell"
-    long="Veil is a Wayland compositor with its own bar, launcher, notifications,
- lock screen and settings app. Pick the \"Veil\" session in your login
+  theia)
+    name=theia-host
+    desc="Theia Wayland compositor and desktop shell"
+    long="Theia is a Wayland compositor with its own bar, launcher, notifications,
+ lock screen and settings app. Pick the \"Theia\" session in your login
  manager after installing."
-    install -Dm755 "$bin" "$pkg/usr/bin/veil-host"
-    install -Dm755 "$here/veil-session" "$pkg/usr/bin/veil-session"
-    install -Dm644 "$here/veil.desktop" "$pkg/usr/share/wayland-sessions/veil.desktop"
-    install -Dm644 "$here/veil-portals.conf" "$pkg/usr/share/xdg-desktop-portal/veil-portals.conf"
-    install -Dm644 "$root/config.toml" "$pkg/usr/share/veil-host/config.toml"
+    install -Dm755 "$bin" "$pkg/usr/bin/theia-host"
+    install -Dm755 "$here/theia-session" "$pkg/usr/bin/theia-session"
+    install -Dm644 "$here/theia.desktop" "$pkg/usr/share/wayland-sessions/theia.desktop"
+    install -Dm644 "$here/theia-portals.conf" "$pkg/usr/share/xdg-desktop-portal/theia-portals.conf"
+    install -Dm644 "$root/config.toml" "$pkg/usr/share/theia-host/config.toml"
     # The lock screen's PAM service (Debian's stack). A conffile, so local
     # edits survive upgrades.
-    install -Dm644 "$root/crates/veil-lock/dist/pam.d/veil-lock.debian" "$pkg/etc/pam.d/veil-lock"
+    install -Dm644 "$root/crates/theia-lock/dist/pam.d/theia-lock.debian" "$pkg/etc/pam.d/theia-lock"
     ;;
-  veil-bare)
-    name=veil-bare
-    desc="Veil Wayland compositor only (no bar or shell)"
-    long="Veil's compositor on its own: no bar, notifications or lock screen, so
- you bring your own. Pick the \"Veil (bare)\" session in your login manager."
-    install -Dm755 "$bin" "$pkg/usr/bin/veil-bare"
-    install -Dm755 "$here/veil-bare-session" "$pkg/usr/bin/veil-bare-session"
-    install -Dm644 "$here/veil-bare.desktop" "$pkg/usr/share/wayland-sessions/veil-bare.desktop"
-    install -Dm644 "$here/veil-bare-portals.conf" "$pkg/usr/share/xdg-desktop-portal/veil-bare-portals.conf"
+  theia-bare)
+    name=theia-bare
+    desc="Theia Wayland compositor only (no bar or shell)"
+    long="Theia's compositor on its own: no bar, notifications or lock screen, so
+ you bring your own. Pick the \"Theia (bare)\" session in your login manager."
+    install -Dm755 "$bin" "$pkg/usr/bin/theia-bare"
+    install -Dm755 "$here/theia-bare-session" "$pkg/usr/bin/theia-bare-session"
+    install -Dm644 "$here/theia-bare.desktop" "$pkg/usr/share/wayland-sessions/theia-bare.desktop"
+    install -Dm644 "$here/theia-bare-portals.conf" "$pkg/usr/share/xdg-desktop-portal/theia-bare-portals.conf"
     ;;
   *) echo "unknown flavor: $flavor" >&2; exit 2 ;;
 esac
@@ -60,7 +60,7 @@ install -Dm644 "$here/PACKAGES.md" "$doc/PACKAGES.md"
 install -Dm644 "$root/TRADEMARK.md" "$doc/TRADEMARK.md"
 cat > "$work/copyright" <<'EOF'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Veil
+Upstream-Name: Theia
 Source: https://github.com/TheHolyVeil/veilTDC
 
 Files: *
@@ -69,7 +69,7 @@ License: GPL-3.0-only
  On Debian systems, the full text of the GNU General Public License
  version 3 can be found in /usr/share/common-licenses/GPL-3.
 
-The Veil name and logo are covered by TRADEMARK.md (installed beside this
+The Theia name and logo are covered by TRADEMARK.md (installed beside this
 file); the GPL does not grant any trademark rights.
 EOF
 install -Dm644 "$work/copyright" "$doc/copyright"

@@ -1,6 +1,6 @@
 //! Headless notification daemon for poking at step 3 without any UI.
 //!
-//!     cargo run -p veil-notify --example headless
+//!     cargo run -p theia-notify --example headless
 //!     notify-send -A yes=Yes -A no=No --wait "hello" "<b>body</b>"
 //!
 //! Prints every notification it receives. A notification with actions has its
@@ -9,13 +9,13 @@
 //! (DMS, swaync, mako) this one queues and says so, which is the nested-testing
 //! behaviour. To leave your real session alone, run it on a private bus:
 //!
-//!     dbus-run-session -- sh -c 'cargo run -p veil-notify --example headless & sleep 2; notify-send hi'
+//!     dbus-run-session -- sh -c 'cargo run -p theia-notify --example headless & sleep 2; notify-send hi'
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use veil_notify::dbus::{CloseReason, Event, NameState, Service, ServiceConfig};
-use veil_notify::ids::IdGen;
+use theia_notify::dbus::{CloseReason, Event, NameState, Service, ServiceConfig};
+use theia_notify::ids::IdGen;
 
 fn main() {
     let svc =

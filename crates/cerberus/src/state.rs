@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-const STATE_DIR: &str = "/var/lib/velogin";
+const STATE_DIR: &str = "/var/lib/cerberus";
 
 /// AccountsService avatar convention — populated by every mainstream DE's
 /// user-settings panel, so we get avatars for free.
@@ -16,7 +16,7 @@ pub fn avatar_path(username: &str) -> Option<PathBuf> {
 }
 
 /// Directories scanned for greeter wallpapers (non-recursive).
-const WALLPAPER_DIRS: [&str; 2] = ["/etc/velogin", "/etc/velogin/wallpapers"];
+const WALLPAPER_DIRS: [&str; 2] = ["/etc/cerberus", "/etc/cerberus/wallpapers"];
 /// Hard cap on candidates so a stuffed directory can't stall the greeter.
 const MAX_WALLPAPERS: usize = 64;
 

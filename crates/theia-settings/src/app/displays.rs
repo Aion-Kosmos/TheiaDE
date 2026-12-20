@@ -76,7 +76,7 @@ impl SettingsApp {
         self.displays.reload_at = None;
         let reply = match self.displays.source.as_mut() {
             Some(read) => read(),
-            None => Err("Displays need a running Veil session".to_string()),
+            None => Err("Displays need a running Theia session".to_string()),
         };
         match reply.and_then(|v| displays::parse(&v)) {
             Ok(outputs) => {

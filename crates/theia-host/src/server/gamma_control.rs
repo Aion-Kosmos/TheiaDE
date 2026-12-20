@@ -198,7 +198,7 @@ mod tests {
 
     fn tempfile_in_tmp() -> std::fs::File {
         let p = std::env::temp_dir().join(format!(
-            "veil-gamma-test-{}-{:?}",
+            "theia-gamma-test-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

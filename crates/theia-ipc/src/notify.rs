@@ -7,7 +7,7 @@
 //!   `notify.dnd` or `notify.panel` command. `notify` owns the DND flag and the
 //!   panel, so `toggle` is resolved there, not in the master.
 //!
-//! `veil ctl notify.dnd` and `veil ctl notify.panel` send no arguments and
+//! `theia ctl notify.dnd` and `theia ctl notify.panel` send no arguments and
 //! mean `toggle`, so they work as keybind targets as they are.
 
 use serde::de::DeserializeOwned;

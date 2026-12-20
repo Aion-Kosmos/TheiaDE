@@ -923,7 +923,7 @@ pub(super) fn composite_one_monitor(
         // workspace 3 has no bearing on what this monitor's bar shows for
         // its own workspace 3. Matches the dumb-separation model: each
         // monitor's bar is exactly as if it were the only monitor.
-        let mut occupancy = [0u8; veil_config::WORKSPACE_COUNT as usize];
+        let mut occupancy = [0u8; theia_config::WORKSPACE_COUNT as usize];
         for t in state
             .toplevels
             .iter()
@@ -1065,7 +1065,7 @@ pub(super) fn ship_frame(
 /// Composite attempts skipped by S1 backpressure since the last tick-trace line.
 pub(super) static BP_SKIPS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// 6a trace counters, drained by the `VEIL_TICK_TRACE` line: frames that took
+/// 6a trace counters, drained by the `THEIA_TICK_TRACE` line: frames that took
 /// the damage-limited path, and why the others fell back to a full repaint
 /// (unclipped overlay up / damage already covers the output / last frame's
 /// buffer not reusable).

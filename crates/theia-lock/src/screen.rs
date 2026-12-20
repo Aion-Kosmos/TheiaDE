@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use tiny_skia::{
     Color, FillRule, FilterQuality, Paint, PathBuilder, Pattern, Pixmap, SpreadMode, Transform,
 };
-use veil_ui::modal::Key;
-use veil_ui::{
+use theia_ui::modal::Key;
+use theia_ui::{
     fill_circle, fill_rounded_rect, stroke_circle, stroke_rounded_rect, FontConfig, Keysym, Role,
     TextSystem, Theme,
 };
@@ -141,7 +141,7 @@ pub struct LockScreen {
 
 impl LockScreen {
     pub fn new(
-        tokens: &veil_palette::Tokens,
+        tokens: &theia_palette::Tokens,
         font: Option<&FontConfig>,
         user: &str,
         avatar: Option<Pixmap>,
@@ -649,7 +649,7 @@ mod tests {
     use super::*;
 
     fn screen() -> LockScreen {
-        LockScreen::new(&veil_palette::Tokens::default(), None, "abyss", None)
+        LockScreen::new(&theia_palette::Tokens::default(), None, "abyss", None)
     }
 
     fn key(sym: Keysym, text: Option<&str>) -> Key {
@@ -749,7 +749,7 @@ mod tests {
     fn a_profile_picture_replaces_the_initial_and_is_clipped_to_a_circle() {
         let mut red = Pixmap::new(crate::avatar::SIDE, crate::avatar::SIDE).unwrap();
         red.fill(Color::from_rgba8(255, 0, 0, 255));
-        let mut s = LockScreen::new(&veil_palette::Tokens::default(), None, "abyss", Some(red));
+        let mut s = LockScreen::new(&theia_palette::Tokens::default(), None, "abyss", Some(red));
         let (w, h) = (640u32, 360u32);
         let px = s.render(w, h);
         let at = |x: u32, y: u32| {

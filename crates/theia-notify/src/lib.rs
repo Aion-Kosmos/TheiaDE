@@ -1,8 +1,8 @@
-//! veil-notify: the Veil notification service.
+//! theia-notify: the Theia notification service.
 //!
 //! Phase 4 builds this crate in steps; each one compiles and passes on its own.
 //! Steps 1 and 2 are the pure data, timing and geometry parts; steps 3 and 4 are
-//! the two connections (D-Bus and the Veil IPC):
+//! the two connections (D-Bus and the Theia IPC):
 //!
 //! - [`text`]: plain-text cleaning and safe truncation
 //! - [`markup`]: the `<b> <i> <u>` body subset, one parser for input and storage
@@ -19,10 +19,10 @@
 //! - [`layout`]: toast stack rectangles, input regions, click hit-testing
 //! - [`ids`]: the shared, persisted id counter
 //! - [`dbus`]: the `org.freedesktop.Notifications` service on a worker thread
-//! - [`ipc`]: the Veil IPC client: bell state out, control events in
+//! - [`ipc`]: the Theia IPC client: bell state out, control events in
 //!
 //! Later steps add toasts (5), the history panel (6) and the
-//! `veil shell notify` entry (7).
+//! `theia shell notify` entry (7).
 
 pub mod app;
 pub mod dbus;

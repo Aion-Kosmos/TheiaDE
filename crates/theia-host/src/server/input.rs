@@ -198,10 +198,10 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                     }
 
                     let mod_held = match st.keybinds.mod_key {
-                        veil_config::ModKey::Super => mods.logo,
-                        veil_config::ModKey::Ctrl => mods.ctrl,
-                        veil_config::ModKey::Alt => mods.alt,
-                        veil_config::ModKey::Shift => mods.shift,
+                        theia_config::ModKey::Super => mods.logo,
+                        theia_config::ModKey::Ctrl => mods.ctrl,
+                        theia_config::ModKey::Alt => mods.alt,
+                        theia_config::ModKey::Shift => mods.shift,
                     };
                     if mod_held {
                         // Help overlay rides whatever mod_key is configured,
@@ -214,9 +214,9 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                         }
                         if let Some(action) = st.keybinds.action_for(ch) {
                             let enabled = match action {
-                                veil_config::Action::ToggleLauncher => st.components.launch,
-                                veil_config::Action::TogglePower => st.components.power,
-                                veil_config::Action::ToggleSettings => st.components.settings,
+                                theia_config::Action::ToggleLauncher => st.components.launch,
+                                theia_config::Action::TogglePower => st.components.power,
+                                theia_config::Action::ToggleSettings => st.components.settings,
                                 _ => true,
                             };
                             if !enabled {
@@ -672,11 +672,11 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             while state.layer_outputs.len() < state.monitors.len() {
                 let n = state.layer_outputs.len();
                 let out = Output::new(
-                    format!("veil-host-{n}"),
+                    format!("theia-host-{n}"),
                     PhysicalProperties {
                         size: (0, 0).into(),
                         subpixel: Subpixel::Unknown,
-                        make: "veil".into(),
+                        make: "theia".into(),
                         model: "host".into(),
                     },
                 );
@@ -704,8 +704,8 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             state.shell_ready = true;
             // First time through this also loads the configured wallpaper;
             // later (hotplug / mode change) it just re-scales for new sizes.
-            let wp_cfg = veil_config::config_path()
-                .and_then(|p| veil_config::try_load(&p).ok())
+            let wp_cfg = theia_config::config_path()
+                .and_then(|p| theia_config::try_load(&p).ok())
                 .and_then(|c| c.wallpaper);
             state.wallpaper.configure(wp_cfg);
             request_wallpaper(state);
@@ -919,16 +919,16 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             tracing::info!("[idle/session] lid switch: closed={closed}");
             if closed {
                 match state.idle_now().lid_action {
-                    veil_config::LidAction::Nothing => {
+                    theia_config::LidAction::Nothing => {
                         tracing::debug!("[idle/session] lid closed: configured action is nothing");
                     }
-                    veil_config::LidAction::Lock => {
+                    theia_config::LidAction::Lock => {
                         state.request_lock();
                     }
-                    veil_config::LidAction::Suspend => {
+                    theia_config::LidAction::Suspend => {
                         state.request_suspend();
                     }
-                    veil_config::LidAction::LockSuspend => {
+                    theia_config::LidAction::LockSuspend => {
                         // Suspend only once the lock is in place, so waking
                         // up shows the lock, not the desktop. With no lock
                         // client available there is nothing to wait for.
