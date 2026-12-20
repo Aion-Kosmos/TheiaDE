@@ -18,6 +18,7 @@ It is built for people who like tiling window managers but don't want a weekend 
 - **It doesn't fall over when a part does.** The shell components are supervised, and the compositor has built-in fallbacks. If the bar crashes, a built-in bar takes over and the session keeps running.
 - **You opt out, not in.** Run the full desktop, switch individual components off (`lite_mode`) to use your own bar, launcher or lock screen, or run `veil-bare`, the compositor alone. Same compositor in all three.
 - **It runs places most compositors don't.** On a bare TTY it drives the GPU directly (DRM/KMS). It can also run *inside a terminal*, drawing with kitty graphics, pixel or ASCII modes, so you can use it over SSH or on a machine with no display server at all.
+- **Windows move like they mean it.** New windows grow and fade in, closing ones shrink and fade out, and everything the layout moves (splits, resizes, swaps, layout toggles) glides to its place, redirecting smoothly if you change your mind mid-move. Rounded corners, borders and shadows are configurable, and so are the speed and easing of all of it (`animation_speed`, `animation_curve`).
 - **Two ways to tile.** Dwindle (binary split) or scroll (an endless strip with no window cap), switchable on the fly. Each workspace remembers its own layout, focus and split ratios. Dialogs and fixed-size windows float on their own.
 - **Made for laptops too.** Per-power-source idle, lock, suspend and lid rules, power profile switching, touchpad options (natural scroll, tap, speed, click method), per-output display modes and positions, and a settings app with WiFi, audio and battery pages.
 - **Config you can read.** One commented TOML file, hot-reloaded with `Mod + ;`, and a small config is a fine config: anything you leave out uses a built-in default.
@@ -48,7 +49,7 @@ position = "bottom"
 Honest status, so you know what you're getting:
 
 - **Daily-drivable:** tiling, workspaces, floating, multi-monitor, clipboard, XWayland, screenshots, screen sharing and window capture through the portals, lock screen, idle and lid handling, notifications.
-- **In progress:** visual polish such as animations and rounded corners, and input feel on some hardware.
+- **In progress:** input feel on some hardware, and more visual polish on top of the window animations.
 - **Young and single-developer.** Expect rough edges. There is no plugin API or scripting layer yet; configuration is TOML plus the `veil ctl` command.
 - **Linux only**, x86_64 and aarch64.
 
@@ -226,7 +227,7 @@ Themes: `default`, `nord`, `dracula`, `catppuccin`, `gruvbox`, `everforest`, `to
 |---|---|
 | `[bar]` | `enabled`, `position` (`top`/`bottom`), `height`, `shell`, and `left` / `center` / `right` widget lists. Widgets: `workspaces window_title clock battery cpu memory disk temp network audio media weather systray notifications control_center activities custom:<name>`. Per-widget options in `[bar.widgets]` |
 | `[keybinds]` | `mod_key`, every remappable key above, and `apps` |
-| `[windows]` | `float = [...]` app ids (exact, `prefix*`, `*suffix`, `*contains*`) or `title:text`; `float_defaults` |
+| `[windows]` | `float = [...]` app ids (exact, `prefix*`, `*suffix`, `*contains*`) or `title:text`; `float_defaults`; look: `corner_radius`, `border_width`, `shadow`; motion: `animations`, `animation_speed` (percent), `animation_curve` (`quint` / `cubic` / `expo` / `linear`) |
 | `[notify]` | `shell`, `timeout`, `max_visible`, `dnd_critical` |
 | `[osd]` | `shell`, `enabled` |
 | `[polkit]` | `shell`: turn off if you run another auth agent |
