@@ -1,0 +1,12 @@
+#%PAM-1.0
+# veil-lock PAM service for Debian / Ubuntu: install to /etc/pam.d/veil-lock
+#
+#   install -Dm644 crates/veil-lock/dist/pam.d/veil-lock.debian /etc/pam.d/veil-lock
+#
+# Authentication only (the session is already open). `common-auth` is
+# Debian's normal unlock stack: unix password plus whatever else (pam_u2f,
+# fprintd) is configured there. Arch and Fedora use the `veil-lock` file.
+#
+# If this file is missing, veil-lock falls back to `login`.
+@include common-auth
+@include common-account

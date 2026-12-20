@@ -37,6 +37,9 @@ case "$flavor" in
     install -Dm644 "$here/veil.desktop" "$pkg/usr/share/wayland-sessions/veil.desktop"
     install -Dm644 "$here/veil-portals.conf" "$pkg/usr/share/xdg-desktop-portal/veil-portals.conf"
     install -Dm644 "$root/config.toml" "$pkg/usr/share/veil-host/config.toml"
+    # The lock screen's PAM service (Debian's stack). A conffile, so local
+    # edits survive upgrades.
+    install -Dm644 "$root/crates/veil-lock/dist/pam.d/veil-lock.debian" "$pkg/etc/pam.d/veil-lock"
     ;;
   veil-bare)
     name=veil-bare
@@ -77,6 +80,11 @@ mkdir -p "$work/debian"
 : > "$work/debian/control"
 shlibs=$(cd "$work" && dpkg-shlibdeps -O -e"$bin" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')
 [ -n "$shlibs" ] || { echo "dpkg-shlibdeps produced no Depends for $bin" >&2; exit 1; }
+
+# Anything under /etc is a conffile.
+if [ -d "$pkg/etc" ]; then
+  (cd "$pkg" && find etc -type f | sed 's#^#/#') > "$pkg/DEBIAN/conffiles"
+fi
 
 size=$(du -sk "$pkg" | cut -f1)
 {

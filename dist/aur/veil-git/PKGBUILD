@@ -22,6 +22,7 @@ optdepends=(
   'xorg-xwayland: X11 application support'
   'ttf-jetbrains-mono-nerd: bar and shell icons'
 )
+backup=('etc/pam.d/veil-lock')
 provides=("veil=${pkgver}")
 conflicts=('veil')
 source=("${pkgname}::git+${url}.git")
@@ -52,6 +53,7 @@ package() {
   install -Dm644 dist/veil.desktop "${pkgdir}/usr/share/wayland-sessions/veil.desktop"
   install -Dm644 dist/veil-portals.conf \
     "${pkgdir}/usr/share/xdg-desktop-portal/veil-portals.conf"
+  install -Dm644 crates/veil-lock/dist/pam.d/veil-lock "${pkgdir}/etc/pam.d/veil-lock"
   install -Dm644 dist/PACKAGES.md "${pkgdir}/usr/share/doc/${pkgname}/PACKAGES.md"
   install -Dm644 TRADEMARK.md "${pkgdir}/usr/share/licenses/${pkgname}/TRADEMARK.md"
 }
