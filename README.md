@@ -2,15 +2,57 @@
 
 <sub>The name "Veil" is due to change: the compositor becomes **Theia**. See [TRADEMARK.md](TRADEMARK.md).</sub>
 
-A fast, opinionated Wayland compositor and desktop shell, written in Rust. It gives you a strong default desktop without forcing a pile of extras on you: the base is clean, the extras are opt-in, and everything is a TOML file away from being yours.
+<!-- TODO: screenshot or short GIF here (docs/screenshot.png). Nothing sells a compositor like seeing it. -->
 
-- DRM/KMS on a bare TTY, or nested in a terminal / over SSH
-- Dwindle and scroll tiling, floating windows, 9 workspaces
-- A supervised shell (bar, launcher, notifications, power menu, OSD, settings, lock screen, polkit agent), each part optional
-- Three modes: full desktop, modular, or compositor-only
-- Hot-reloadable config; nothing needs a rebuild
+## About
 
-> Active development. `config.toml` in this repo is the commented source of truth for every option; this README is a map of it.
+Veil is a Wayland compositor **and** the desktop around it, written from scratch in Rust: tiling window management, a status bar, launcher, notifications, volume/brightness overlay, power menu, settings app, lock screen and PolicyKit agent. One project, one config file, one theme, no assembling a desktop out of six unrelated programs.
+
+It is built for people who like tiling window managers but don't want a weekend of gluing parts together, and who don't want a heavy desktop environment either. You get a complete, themed session after one install. Every piece beyond the compositor is optional, so you can keep what you like and swap out the rest.
+
+> Active development. The core desktop is daily-drivable; the polish is still catching up (see [Where it stands](#where-it-stands)).
+
+## Why use it
+
+- **It's a whole desktop, already working together.** The bar, launcher, notifications, lock screen and settings all read the same `config.toml` and the same theme. Pick `theme = "wallpaper"` and the whole session recolours itself from your wallpaper.
+- **It doesn't fall over when a part does.** The shell components are supervised, and the compositor has built-in fallbacks. If the bar crashes, a built-in bar takes over and the session keeps running.
+- **You opt out, not in.** Run the full desktop, switch individual components off (`lite_mode`) to use your own bar, launcher or lock screen, or run `veil-bare`, the compositor alone. Same compositor in all three.
+- **It runs places most compositors don't.** On a bare TTY it drives the GPU directly (DRM/KMS). It can also run *inside a terminal*, drawing with kitty graphics, pixel or ASCII modes, so you can use it over SSH or on a machine with no display server at all.
+- **Two ways to tile.** Dwindle (binary split) or scroll (an endless strip with no window cap), switchable on the fly. Each workspace remembers its own layout, focus and split ratios. Dialogs and fixed-size windows float on their own.
+- **Made for laptops too.** Per-power-source idle, lock, suspend and lid rules, power profile switching, touchpad options (natural scroll, tap, speed, click method), per-output display modes and positions, and a settings app with WiFi, audio and battery pages.
+- **Config you can read.** One commented TOML file, hot-reloaded with `Mod + ;`, and a small config is a fine config: anything you leave out uses a built-in default.
+- **Open and hackable.** All Rust, GPL-3.0, each component its own crate. If you want to change how something works, it is a small codebase you can read.
+
+## First five minutes
+
+1. Install it and pick **Veil** in your login manager (see [Installation](#installation)).
+2. `Alt + Enter` opens a terminal, `Alt + d` opens the launcher, `Alt + b` your browser (all configurable).
+3. Open a few windows; they tile automatically. `Alt + h / j / k / l` moves focus, `Alt + w` flips between dwindle and scroll, `Alt + 1..9` switches workspace.
+4. `Alt + ,` opens Settings (WiFi, audio, battery), `Alt + y` picks a wallpaper, and `Alt + /` shows every keybind.
+5. Make it yours: edit `~/.config/veil/config.toml` and press `Alt + ;`. A complete personal config can be this short:
+
+```toml
+theme = "wallpaper"
+wallpaper = "~/Pictures/walls"
+
+[keybinds]
+mod_key = "super"
+apps = [["enter", "kitty"], ["b", "firefox"]]
+
+[bar]
+position = "bottom"
+```
+
+## Where it stands
+
+Honest status, so you know what you're getting:
+
+- **Daily-drivable:** tiling, workspaces, floating, multi-monitor, clipboard, XWayland, screenshots, screen sharing and window capture through the portals, lock screen, idle and lid handling, notifications.
+- **In progress:** visual polish such as animations and rounded corners, and input feel on some hardware.
+- **Young and single-developer.** Expect rough edges. There is no plugin API or scripting layer yet; configuration is TOML plus the `veil ctl` command.
+- **Linux only**, x86_64 and aarch64.
+
+If you want the largest ecosystem of third-party plugins today, a more established compositor will serve you better. If you want something small, complete, and yours to take apart, Veil is for that.
 
 ---
 
@@ -55,7 +97,7 @@ Each release also ships raw binaries, `.tar.gz` files, `config.toml`, and `.deb`
 
 ### Arch / CachyOS (AUR)
 
-PKGBUILDs live in [`dist/aur/`](dist/aur): `veil-git` (full) and `veil-bare-git` (compositor only).
+Not published yet: the AUR packages (`veil-git`, `veil-bare-git`) go up after the rename to Theia. The PKGBUILDs are in [`dist/aur/`](dist/aur) if you want to build them yourself with `makepkg -si`.
 
 ### From source
 

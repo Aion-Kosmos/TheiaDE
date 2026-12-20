@@ -206,7 +206,7 @@ pub struct SurfaceFade {
 impl SurfaceFade {
     /// Start a fresh map fade (0 → 1).
     pub fn map(now: Instant) -> Self {
-        Self::map_for(now, Duration::from_millis(FADE_MS))
+        Self::map_for(now, scaled(FADE_MS))
     }
 
     /// Start a map fade (0 → 1) of a given length.
@@ -232,7 +232,7 @@ impl SurfaceFade {
     /// Begin an unmap fade from the current opacity down to 0.
     pub fn begin_unmap(&mut self, now: Instant) {
         let cur = self.alpha.value(now);
-        self.alpha.start(cur, 0.0, Duration::from_millis(FADE_MS));
+        self.alpha.start(cur, 0.0, scaled(FADE_MS));
         self.alpha.started = Some(now);
         self.unmapping = true;
     }
@@ -280,7 +280,7 @@ impl WorkspaceSlide {
     pub fn start(&mut self, from_offset: i32, now: Instant) {
         self.direction = from_offset.signum();
         self.offset
-            .start(from_offset, 0, Duration::from_millis(SLIDE_MS));
+            .start(from_offset, 0, scaled(SLIDE_MS));
         self.offset.started = Some(now);
     }
 
@@ -323,7 +323,7 @@ impl FocusColorFade {
     pub fn fade_to(&mut self, new_color: [u8; 4], now: Instant) {
         let cur = self.color.value(now);
         self.color
-            .start(cur, new_color, Duration::from_millis(FOCUS_FADE_MS));
+            .start(cur, new_color, scaled(FOCUS_FADE_MS));
         self.color.started = Some(now);
     }
 
@@ -338,7 +338,7 @@ impl FocusColorFade {
 
 // ── Appearance switches ──────────────────────────────────────────────────────
 
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 
 use crate::layout::Rect;
 
@@ -347,13 +347,139 @@ pub const GLIDE_MS: u64 = 170;
 
 static CORNER_RADIUS: AtomicU32 = AtomicU32::new(10);
 static GLIDE_ON: AtomicBool = AtomicBool::new(true);
+static BORDER_W: AtomicU32 = AtomicU32::new(6);
+static SHADOW: AtomicU32 = AtomicU32::new(0);
+static SPEED: AtomicU32 = AtomicU32::new(100);
+static CURVE: AtomicU8 = AtomicU8::new(0);
 
 /// Apply `[windows] corner_radius` / `animations`. Called at startup and on
 /// every config reload; the compositor reads them per frame, so a change shows
 /// on the next one.
-pub fn set_appearance(corner_radius: u32, animations: bool) {
+pub fn set_appearance(corner_radius: u32, animations: bool, border_width: u32, shadow: u32) {
     CORNER_RADIUS.store(corner_radius.min(32), Ordering::Relaxed);
     GLIDE_ON.store(animations, Ordering::Relaxed);
+    BORDER_W.store(border_width.min(6), Ordering::Relaxed);
+    SHADOW.store(shadow.min(24), Ordering::Relaxed);
+}
+
+/// How a glide (and the open/close grow) eases from start to finish. All of
+/// them take a progress `t` in `[0, 1]` and return `0` at the start, `1` at
+/// the end, with no overshoot: windows share 12 px gaps, and a curve that ran
+/// past its target would draw over a neighbour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Curve {
+    /// Ease-out quint: a quick start and a long, soft landing (the default).
+    Quint,
+    /// Ease-out cubic: the same family, gentler.
+    Cubic,
+    /// Ease-out expo: almost all the travel in the first moments.
+    Expo,
+    /// No easing.
+    Linear,
+}
+
+impl Curve {
+    /// The `[windows] animation_curve` spelling; `None` for anything else.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "quint" => Some(Self::Quint),
+            "cubic" => Some(Self::Cubic),
+            "expo" => Some(Self::Expo),
+            "linear" => Some(Self::Linear),
+            _ => None,
+        }
+    }
+
+    fn to_u8(self) -> u8 {
+        match self {
+            Self::Quint => 0,
+            Self::Cubic => 1,
+            Self::Expo => 2,
+            Self::Linear => 3,
+        }
+    }
+
+    fn from_u8(n: u8) -> Self {
+        match n {
+            1 => Self::Cubic,
+            2 => Self::Expo,
+            3 => Self::Linear,
+            _ => Self::Quint,
+        }
+    }
+
+    /// Eased progress for a raw progress `t` (clamped to `[0, 1]`).
+    pub fn ease(self, t: f32) -> f32 {
+        let t = t.clamp(0.0, 1.0);
+        match self {
+            Self::Quint => 1.0 - (1.0 - t).powi(5),
+            Self::Cubic => 1.0 - (1.0 - t).powi(3),
+            // Normalised so it lands exactly on 1.0 at t = 1.
+            Self::Expo => (1.0 - 2f32.powf(-10.0 * t)) / (1.0 - 2f32.powf(-10.0)),
+            Self::Linear => t,
+        }
+    }
+}
+
+/// Apply `[windows] animation_speed` (percent, 100 = normal) and
+/// `animation_curve`. Called at startup and on every config reload.
+pub fn set_motion(speed_percent: u32, curve: &str) {
+    SPEED.store(speed_percent.clamp(25, 400), Ordering::Relaxed);
+    let c = Curve::from_name(curve).unwrap_or(Curve::Quint);
+    CURVE.store(c.to_u8(), Ordering::Relaxed);
+}
+
+/// The easing glides use right now.
+pub fn glide_curve() -> Curve {
+    Curve::from_u8(CURVE.load(Ordering::Relaxed))
+}
+
+/// `base_ms` at `speed` percent: 200 halves it, 50 doubles it. Never zero.
+fn scale_ms(base_ms: u64, speed_percent: u32) -> u64 {
+    (base_ms * 100 / u64::from(speed_percent.clamp(25, 400))).max(1)
+}
+
+/// An animation's duration with the configured speed applied.
+pub fn scaled(base_ms: u64) -> Duration {
+    Duration::from_millis(scale_ms(base_ms, SPEED.load(Ordering::Relaxed)))
+}
+
+/// How much of its size a window grows by while it opens (and shrinks by while
+/// it closes): it starts this fraction smaller, split over both sides.
+pub const OPEN_GROW: f32 = 0.06;
+
+/// The box an opening or closing window is drawn in. `alpha` is its fade (0
+/// just born or gone, 1 fully shown); the box grows with it, so the grow and
+/// the fade always stay in step. The window's content stays where it will end
+/// up and is clipped to this box, so it reads as the window unfolding rather
+/// than a smear. Off with the other window animations.
+pub fn open_rect(r: Rect, alpha: f32) -> Rect {
+    if !glide_enabled() {
+        return r;
+    }
+    open_rect_by(r, alpha)
+}
+
+fn open_rect_by(r: Rect, alpha: f32) -> Rect {
+    let k = (1.0 - alpha.clamp(0.0, 1.0)) * OPEN_GROW * 0.5;
+    let ix = (r.w as f32 * k).round() as i32;
+    let iy = (r.h as f32 * k).round() as i32;
+    Rect {
+        x: r.x + ix,
+        y: r.y + iy,
+        w: (r.w as i32 - 2 * ix).max(1) as u32,
+        h: (r.h as i32 - 2 * iy).max(1) as u32,
+    }
+}
+
+/// Border thickness in pixels (never more than half the tiling gap).
+pub fn border_width() -> u32 {
+    BORDER_W.load(Ordering::Relaxed)
+}
+
+/// Shadow blur in pixels; 0 draws none.
+pub fn shadow_size() -> u32 {
+    SHADOW.load(Ordering::Relaxed)
 }
 
 /// Window corner radius in pixels; 0 draws square corners.
@@ -390,15 +516,15 @@ impl RectGlide {
 
     /// Eased fraction at `now`, `1.0` once finished.
     fn progress(&self, now: Instant) -> f32 {
-        let total = Duration::from_millis(GLIDE_MS).as_secs_f32();
+        let total = scaled(GLIDE_MS).as_secs_f32();
         let t = now.saturating_duration_since(self.started).as_secs_f32() / total;
-        // Ease-out quint: lands softer than the cubic the fades use, which
-        // matters for something that travels across the screen.
-        1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(5)
+        // `quint` (the default) lands softer than the cubic the fades use,
+        // which matters for something that travels across the screen.
+        glide_curve().ease(t)
     }
 
     pub fn is_busy(&self, now: Instant) -> bool {
-        now.saturating_duration_since(self.started) < Duration::from_millis(GLIDE_MS)
+        now.saturating_duration_since(self.started) < scaled(GLIDE_MS)
     }
 
     /// Where the window is drawn at `now`.

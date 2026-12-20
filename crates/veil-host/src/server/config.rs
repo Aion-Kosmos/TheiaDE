@@ -131,10 +131,21 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
     state.float_defaults = new_cfg.windows.float_defaults;
     if crate::anim::corner_radius() != new_cfg.windows.corner_radius
         || crate::anim::glide_enabled() != new_cfg.windows.animations
+        || crate::anim::border_width() != new_cfg.windows.border_width
+        || crate::anim::shadow_size() != new_cfg.windows.shadow
     {
         mark_dirty_full(state);
     }
-    crate::anim::set_appearance(new_cfg.windows.corner_radius, new_cfg.windows.animations);
+    crate::anim::set_motion(
+        new_cfg.windows.animation_speed,
+        &new_cfg.windows.animation_curve,
+    );
+    crate::anim::set_appearance(
+        new_cfg.windows.corner_radius,
+        new_cfg.windows.animations,
+        new_cfg.windows.border_width,
+        new_cfg.windows.shadow,
+    );
     state.background = [
         new_cfg.background[0],
         new_cfg.background[1],

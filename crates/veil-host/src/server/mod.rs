@@ -666,7 +666,13 @@ pub fn run(
     if let Some(Ok(cfg)) = veil_config::config_path().map(|p| veil_config::try_load(&p)) {
         data.state.float_rules = cfg.windows.float;
         data.state.float_defaults = cfg.windows.float_defaults;
-        crate::anim::set_appearance(cfg.windows.corner_radius, cfg.windows.animations);
+        crate::anim::set_motion(cfg.windows.animation_speed, &cfg.windows.animation_curve);
+        crate::anim::set_appearance(
+            cfg.windows.corner_radius,
+            cfg.windows.animations,
+            cfg.windows.border_width,
+            cfg.windows.shadow,
+        );
     }
 
     // ── Calloop event loop ────────────────────────────────────────────────────

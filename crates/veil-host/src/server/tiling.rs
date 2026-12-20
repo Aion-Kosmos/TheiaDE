@@ -260,7 +260,12 @@ pub(super) fn relayout_monitor(state: &mut State, idx: usize) {
             },
         };
         // The border lives just outside the window rect.
-        mark_dirty_rect(state, idx, dirty_rect.inflate(BORDER));
+        if crate::anim::shadow_size() > 0 {
+            // A shadow reaches well past the border; repaint everything.
+            mark_dirty_full(state);
+        } else {
+            mark_dirty_rect(state, idx, dirty_rect.inflate(BORDER));
+        }
     } else {
         mark_dirty_full(state);
     }

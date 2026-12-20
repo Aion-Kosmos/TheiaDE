@@ -110,6 +110,19 @@ pub struct WindowsConfig {
     /// snapping. Off also stops the glide on resize; open/close fades are
     /// unaffected.
     pub animations: bool,
+    /// Border thickness in pixels (0..=6; tiled windows have a 12 px gap, so
+    /// the border may not be wider than half of it). 0 draws none.
+    pub border_width: u32,
+    /// Soft drop shadow around windows: blur radius in pixels (0 = off,
+    /// 0..=24). It costs CPU on every repaint of a window's surroundings.
+    pub shadow: u32,
+    /// How fast every window animation runs, as a percent of normal: 100 is
+    /// the default, 200 twice as fast, 50 half as fast (25..=400).
+    pub animation_speed: u32,
+    /// The easing of window glides and the open/close grow: `"quint"`
+    /// (default, settles softly), `"cubic"`, `"expo"` (fast start, long tail)
+    /// or `"linear"`.
+    pub animation_curve: String,
 }
 
 impl Default for WindowsConfig {
@@ -119,6 +132,10 @@ impl Default for WindowsConfig {
             float_defaults: true,
             corner_radius: 10,
             animations: true,
+            border_width: 6,
+            shadow: 0,
+            animation_speed: 100,
+            animation_curve: "quint".to_string(),
         }
     }
 }
