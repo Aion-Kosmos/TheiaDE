@@ -10,6 +10,13 @@ install -Dm755 "$host" /usr/local/bin/veil-host
 install -Dm755 "$here/veil-session" /usr/local/bin/veil-session
 install -Dm644 "$here/veil.desktop" /usr/share/wayland-sessions/veil.desktop
 install -Dm644 "$here/veil-portals.conf" /usr/share/xdg-desktop-portal/veil-portals.conf
+# Lock screen PAM service: Arch/Fedora stack by default, Debian's where there is
+# no system-auth. Never overwrites one you have already edited.
+if [ ! -e /etc/pam.d/veil-lock ]; then
+  pamsrc="$here/../crates/veil-lock/dist/pam.d/veil-lock"
+  [ -f /etc/pam.d/system-auth ] || pamsrc="$pamsrc.debian"
+  install -Dm644 "$pamsrc" /etc/pam.d/veil-lock
+fi
 echo "Installed. Log out and pick \"Veil\" in velogin."
 echo "File choosers need: pacman -S xdg-desktop-portal xdg-desktop-portal-gtk (see PACKAGES.md)"
 echo "If it drops back to the greeter: ~/.local/state/veil/veil-host.log"

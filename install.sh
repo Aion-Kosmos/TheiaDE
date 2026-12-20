@@ -31,8 +31,10 @@ die() { red "error: $*"; exit 1; }
 
 # ── flavor ────────────────────────────────────────────────────────────────────
 case "$FLAVOR" in
-  full) BIN="veil-host";  SESSION="veil-session";      DESKTOP="veil.desktop";      PORTALS="veil-portals.conf" ;;
-  bare) BIN="veil-bare";  SESSION="veil-bare-session"; DESKTOP="veil-bare.desktop"; PORTALS="veil-bare-portals.conf" ;;
+  full) BIN="veil-host";  SESSION="veil-session";      DESKTOP="veil.desktop";      PORTALS="veil-portals.conf"
+        # The lock screen's PAM service: the distro's own stack differs.
+        if [ -f /etc/pam.d/system-auth ]; then PAMFILE="veil-lock"; else PAMFILE="veil-lock.debian"; fi ;;
+  bare) BIN="veil-bare";  SESSION="veil-bare-session"; DESKTOP="veil-bare.desktop"; PORTALS="veil-bare-portals.conf"; PAMFILE="" ;;
   *)    die "FLAVOR must be \"full\" or \"bare\" (got \"$FLAVOR\")" ;;
 esac
 
@@ -177,10 +179,23 @@ case "$reply" in
       [ -s "$DIST/$f" ] || ok=0
     done
 
+    # Full session only: the lock screen's PAM service (never overwrites yours).
+    if [ -n "$PAMFILE" ] && [ ! -e /etc/pam.d/veil-lock ]; then
+      if [ -f "./crates/veil-lock/dist/pam.d/$PAMFILE" ]; then
+        cp "./crates/veil-lock/dist/pam.d/$PAMFILE" "$DIST/$PAMFILE"
+      else
+        fetch "https://raw.githubusercontent.com/${REPO}/${VERSION}/crates/veil-lock/dist/pam.d/${PAMFILE}" "$DIST/$PAMFILE" 2>/dev/null || true
+      fi
+    fi
+
     if [ "$ok" = "1" ]; then
       put_file "$DIST/$SESSION" "${INSTALL_DIR}/${SESSION}"                       755
       put_file "$DIST/$DESKTOP" "/usr/share/wayland-sessions/${DESKTOP}"          644
       put_file "$DIST/$PORTALS" "/usr/share/xdg-desktop-portal/${PORTALS}"        644
+      if [ -n "$PAMFILE" ] && [ -s "$DIST/$PAMFILE" ] && [ ! -e /etc/pam.d/veil-lock ]; then
+        put_file "$DIST/$PAMFILE" "/etc/pam.d/veil-lock" 644
+        info "installed : /etc/pam.d/veil-lock (lock screen authentication)"
+      fi
       info "installed : ${INSTALL_DIR}/${SESSION}"
       info "installed : /usr/share/wayland-sessions/${DESKTOP}"
       info "installed : /usr/share/xdg-desktop-portal/${PORTALS}"
