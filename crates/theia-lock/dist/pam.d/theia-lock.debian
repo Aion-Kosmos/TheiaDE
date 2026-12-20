@@ -1,0 +1,12 @@
+#%PAM-1.0
+# theia-lock PAM service for Debian / Ubuntu: install to /etc/pam.d/theia-lock
+#
+#   install -Dm644 crates/theia-lock/dist/pam.d/theia-lock.debian /etc/pam.d/theia-lock
+#
+# Authentication only (the session is already open). `common-auth` is
+# Debian's normal unlock stack: unix password plus whatever else (pam_u2f,
+# fprintd) is configured there. Arch and Fedora use the `theia-lock` file.
+#
+# If this file is missing, theia-lock falls back to `login`.
+@include common-auth
+@include common-account

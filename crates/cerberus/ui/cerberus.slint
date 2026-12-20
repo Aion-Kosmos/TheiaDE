@@ -1,0 +1,1118 @@
+// Palette defaults (deep sage); src/theme.rs overrides them from the wallpaper at startup.
+// Flow: clock screen → (click) → username → (enter) → password → login.
+// A remembered user skips straight from the clock to the password field.
+// Runs fullscreen on the linuxkms backend; sized window under winit for dev.
+
+// Every colour in this file comes from here. The defaults are the sage
+// palette; src/theme.rs derives a palette from the wallpaper at startup and
+// overwrites these (see `theme::apply`). Keep this list in sync with
+// `theme::Palette`.
+export global Theme {
+    in property <color> accent: #9db08a;
+    in property <color> secondary: #b7c9a3;
+    in property <color> accent-dark: #7d9369;
+    in property <color> surface: #141f17;
+    in property <color> surface-card: #18211a;
+    in property <color> surface-focused: #1c271f;
+    in property <color> surface-deep: #121a14;
+    in property <color> background: #0b100c;
+    in property <color> text: #e4e9dd;
+}
+
+// ── flat action button (power / reboot / keyboard toggle) ──────────────────
+component IconButton inherits Rectangle {
+    in property <string> label;
+    callback clicked;
+
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: ta.has-hover ? Theme.accent.transparentize(0.85) : transparent;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.accent.transparentize(0.4) : Theme.accent.transparentize(0.8);
+    animate background, border-color { duration: 120ms; }
+
+    Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.label;
+        color: ta.has-hover ? Theme.accent : Theme.accent.with-alpha(0.600);
+        font-size: 19px;
+        animate color { duration: 120ms; }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// ── themed rounded text field ───────────────────────────────────────────────
+component ThemedInput inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> password: false;
+    in property <bool> caps-lock-on: false;
+    in property <string> icon: "";
+    property <bool> reveal: false;
+    callback accepted();
+    callback edited(string);
+    callback focus-gained();
+
+    public function focus-input() { ti.focus(); }
+
+    height: 44px;
+    border-radius: 12px;
+    background: ti.has-focus ? Theme.surface-focused : Theme.surface-card;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.accent : Theme.accent.with-alpha(0.200);
+    drop-shadow-blur: ti.has-focus ? 8px : 0px;
+    drop-shadow-color: Theme.accent.with-alpha(0.267);
+    animate border-color, background { duration: 150ms; }
+    clip: true;
+
+    if root.icon != "" : Text {
+        x: 12px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.icon;
+        color: ti.has-focus ? Theme.accent : Theme.accent.with-alpha(0.467);
+        font-size: 15px;
+        animate color { duration: 150ms; }
+    }
+
+    ti := TextInput {
+        x: root.icon != "" ? 38px : 16px;
+        width: parent.width - (root.icon != "" ? 50px : 32px) - (root.password ? 28px : 0px) - (root.password && root.caps-lock-on ? 55px : 0px);
+        height: parent.height;
+        vertical-alignment: center;
+        color: root.password && !root.reveal ? transparent : Theme.text;
+        font-size: 15px;
+        font-family: "Inconsolata";
+        single-line: true;
+        input-type: (root.password && !root.reveal) ? InputType.password : InputType.text;
+        text <=> root.text;
+        accepted => { root.accepted(); }
+        edited => { root.edited(self.text); }
+        changed has-focus => {
+            if (self.has-focus) { root.focus-gained(); }
+        }
+    }
+
+    Text {
+        x: root.icon != "" ? 38px : 16px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.placeholder;
+        color: Theme.text.with-alpha(0.333);
+        font-size: 15px;
+        font-family: "Inconsolata";
+        visible: root.text == "";
+    }
+
+    if root.password && root.caps-lock-on : Text {
+        x: parent.width - 92px;
+        height: 100%;
+        vertical-alignment: center;
+        text: "CAPS LOCK";
+        color: #e06c75;
+        font-size: 11px;
+        font-family: "Inconsolata";
+    }
+
+    // masked view — little orbs standing in for each typed character
+    // (Deliberately NOT `for i in <int>` — Slint's codegen for repeaters
+    // whose model is an int wraps it as `<expr> as i32 .max(0) as usize`,
+    // and if <expr> already ends in a cast (character-count lowers to
+    // `graphemes(...).count() as i32`), that's "cast followed by a method
+    // call", which rustc rejects. Routing through an intermediate `property
+    // <int>` does NOT help — the compiler inlines a trivial single-use int
+    // property straight back into the repeater site, regenerating the same
+    // broken chain. Reproduced on both Slint 1.17 and 1.18.1, so this is a
+    // real upstream codegen bug in that path, not a version-drift fluke.
+    // Fix: repeat over a fixed literal array instead (a different, safe
+    // codegen path) and hide slots past the live length. 40 dots is far
+    // more than any real password needs, and the parent's clip:true already
+    // truncates anything longer, so nothing is lost.
+    property <int> mask-len: root.text.character-count;
+    property <[int]> mask-slots: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,
+        20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39];
+    if root.password && !root.reveal : Rectangle {
+        x: root.icon != "" ? 38px : 16px;
+        width: parent.width - (root.icon != "" ? 50px : 32px) - 42px - (root.caps-lock-on ? 65px : 0px);
+        height: parent.height;
+        clip: true;
+        for slot[i] in root.mask-slots : Rectangle {
+            visible: i < root.mask-len;
+            x: i * 14px;
+            y: (parent.height - self.height) / 2;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+
+    // light sweep — beams across when the eye toggles reveal on/off
+    Rectangle {
+        x: root.reveal ? parent.width + 30px : -60px;
+        y: 0px;
+        width: 60px;
+        height: parent.height;
+        background: @linear-gradient(90deg,
+            transparent 0%, Theme.text.with-alpha(0.400) 42%, #ffffffdd 50%, Theme.text.with-alpha(0.400) 58%, transparent 100%);
+        animate x { duration: 420ms; easing: cubic-bezier(0.3, 0, 0.2, 1); }
+    }
+
+    if root.password : TouchArea {
+        x: parent.width - 44px;
+        width: 40px;
+        height: parent.height;
+        clicked => { root.reveal = !root.reveal; }
+        Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.reveal ? "HIDE" : "SHOW";
+            color: Theme.accent.with-alpha(0.667);
+            font-size: 11px;
+            font-family: "Inconsolata";
+        }
+    }
+
+    TouchArea {
+        width: parent.width - (root.password ? 44px : 0px);
+        clicked => { ti.focus(); }
+    }
+}
+
+// ── virtual keyboard key ────────────────────────────────────────────────────
+component VkKey inherits Rectangle {
+    in property <string> label;
+    in property <length> key-width: 52px;
+    callback pressed;
+
+    width: root.key-width;
+    height: 46px;
+    border-radius: 10px;
+    background: ta.pressed ? Theme.accent.with-alpha(0.333) : (ta.has-hover ? Theme.accent.with-alpha(0.133) : Theme.surface-card);
+    border-width: 1px;
+    border-color: ta.pressed ? Theme.accent : Theme.accent.with-alpha(0.165);
+    animate background { duration: 80ms; }
+
+    Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.label;
+        color: Theme.text;
+        font-size: 17px;
+        font-family: "Inconsolata";
+    }
+
+    ta := TouchArea {
+        clicked => { root.pressed(); }
+    }
+}
+
+export component LoginWindow inherits Window {
+    title: "Abyss";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: Theme.background;
+
+    // ── state from Rust ─────────────────────────────────────────────────────
+    in-out property <string> username;
+    in-out property <string> password;
+    in property <[string]> users: [];
+    in property <[string]> sessions: ["Theia"];
+    in-out property <int> session-index: 0;
+    in property <string> error-msg;
+    in property <string> status-msg: "";
+    in property <bool> busy: false;
+    in property <image> avatar;
+    in property <bool> has-avatar: false;
+    in property <string> user-initial: "?";
+    in property <image> wallpaper;
+    in property <bool> has-wallpaper: false;
+    in property <string> hostname: "void";
+    in property <string> clock-time: "--:--:--";
+    in property <string> clock-date: "";
+    in property <int> cooldown-secs: 0;
+    in property <int> current-tty: 1;
+    in-out property <length> shake-offset: 0px;
+    in-out property <bool> caps-lock-on: false;
+    // true when the username was restored from last-user — hides the
+    // username field and puts the cursor straight into the password.
+    in-out property <bool> user-known: false;
+
+    // ── callbacks into Rust ─────────────────────────────────────────────────
+    callback login(string, string, int);       // username, password, session idx
+    callback poweroff();
+    callback reboot();
+    callback emergency-exit();                 // oh-shit key: HOME — graceful bail
+    callback switch-tty(int);                  // switch to a specific text VT (1..6)
+    callback username-edited(string);          // live — reloads avatar
+    callback vk-key(int, string);              // field (0=user,1=pass), char
+    callback vk-backspace(int);
+
+    // ── local state ─────────────────────────────────────────────────────────
+    property <int> stage: 0;                   // 0 = clock, 1 = login
+    property <int> confirm-action: 0;          // 0 none, 1 poweroff, 2 reboot, 3 tty
+    property <bool> pass-visible: false;
+    property <int> active-field: 0;            // last-focused field for the VK
+    property <bool> vk-visible: false;
+    property <bool> vk-shift: false;
+
+    property <[[string]]> vk-lower: [
+        ["1","2","3","4","5","6","7","8","9","0","-"],
+        ["q","w","e","r","t","y","u","i","o","p"],
+        ["a","s","d","f","g","h","j","k","l"],
+        ["z","x","c","v","b","n","m",".","_"],
+    ];
+    property <[[string]]> vk-upper: [
+        ["!","@","#","$","%","^","&","*","(",")","+"],
+        ["Q","W","E","R","T","Y","U","I","O","P"],
+        ["A","S","D","F","G","H","J","K","L"],
+        ["Z","X","C","V","B","N","M",",","~"],
+    ];
+    property <[[string]]> vk-rows: root.vk-shift ? root.vk-upper : root.vk-lower;
+
+    function do-login() {
+        if (!root.busy && root.cooldown-secs <= 0 && root.username != "") {
+            root.login(root.username, root.password, root.session-index);
+        }
+    }
+
+    function enter-login() {
+        if (root.stage != 0) { return; }
+        root.stage = 1;
+        if (root.username != "") {
+            root.pass-visible = true;
+            pass-input.focus-input();
+        } else {
+            user-input.focus-input();
+        }
+    }
+
+    function show-password() {
+        if (root.username != "") {
+            root.pass-visible = true;
+            pass-input.focus-input();
+        }
+    }
+
+    // ── oh-shit key ──────────────────────────────────────────────────────────
+    // HOME from anywhere (username/password fields included) bails out
+    // of the greeter — quits the event loop exactly like closing the dev window
+    // or an unsuccessful session, which main.rs already tears down gracefully
+    // (drops the UI/DRM master, lets libseat disconnect, then exits with no
+    // PENDING login so no session is spawned). This uses capture-key-pressed,
+    // which runs BEFORE the focused child sees the key: a plain key-pressed
+    // would never fire for HOME, because a TextInput consumes it to move its
+    // cursor — exactly when you're stuck at a field and need the way out. It
+    // also works on the clock screen, whose own FocusScope accepts every key.
+    // Trade-off: HOME no longer jumps to the start of a field's text.
+    killswitch := FocusScope {
+        width: 100%;
+        height: 100%;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Home) {
+                root.emergency-exit();
+                accept
+            } else {
+                reject
+            }
+        }
+
+    // ── background ──────────────────────────────────────────────────────────
+    if root.has-wallpaper : Image {
+        source: root.wallpaper;
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+    }
+    if !root.has-wallpaper : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: @linear-gradient(160deg, Theme.background 0%, Theme.surface-card 55%, Theme.background 100%);
+    }
+    // dim theia over the wallpaper so the card always reads
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.background;
+        opacity: root.has-wallpaper ? 0.45 : 0;
+    }
+
+    // ── top status bar ───────────────────────────────────────────────────────
+    HorizontalLayout {
+        x: 24px;
+        y: 18px;
+        width: parent.width - 48px;
+        height: 32px;
+        alignment: space-between;
+
+        // Hostname badge
+        Rectangle {
+            height: 28px;
+            border-radius: 14px;
+            background: Theme.surface-deep.with-alpha(0.600);
+            border-width: 1px;
+            border-color: Theme.accent.with-alpha(0.200);
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                alignment: center;
+                Text {
+                    text: root.hostname;
+                    color: Theme.secondary.with-alpha(0.933);
+                    font-size: 13px;
+                    font-family: "Syne";
+                    letter-spacing: 1px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Live clock badge (when stage == 1, shown top center)
+        if root.stage == 1 : Rectangle {
+            height: 28px;
+            border-radius: 14px;
+            background: Theme.surface-deep.with-alpha(0.600);
+            border-width: 1px;
+            border-color: Theme.accent.with-alpha(0.200);
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: center;
+                Text {
+                    text: root.clock-time;
+                    color: Theme.text.with-alpha(0.933);
+                    font-size: 13px;
+                    font-family: "Inconsolata";
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Right side badges: TTY switcher badge
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                height: 28px;
+                border-radius: 14px;
+                background: tty-badge-ta.has-hover ? Theme.accent.with-alpha(0.200) : Theme.surface-deep.with-alpha(0.600);
+                border-width: 1px;
+                border-color: tty-badge-ta.has-hover ? Theme.accent.with-alpha(0.667) : Theme.accent.with-alpha(0.200);
+                animate background, border-color { duration: 150ms; }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    alignment: center;
+                    Text {
+                        text: "TTY " + root.current-tty + " [v]";
+                        color: tty-badge-ta.has-hover ? Theme.text : Theme.accent.with-alpha(0.667);
+                        font-size: 12px;
+                        font-family: "Inconsolata";
+                        vertical-alignment: center;
+                    }
+                }
+                tty-badge-ta := TouchArea {
+                    clicked => { root.confirm-action = 3; }
+                }
+            }
+        }
+    }
+
+    // ── theia wordmark, top center — fills the dead space above the clock ────
+    Text {
+        x: (parent.width - self.width) / 2;
+        y: 64px;
+        text: "v e i l";
+        color: Theme.accent.with-alpha(0.227);
+        font-size: 14px;
+        font-family: "Syne";
+        letter-spacing: 6px;
+        opacity: root.stage == 0 ? 1 : 0;
+        animate opacity { duration: 350ms; }
+    }
+
+    // ── login card (frosted glassmorphism design) ──────────────────────────
+    card := Rectangle {
+        width: 380px;
+        height: self.preferred-height;
+        x: (parent.width - self.width) / 2 + root.shake-offset;
+        y: (parent.height - self.height) / 2
+            - (root.vk-visible ? 120px : 0px)
+            + (root.stage == 1 ? 0px : 26px);
+        animate x { duration: 70ms; easing: ease-in-out; }
+        border-radius: 24px;
+        background: @linear-gradient(145deg, Theme.surface.with-alpha(0.933) 0%, Theme.background.with-alpha(0.933) 100%);
+        border-width: 1px;
+        border-color: Theme.accent.with-alpha(0.333);
+        drop-shadow-blur: 40px;
+        drop-shadow-color: #000000dd;
+        opacity: root.stage == 1 ? 1 : 0;
+        animate opacity { duration: 380ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+        animate y { duration: 380ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+        clip: true;
+
+        // Top edge accent gradient sheen
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: 2px;
+            background: @linear-gradient(90deg, transparent 0%, Theme.accent.with-alpha(0.400) 25%, Theme.text.with-alpha(0.867) 50%, Theme.accent.with-alpha(0.400) 75%, transparent 100%);
+        }
+
+        VerticalLayout {
+            padding: 28px;
+            spacing: 12px;
+            alignment: start;
+
+            // Multi-user carousel chips if multiple users exist
+            if root.users.length > 1 : HorizontalLayout {
+                spacing: 6px;
+                alignment: center;
+                height: 32px;
+
+                for u in root.users : Rectangle {
+                    height: 26px;
+                    border-radius: 13px;
+                    background: root.username == u ? Theme.accent.with-alpha(0.267) : Theme.surface-card.with-alpha(0.533);
+                    border-width: 1px;
+                    border-color: root.username == u ? Theme.accent : Theme.accent.with-alpha(0.133);
+                    animate background, border-color { duration: 150ms; }
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        alignment: center;
+                        Text {
+                            text: u;
+                            color: root.username == u ? Theme.text : Theme.accent.with-alpha(0.667);
+                            font-size: 12px;
+                            font-family: "Inconsolata";
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    TouchArea {
+                        clicked => {
+                            root.username = u;
+                            root.user-known = true;
+                            root.username-edited(u);
+                            root.show-password();
+                        }
+                    }
+                }
+            }
+
+            // avatar with breathing halo ring — click it to switch user
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 98px;
+                    height: 98px;
+                    border-radius: 49px;
+                    background: @linear-gradient(135deg, Theme.accent.with-alpha(0.267) 0%, Theme.accent.with-alpha(0.067) 100%);
+                    border-width: 1px;
+                    border-color: avatar-ta.has-hover ? Theme.accent.with-alpha(0.667) : Theme.accent.with-alpha(0.267);
+                    animate border-color, background { duration: 250ms; }
+
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 90px;
+                        height: 90px;
+                        border-radius: 45px;
+                        clip: true;
+                        background: Theme.surface-card;
+                        border-width: 2px;
+                        border-color: Theme.accent;
+
+                        if root.has-avatar : Image {
+                            source: root.avatar;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
+                        }
+                        if !root.has-avatar : Text {
+                            width: 100%;
+                            height: 100%;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            text: root.user-initial;
+                            color: Theme.accent;
+                            font-size: 38px;
+                            font-family: "Syne";
+                        }
+
+                        avatar-ta := TouchArea {
+                            clicked => {
+                                root.user-known = false;
+                                user-input.focus-input();
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: root.username == "" ? "who goes there" : root.username;
+                color: Theme.text;
+                font-size: 19px;
+                font-family: "Syne";
+                horizontal-alignment: center;
+            }
+            if root.user-known : Text {
+                text: "not you? tap the picture";
+                color: Theme.accent.with-alpha(0.400);
+                font-size: 11px;
+                font-family: "Inconsolata";
+                horizontal-alignment: center;
+            }
+
+            // username — collapsed entirely for a remembered user
+            user-input := ThemedInput {
+                placeholder: "username";
+                text <=> root.username;
+                icon: "@";
+                height: root.user-known ? 0px : 44px;
+                opacity: root.user-known ? 0 : 1;
+                animate height, opacity { duration: 300ms; easing: ease-out; }
+                edited(t) => { root.username-edited(t); }
+                accepted => { root.show-password(); }
+                focus-gained => { root.active-field = 0; }
+            }
+
+            // password — slides open once the username is in
+            pass-input := ThemedInput {
+                placeholder: "password";
+                text <=> root.password;
+                password: true;
+                icon: "*";
+                caps-lock-on: root.caps-lock-on;
+                height: root.pass-visible ? 44px : 0px;
+                opacity: root.pass-visible ? 1 : 0;
+                animate height, opacity { duration: 300ms; easing: ease-out; }
+                accepted => { root.do-login(); }
+                focus-gained => { root.active-field = 1; }
+            }
+
+            // session picker pill < Theia >
+            HorizontalLayout {
+                alignment: center;
+                height: 34px;
+
+                Rectangle {
+                    height: 32px;
+                    border-radius: 16px;
+                    background: sess-pill-ta.has-hover ? Theme.surface-focused : Theme.surface;
+                    border-width: 1px;
+                    border-color: sess-pill-ta.has-hover ? Theme.accent.with-alpha(0.400) : Theme.accent.with-alpha(0.200);
+                    animate background, border-color { duration: 150ms; }
+                    sess-pill-ta := TouchArea { }
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 8px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 20px;
+                            height: 20px;
+                            Text {
+                                width: 100%;
+                                height: 100%;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                text: "<";
+                                color: prev-ta.has-hover ? Theme.text : Theme.secondary;
+                                font-size: 16px;
+                                font-family: "Inconsolata";
+                            }
+                            prev-ta := TouchArea {
+                                clicked => {
+                                    root.session-index =
+                                        root.session-index == 0
+                                            ? root.sessions.length - 1
+                                            : root.session-index - 1;
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: "session: " + root.sessions[root.session-index];
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-family: "Inconsolata";
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                        }
+
+                        Rectangle {
+                            width: 20px;
+                            height: 20px;
+                            Text {
+                                width: 100%;
+                                height: 100%;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                text: ">";
+                                color: next-ta.has-hover ? Theme.text : Theme.secondary;
+                                font-size: 16px;
+                                font-family: "Inconsolata";
+                            }
+                            next-ta := TouchArea {
+                                clicked => {
+                                    root.session-index =
+                                        root.session-index >= root.sessions.length - 1
+                                            ? 0
+                                            : root.session-index + 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // login button
+            login-btn := Rectangle {
+                height: 44px;
+                border-radius: 12px;
+                background: lta.has-hover && !root.busy && root.cooldown-secs <= 0
+                    ? @linear-gradient(135deg, Theme.secondary 0%, Theme.accent 100%)
+                    : @linear-gradient(135deg, Theme.accent 0%, Theme.accent-dark 100%);
+                opacity: root.busy || root.cooldown-secs > 0 ? 0.6 : 1;
+                border-width: 1px;
+                border-color: lta.has-hover ? Theme.text.with-alpha(0.533) : Theme.accent.with-alpha(0.333);
+                drop-shadow-blur: lta.has-hover ? 12px : 4px;
+                drop-shadow-color: Theme.accent.with-alpha(0.267);
+                animate background, opacity, border-color { duration: 150ms; }
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: root.cooldown-secs > 0 ? "try again in \{root.cooldown-secs}s"
+                        : root.busy ? (root.status-msg == "" ? "authenticating..." : root.status-msg) : "login";
+                    color: Theme.background;
+                    font-size: 16px;
+                    font-family: "Syne";
+                }
+                lta := TouchArea {
+                    enabled: root.cooldown-secs <= 0;
+                    clicked => {
+                        if (!root.pass-visible) {
+                            root.show-password();
+                        } else {
+                            root.do-login();
+                        }
+                    }
+                }
+            }
+
+            // error line
+            Text {
+                text: root.error-msg;
+                color: #d08770;
+                font-size: 13px;
+                font-family: "Inconsolata";
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                opacity: root.error-msg == "" || root.cooldown-secs > 0 ? 0 : 1;
+                animate opacity { duration: 200ms; }
+            }
+        }
+    }
+
+    // ── clock layer (on top at stage 0; click anywhere to open login) ───────
+    clock-layer := Rectangle {
+        width: 100%;
+        height: 100%;
+        opacity: root.stage == 0 ? 1 : 0;
+        animate opacity { duration: 350ms; easing: ease-out; }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+            y: root.stage == 0 ? 0px : -40px;
+            animate y { duration: 350ms; easing: ease-out; }
+
+            Text {
+                text: root.clock-time;
+                color: Theme.text;
+                font-size: 92px;
+                font-family: "Syne";
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.clock-date;
+                color: Theme.accent;
+                font-size: 20px;
+                font-family: "Inconsolata";
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "click or press any key to log in";
+                color: Theme.accent.with-alpha(0.400);
+                font-size: 13px;
+                font-family: "Inconsolata";
+                horizontal-alignment: center;
+            }
+        }
+
+        if root.stage == 0 : TouchArea {
+            clicked => { root.enter-login(); }
+        }
+
+        // any key press also opens the login card — grabs focus as soon as
+        // the clock is shown since nothing else on stage 0 is focusable.
+        if root.stage == 0 : FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                root.enter-login();
+                accept
+            }
+        }
+    }
+
+    // ── bottom-left: virtual keyboard toggle ────────────────────────────────
+    IconButton {
+        x: 24px;
+        y: parent.height - self.height - 24px;
+        width: 54px;
+        label: "KBD";
+        clicked => { root.vk-visible = !root.vk-visible; }
+    }
+
+    // ── bottom-right: tty + reboot + power (all confirm first) ──────────────
+    IconButton {
+        x: parent.width - self.width * 3 - 48px;
+        y: parent.height - self.height - 24px;
+        width: 54px;
+        label: ">_";
+        clicked => { root.confirm-action = 3; }
+    }
+    IconButton {
+        x: parent.width - self.width * 2 - 36px;
+        y: parent.height - self.height - 24px;
+        width: 54px;
+        label: "RBT";
+        clicked => { root.confirm-action = 2; }
+    }
+    IconButton {
+        x: parent.width - self.width - 24px;
+        y: parent.height - self.height - 24px;
+        width: 54px;
+        label: "PWR";
+        clicked => { root.confirm-action = 1; }
+    }
+
+    // ── virtual keyboard ────────────────────────────────────────────────────
+    if root.vk-visible : Rectangle {
+        width: min(720px, parent.width - 32px);
+        height: vk-layout.preferred-height + 24px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 16px;
+        border-radius: 18px;
+        background: Theme.surface-deep.with-alpha(0.949);
+        border-width: 1px;
+        border-color: Theme.accent.with-alpha(0.267);
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #000000aa;
+
+        vk-layout := VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+
+            for row in root.vk-rows : HorizontalLayout {
+                spacing: 6px;
+                alignment: center;
+                for key in row : VkKey {
+                    label: key;
+                    pressed => { root.vk-key(root.active-field, key); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: center;
+
+                VkKey {
+                    label: "SHIFT";
+                    key-width: 70px;
+                    border-color: root.vk-shift ? Theme.secondary : Theme.accent.with-alpha(0.165);
+                    pressed => { root.vk-shift = !root.vk-shift; }
+                }
+                VkKey {
+                    label: "space";
+                    key-width: 260px;
+                    pressed => { root.vk-key(root.active-field, " "); }
+                }
+                VkKey {
+                    label: "DEL";
+                    key-width: 70px;
+                    pressed => { root.vk-backspace(root.active-field); }
+                }
+                VkKey {
+                    label: "ENTER";
+                    key-width: 80px;
+                    border-color: Theme.secondary.with-alpha(0.400);
+                    pressed => {
+                        if (root.active-field == 0) {
+                            root.show-password();
+                        } else {
+                            root.do-login();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── confirm / TTY switcher overlay (topmost) ────────────────────────────
+    if root.confirm-action != 0 : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.background.with-alpha(0.733);
+
+        // backdrop click cancels
+        TouchArea {
+            clicked => { root.confirm-action = 0; }
+        }
+
+        // Poweroff (1) & Reboot (2) confirmation dialog
+        if root.confirm-action == 1 || root.confirm-action == 2 : Rectangle {
+            width: 320px;
+            height: confirm-layout.preferred-height + 48px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: Theme.surface-deep;
+            border-width: 1px;
+            border-color: Theme.accent.with-alpha(0.333);
+            drop-shadow-blur: 28px;
+            drop-shadow-color: #000000cc;
+
+            TouchArea { }
+
+            confirm-layout := VerticalLayout {
+                padding: 24px;
+                spacing: 18px;
+
+                Text {
+                    text: root.confirm-action == 1 ? "power off?" : "reboot?";
+                    color: Theme.text;
+                    font-size: 19px;
+                    font-family: "Syne";
+                    horizontal-alignment: center;
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    Rectangle {
+                        height: 42px;
+                        border-radius: 12px;
+                        background: cancel-ta.has-hover ? Theme.surface-card : transparent;
+                        border-width: 1px;
+                        border-color: Theme.accent.with-alpha(0.267);
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            text: "cancel";
+                            color: Theme.accent;
+                            font-size: 14px;
+                            font-family: "Inconsolata";
+                        }
+                        cancel-ta := TouchArea {
+                            clicked => { root.confirm-action = 0; }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 42px;
+                        border-radius: 12px;
+                        background: yes-ta.has-hover ? Theme.accent : Theme.accent.with-alpha(0.800);
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            text: root.confirm-action == 1 ? "power off" : "reboot";
+                            color: Theme.background;
+                            font-size: 14px;
+                            font-family: "Syne";
+                        }
+                        yes-ta := TouchArea {
+                            clicked => {
+                                if (root.confirm-action == 1) {
+                                    root.poweroff();
+                                } else {
+                                    root.reboot();
+                                }
+                                root.confirm-action = 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TTY Switcher dialog (confirm-action == 3)
+        if root.confirm-action == 3 : Rectangle {
+            width: 440px;
+            height: tty-layout.preferred-height + 48px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 20px;
+            background: Theme.surface-deep;
+            border-width: 1px;
+            border-color: Theme.accent.with-alpha(0.333);
+            drop-shadow-blur: 32px;
+            drop-shadow-color: #000000dd;
+
+            TouchArea { }
+
+            tty-layout := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+
+                Text {
+                    text: "switch Virtual Terminal (TTY)";
+                    color: Theme.text;
+                    font-size: 18px;
+                    font-family: "Syne";
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: "Select a console VT to switch to:";
+                    color: Theme.accent.with-alpha(0.667);
+                    font-size: 13px;
+                    font-family: "Inconsolata";
+                    horizontal-alignment: center;
+                }
+
+                VerticalLayout {
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for tty-num in [1, 2, 3] : Rectangle {
+                            height: 52px;
+                            border-radius: 12px;
+                            background: tty-num == root.current-tty
+                                ? Theme.accent.with-alpha(0.200)
+                                : (t1-ta.has-hover ? Theme.surface-card : Theme.background);
+                            border-width: 1px;
+                            border-color: tty-num == root.current-tty
+                                ? Theme.accent
+                                : (t1-ta.has-hover ? Theme.accent.with-alpha(0.533) : Theme.accent.with-alpha(0.133));
+                            animate background, border-color { duration: 120ms; }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "TTY " + tty-num;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    font-family: "Inconsolata";
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: tty-num == root.current-tty ? "greeter" : "switch";
+                                    color: tty-num == root.current-tty ? Theme.accent : Theme.accent.with-alpha(0.400);
+                                    font-size: 11px;
+                                    font-family: "Inconsolata";
+                                    horizontal-alignment: center;
+                                }
+                            }
+
+                            t1-ta := TouchArea {
+                                clicked => {
+                                    root.confirm-action = 0;
+                                    root.switch-tty(tty-num);
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for tty-num in [4, 5, 6] : Rectangle {
+                            height: 52px;
+                            border-radius: 12px;
+                            background: tty-num == root.current-tty
+                                ? Theme.accent.with-alpha(0.200)
+                                : (t2-ta.has-hover ? Theme.surface-card : Theme.background);
+                            border-width: 1px;
+                            border-color: tty-num == root.current-tty
+                                ? Theme.accent
+                                : (t2-ta.has-hover ? Theme.accent.with-alpha(0.533) : Theme.accent.with-alpha(0.133));
+                            animate background, border-color { duration: 120ms; }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "TTY " + tty-num;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    font-family: "Inconsolata";
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: tty-num == root.current-tty ? "greeter" : "switch";
+                                    color: tty-num == root.current-tty ? Theme.accent : Theme.accent.with-alpha(0.400);
+                                    font-size: 11px;
+                                    font-family: "Inconsolata";
+                                    horizontal-alignment: center;
+                                }
+                            }
+
+                            t2-ta := TouchArea {
+                                clicked => {
+                                    root.confirm-action = 0;
+                                    root.switch-tty(tty-num);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 40px;
+                    border-radius: 10px;
+                    background: close-tty-ta.has-hover ? Theme.surface-card : transparent;
+                    border-width: 1px;
+                    border-color: Theme.accent.with-alpha(0.267);
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        text: "close";
+                        color: Theme.accent;
+                        font-size: 13px;
+                        font-family: "Inconsolata";
+                    }
+                    close-tty-ta := TouchArea {
+                        clicked => { root.confirm-action = 0; }
+                    }
+                }
+            }
+        }
+    }
+    } // killswitch FocusScope
+}

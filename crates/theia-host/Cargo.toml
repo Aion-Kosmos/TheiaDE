@@ -1,0 +1,50 @@
+[package]
+name    = "theia-host"
+version = "4.0.2"
+edition = "2021"
+license.workspace    = true
+repository.workspace = true
+
+# Nested headless Wayland compositor. Hosts one client, exposes its own
+# WAYLAND_DISPLAY socket. Runs alongside any other compositor (or none).
+
+[lib]
+
+
+[dependencies]
+smithay            = { workspace = true }
+calloop            = { workspace = true }
+zbus               = { workspace = true }
+futures-lite       = { workspace = true }
+async-channel      = { workspace = true }
+tracing            = { workspace = true }
+chrono             = { workspace = true }
+theia-render        = { path = "../theia-render" }
+theia-config        = { path = "../theia-config" }
+theia-ipc           = { path = "../theia-ipc" }
+theia-palette       = { path = "../theia-palette" }
+theia-text          = { path = "../theia-text" }
+serde              = { workspace = true }
+serde_json         = { workspace = true }
+crossterm          = { workspace = true }
+evdev              = { workspace = true }
+input              = { workspace = true }
+drm                = { workspace = true }
+libseat            = { workspace = true }
+libc               = { workspace = true }
+# Wallpaper decode: PNG + JPEG only, same minimal surface as cerberus.
+image              = { workspace = true, features = ["png", "jpeg"] }
+wayland-protocols  = { workspace = true }
+wayland-server     = { workspace = true }
+wayland-protocols-wlr = { workspace = true, features = ["server"] }
+tracing-subscriber = { workspace = true }
+wl-clipboard-rs    = { workspace = true }
+mimalloc           = { workspace = true }
+
+[dev-dependencies]
+tempfile           = { workspace = true }
+# Real notify client against the real IPC server (one end-to-end test in ipc.rs).
+theia-notify        = { path = "../theia-notify" }
+
+[lints]
+workspace = true

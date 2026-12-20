@@ -1,0 +1,79 @@
+name: Cerberus Release
+on:
+  workflow_dispatch:
+    inputs:
+      append_to_latest:
+        description: "Append cerberus.tar.gz to the latest existing release"
+        type: boolean
+        required: true
+        default: false
+      version:
+        description: "Version tag when not appending to latest"
+        required: false
+      title:
+        description: "Release title when not appending to latest"
+        required: false
+permissions:
+  contents: write
+jobs:
+  build-package:
+    name: Build and package cerberus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libseat-dev libgbm-dev libdrm-dev libegl1-mesa-dev libfontconfig1-dev libfreetype6-dev libinput-dev libpam0g-dev libudev-dev libwayland-dev pkg-config build-essential
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build cerberus
+        run: cargo build --release --bin cerberus
+      - name: Stage release bundle
+        run: |
+          set -eu
+          rm -rf release
+          mkdir -p release/cerberus/dist/pam.d
+          cp target/release/cerberus release/cerberus/cerberus
+          cp crates/cerberus/dist/cerberus.service release/cerberus/dist/cerberus.service
+          cp crates/cerberus/dist/pam.d/cerberus release/cerberus/dist/pam.d/cerberus
+          cp crates/cerberus/dist/install.sh release/cerberus/install.sh
+          chmod 755 release/cerberus/cerberus release/cerberus/install.sh
+      - name: Create cerberus tarball
+        run: |
+          set -eu
+          cd release
+          tar -czf cerberus.tar.gz cerberus
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: cerberus-release-artifact
+          path: release/cerberus.tar.gz
+      - name: Resolve release target
+        id: release_target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPEND_TO_LATEST: ${{ github.event.inputs.append_to_latest }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_TITLE: ${{ github.event.inputs.title }}
+        run: |
+          set -eu
+          if [ "$APPEND_TO_LATEST" = "true" ]; then
+            tag_name="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q '.tagName')"
+            release_name="$(gh release view --repo "$GITHUB_REPOSITORY" --json name -q '.name')"
+          else
+            if [ -z "$INPUT_VERSION" ] || [ -z "$INPUT_TITLE" ]; then
+              echo "version and title are required when append_to_latest is false" >&2
+              exit 1
+            fi
+            tag_name="$INPUT_VERSION"
+            release_name="$INPUT_TITLE"
+          fi
+          {
+            echo "tag_name=$tag_name"
+            echo "release_name=$release_name"
+          } >> "$GITHUB_OUTPUT"
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.release_target.outputs.tag_name }}
+          name: ${{ steps.release_target.outputs.release_name }}
+          files: release/cerberus.tar.gz

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Theia (bare)
+Comment=Theia compositor only: no bar or shell, bring your own
+Exec=theia-bare-session
+TryExec=theia-bare-session
+Type=Application
+DesktopNames=theia-bare

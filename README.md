@@ -1,457 +1,335 @@
-# TheHolyVeil / veilTDC
-<sub>The name "veil" is due to change.</sub>
+# Theia
 
+<sub>Formerly Veil. See [Coming from Veil](#coming-from-veil).</sub>
 
-A modular desktop opt-in ecosystem built around a simple idea:
+<!-- TODO: screenshot or short GIF here (docs/screenshot.png). Nothing sells a compositor like seeing it. -->
 
-Veil is not meant to be a bloated “everything and the kitchen sink” desktop environment.
-It is a fast, opinionated, productivity first desktop shell designed to give users a strong default environment without forcing them into a pile of extras they do not want.
+## About
 
-Veil is designed to be:
-- fast
-- minimal by default
-- configurable
-- friendly to opt-in tools
-- modular
-- easy to extend
-- built around recommendations, not clutter
-- opt-in 
-- embedded
-- device-variable
+Theia is a Wayland compositor **and** the desktop around it, written from scratch in Rust: tiling window management, a status bar, launcher, notifications, volume/brightness overlay, power menu, settings app, lock screen and PolicyKit agent. One project, one config file, one theme, no assembling a desktop out of six unrelated programs.
 
-This project is still in active development. The README is a current snapshot of the architecture and direction. May not have up-to-date information. Such as the config and how to edit it. Pray for yourself that the default config.toml has everything in it.
+It is built for people who like tiling window managers but don't want a weekend of gluing parts together, and who don't want a heavy desktop environment either. You get a complete, themed session after one install. Every piece beyond the compositor is optional, so you can keep what you like and swap out the rest.
 
-##  Installation
+https://github.com/user-attachments/assets/9d17f54b-a278-426c-b4b3-5cdc728420e8
 
-### 1. Veil Desktop Environment
+> Active development. The core desktop is daily-drivable; the polish is still catching up (see [Where it stands](#where-it-stands)).
 
-Install `veil-host` using the installer script:
+## Why use it
+
+- **It's a whole desktop, already working together.** The bar, launcher, notifications, lock screen and settings all read the same `config.toml` and the same theme. Pick `theme = "wallpaper"` and the whole session recolours itself from your wallpaper.
+- **It doesn't fall over when a part does.** The shell components are supervised, and the compositor has built-in fallbacks. If the bar crashes, a built-in bar takes over and the session keeps running.
+- **You opt out, not in.** Run the full desktop, switch individual components off (`lite_mode`) to use your own bar, launcher or lock screen, or run `theia-bare`, the compositor alone. Same compositor in all three.
+- **It runs places most compositors don't.** On a bare TTY it drives the GPU directly (DRM/KMS). It can also run *inside a terminal*, drawing with kitty graphics, pixel or ASCII modes, so you can use it over SSH or on a machine with no display server at all.
+- **Windows move like they mean it.** New windows grow and fade in, closing ones shrink and fade out, and everything the layout moves (splits, resizes, swaps, layout toggles) glides to its place, redirecting smoothly if you change your mind mid-move. Rounded corners, borders and shadows are configurable, and so are the speed and easing of all of it (`animation_speed`, `animation_curve`).
+- **Two ways to tile.** Dwindle (binary split) or scroll (an endless strip with no window cap), switchable on the fly. Each workspace remembers its own layout, focus and split ratios. Dialogs and fixed-size windows float on their own.
+- **Made for laptops too.** Per-power-source idle, lock, suspend and lid rules, power profile switching, touchpad options (natural scroll, tap, speed, click method), per-output display modes and positions, and a settings app with WiFi, audio and battery pages.
+- **Config you can read.** One commented TOML file, hot-reloaded with `Mod + ;`, and a small config is a fine config: anything you leave out uses a built-in default.
+- **Open and hackable.** All Rust, GPL-3.0, each component its own crate. If you want to change how something works, it is a small codebase you can read.
+
+## First five minutes
+
+1. Install it and pick **Theia** in your login manager (see [Installation](#installation)).
+2. `Alt + Enter` opens a terminal, `Alt + d` opens the launcher, `Alt + b` your browser (all configurable).
+3. Open a few windows; they tile automatically. `Alt + h / j / k / l` moves focus, `Alt + w` flips between dwindle and scroll, `Alt + 1..9` switches workspace.
+4. `Alt + ,` opens Settings (WiFi, audio, battery), `Alt + y` picks a wallpaper, and `Alt + /` shows every keybind.
+5. Make it yours: edit `~/.config/theia/config.toml` and press `Alt + ;`. A complete personal config can be this short:
+
+```toml
+theme = "wallpaper"
+wallpaper = "~/Pictures/walls"
+
+[keybinds]
+mod_key = "super"
+apps = [["enter", "kitty"], ["b", "firefox"]]
+
+[bar]
+position = "bottom"
+```
+
+## Where it stands
+
+Honest status, so you know what you're getting:
+
+- **Daily-drivable:** tiling, workspaces, floating, multi-monitor, clipboard, XWayland, screenshots, screen sharing and window capture through the portals, lock screen, idle and lid handling, notifications.
+- **In progress:** input feel on some hardware, and more visual polish on top of the window animations.
+- **Young and single-developer.** Expect rough edges. There is no plugin API or scripting layer yet; configuration is TOML plus the `theia ctl` command.
+- **Linux only**, x86_64 and aarch64.
+
+If you want the largest ecosystem of third-party plugins today, a more established compositor will serve you better. If you want something small, complete, and yours to take apart, Theia is for that.
+
+## Coming from Veil
+
+Theia is Veil under a new name; nothing about how it works has been thrown away.
+
+- **Your config carries over.** The first time Theia starts and finds no `~/.config/theia`, it copies `~/.config/veil` (or `veil-bare` to `theia-bare`) across. The old folder is left untouched.
+- **Names changed.** `veil-host` is now `theia-host`, `veil-bare` is `theia-bare`, `veil ctl` is `theia ctl`, the `velogin` login manager is `cerberus`, and every `VEIL_*` environment variable is `THEIA_*`.
+- **Re-pick the session.** Log in through the new "Theia" entry, and remove the old Veil packages first (`veil-host-bin` on the AUR, or the `veil-host` `.deb`).
+- **Miss old veil?** Go here for the legacy releases *https://drive.google.com/drive/folders/1BNcDA6J07-hhOF-N6xbRgDE2nOQiuvbE?usp=sharing*
+
+---
+
+## Sessions: full, modular, bare
+
+| Mode | What you get | How |
+|---|---|---|
+| **Full** | Compositor + the whole shell | default |
+| **Modular** | Full, with chosen components switched off (run your own bar, launcher, lock...) | `lite_mode = true` plus `[components]` / per-component `shell = false` |
+| **Bare** | The compositor alone: no bar, notifications or lock screen | the `theia-bare` binary and session |
+
+Full and bare install side by side and show up as two separate sessions in your login manager. Bare writes `~/.config/theia-bare/config.toml` on first run and shows its keybind list.
+
+---
+
+## Installation
+
+### Installer script
 
 ```bash
+# Full desktop (installs theia-host)
 curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
+
+# Compositor only (installs theia-bare)
+curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | FLAVOR=bare bash
 ```
 
-Or with `wget`:
+`wget -qO- ... | bash` works too. It detects x86_64 / aarch64, downloads the release binary, **verifies it against the release's `SHA256SUMS`**, and optionally installs the login-manager session, the portals config, and a starter `config.toml`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FLAVOR` | `full` | `full` or `bare` |
+| `INSTALL_DIR` | `/usr/local/bin` | e.g. `~/.local/bin` for a non-root install of the binary |
+| `VERSION` | latest | pin a release tag |
+| `THEIA_SKIP_VERIFY` | `0` | `1` skips the checksum check (only for releases that predate `SHA256SUMS`) |
+
+The session `.desktop` file and portals config always go system-wide (`/usr/share/...`) and use `sudo` when needed.
+
+### Release packages
+
+Each release also ships raw binaries, `.tar.gz` files, `config.toml`, and `.deb` packages (`theia-host`, `theia-bare`) for x86_64/amd64 and aarch64/arm64, plus `SHA256SUMS`. The `.deb`s are built on Ubuntu 24.04, so they need glibc 2.39 or newer.
+
+### Arch / CachyOS (AUR)
+
+AUR packages (`theia-git`, `theia-bare-git`) are coming once they've been tested. Until then the PKGBUILDs are in [`dist/aur/`](dist/aur) if you want to build them yourself with `makepkg -si`.
+
+### From source
+
+Rust (stable) and the dev packages for: libdrm, mesa (gbm/EGL), libinput, libseat, libxkbcommon, PAM, udev, fontconfig, freetype.
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
+cargo build --release -p theia                                  # full: target/release/theia
+cargo build --release -p theia --no-default-features --bin theia-bare   # bare
+
+cd dist && sudo ./install-session.sh        # full session (theia-host, theia-session, .desktop, portals)
+cd dist && sudo ./install-bare.sh           # bare session
 ```
 
-*Default install path:* `/usr/local/bin/veil-host` (or set `INSTALL_DIR=~/.local/bin` for non-root install).
+### Login manager (`cerberus`)
 
-### 2. Abyss Login Manager (`velogin`)
-
-**Abyss** (package `velogin`) is a lightweight graphical TTY login manager designed for Veil and Void/Linux systems. It provides PAM authentication, session selection, avatar/wallpaper support, and boots straight into Veil on DRM/KMS hardware.
+`cerberus` is a graphical TTY login manager for Theia: PAM authentication, session selection, avatar and wallpaper support, DRM/KMS output. It is optional; any Wayland-aware display manager can start the Theia session.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/veil-login/dist/install.sh | sudo bash
-```
-
-After installation, enable `velogin`:
-
-```bash
+curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/crates/cerberus/dist/install.sh | sudo bash
 sudo systemctl disable getty@tty1.service
-sudo systemctl enable velogin.service
+sudo systemctl enable cerberus.service
 sudo reboot
 ```
 
+### Recommended packages
+
+Theia ships no apps. [`dist/PACKAGES.md`](dist/PACKAGES.md) lists what the author runs: a terminal, browser, file manager, audio (`pipewire` + `wireplumber`), `polkit`, and the portal stack that file choosers and screen sharing need (`xdg-desktop-portal`, `-gtk`, `-wlr`).
+
 ---
 
-##  Usage & Commands
+## Usage
+
+`theia-host` is the `theia` binary installed under that name; `theia` and `theia-host` behave the same.
 
 ```bash
-# Launch a GUI app inside Veil
-veil-host run thunar
-veil-host run firefox
-
-# Append an app to an already-running Veil instance (works cross-VT via IPC)
-veil-host run -a dolphin
-
-# Boot straight to an empty desktop with the launcher open
-veil-host start
-
-# Run with specific render mode or debug logging
-veil-host run -m halfblock firefox
-veil-host run -d thunar                      # Logs to $XDG_STATE_HOME/veil/veil.log
-
-# Gracefully stop the running instance (SIGTERM)
-veil-host stop
-
-# Inspect resolved configuration and terminal capabilities
-veil-host probe
-veil-host list-modes
+theia-host start                       # empty desktop, launcher open (what a session runs)
+theia-host run kitty                   # launch an app inside Theia
+theia-host run -a dolphin              # add an app to an already-running instance (works cross-VT)
+theia-host run -d thunar               # log to $XDG_STATE_HOME/theia/theia.log
+theia-host stop                        # graceful stop of the running instance
+theia-host probe                       # resolved config + terminal capabilities
+theia-host list-modes                  # render modes, and which one would be chosen
 ```
 
+Control a running session:
+
+```bash
+theia ctl ping
+theia ctl reload                       # reload config.toml
+theia ctl workspace 3
+theia ctl wallpaper ~/Pictures/wall.png   # until the next config reload
+theia ctl restart <component>          # restart a supervised component
+theia ctl palette                      # current palette as JSON
+```
+
+Shell components can also be run by hand: `theia shell <bar|notify|power|osd|launch|settings|lock|screenshot|polkit>`.
+
+**Logs:** `~/.local/state/theia/theia-host.log` (the previous run is `theia-host.log.1`). If a session drops straight back to the greeter, read that file first.
+
 ---
 
-## Keybindings Reference
+## Keybindings
 
-Default modifier key is `Super` (configurable to `Alt`, `Ctrl`, or `Shift` in `config.toml`). Press **`Super+/`** inside Veil anytime to open the live shortcut reference overlay.
+The shipped `config.toml` sets `mod_key = "alt"`, so the table below reads `Alt + ...`. Without a `mod_key` line the built-in default is `Super`. Under a parent compositor or over SSH, terminals never see Super, so use `alt` or `ctrl` there.
 
-| Category | Action | Keybinding |
+Every key in the first table is remappable under `[keybinds]`.
+
+| Action | Default | Key |
 |---|---|---|
-| **Focus** | Move focus left / right / up / down | `Super + h` / `l` / `k` / `j` |
-| **Tiling** | Swap focused window with neighbor | `Super + s` |
-| | Rotate split axis | `Super + r` |
-| | Toggle Layout (Dwindle ↔ Scroll) | `Super + w` |
-| | Grow / Shrink primary pane | `Super + =` / `Super + -` |
-| | Toggle Fullscreen | `Super + g` |
-| | Close focused window | `Super + q` |
-| **Workspaces** | Switch to Workspace 1 – 9 | `Super + 1` .. `9` |
-| | Move window to Workspace 1 – 9 & Follow | `Super + Shift + 1` .. `9` |
-| **DE Tools** | App Launcher (Fuzzy search / Command box) | `Super + d` |
-| | Power Menu (Poweroff / Reboot / Logout) | `Super + p` |
-| | Live Help Overlay | `Super + /` |
-| | Reload Configuration | `Super + ;` |
-| | Graceful Desktop Exit | `Shift + Alt + E` (or `veil-host stop`) |
+| Launcher | `Mod + d` | `launcher` |
+| Power menu | `Mod + p` | `power_menu` |
+| Settings | `Mod + ,` | `settings` |
+| Focus left / right / up / down | `Mod + h / l / k / j` | `focus_*` |
+| Swap with neighbour | `Mod + s` | `swap` |
+| Rotate split axis | `Mod + r` | `rotate` |
+| Toggle layout (dwindle / scroll) | `Mod + w` | `toggle_layout` |
+| Grow / shrink primary pane | `Mod + =` / `Mod + -` | `resize_grow` / `resize_shrink` |
+| Fullscreen (covers the bar) | `Mod + g` | `fullscreen` |
+| Fake fullscreen (keeps the bar) | `Mod + f` | `fake_fullscreen` |
+| Float / tile focused window | `Mod + v` | `toggle_floating` |
+| Close window | `Mod + q` | `close` |
+| Reload config | `Mod + ;` | `reload_config` |
+| Wallpaper chooser | `Mod + y` | `wallpaper_chooser` |
+| Volume up / down | `Mod + [` / `Mod + ]` | `volume_up` / `volume_down` |
+| Volume mute, brightness up / down | unbound | `volume_mute`, `brightness_up`, `brightness_down` |
+
+Fixed (not remappable as a single key):
+
+| Action | Keys |
+|---|---|
+| Help overlay (live keybind list) | `Mod + /` |
+| Switch to workspace 1 to 9 | `Mod + 1` to `9` |
+| Move window to workspace 1 to 9 and follow | `Mod + Shift + 1` to `9` |
+| Graceful quit | `Shift + Alt + E` (or `theia-host stop`) |
+| Move / resize a window | `Mod` + left-drag / right-drag |
+
+Launch binds: `apps = [["enter", "kitty"], ["b", "firefox"]]` under `[keybinds]` binds `Mod + key` to a command, and each one gets a clickable tile on the bar. Screenshot keys are opt-in via `[screenshot]` (see below).
 
 ---
 
-## Configuration (`config.toml`)
+## Configuration
 
-Place your configuration file at `~/.config/veil/config.toml` or `./config.toml`.
+Config lives at `~/.config/theia/config.toml` (or `./config.toml`) and hot-reloads (`Mod + ;` or `theia ctl reload`). Top-level keys must come **before** the first `[table]` header. Anything omitted uses a built-in default, so a config can be three lines long. The commented [`config.toml`](config.toml) in this repo is the full reference; the shipped one is installed to `/usr/share/theia-host/config.toml` by the `.deb`.
+
+### Top level
+
+| Key | Values | Notes |
+|---|---|---|
+| `quality` | `auto`, `kitty`, `pixel`, `pixel256`, `pixel16`, `ascii`, `ascii_edge` | terminal render mode |
+| `output` | `auto`, `drm`, `terminal` | `auto` = terminal under a WM/SSH, DRM on a bare TTY. `THEIA_OUTPUT` overrides |
+| `fps` | `0` or a number | `0` matches the display |
+| `refresh` | `preferred`, `max`, or Hz | DRM mode at the native size |
+| `gpu_render`, `gpu_power` | bool; `high` / `low` | `low` prefers the integrated GPU |
+| `theme`, `theme_mode` | see below; `dark` / `light` / `auto` | `theme_mode` only affects `theme = "wallpaper"` |
+| `background` | `"#RRGGBB"` | overrides the theme background |
+| `wallpaper` | path | or a `[wallpaper]` table |
+| `font` | family name | or a `[font]` table |
+| `clipboard_sync` | bool | share the clipboard with Theia apps; `false` isolates |
+| `lite_mode` | bool | master switch for modular components |
+
+Themes: `default`, `nord`, `dracula`, `catppuccin`, `gruvbox`, `everforest`, `tokyonight`, `solarized`, `rosepine`, `monokai`, `onedark`, `deepsage`, and `wallpaper` (colours derived from the current wallpaper).
+
+### Tables
+
+| Table | Purpose |
+|---|---|
+| `[bar]` | `enabled`, `position` (`top`/`bottom`), `height`, `shell`, and `left` / `center` / `right` widget lists. Widgets: `workspaces window_title clock battery cpu memory disk temp network audio media weather systray notifications control_center activities custom:<name>`. Per-widget options in `[bar.widgets]` |
+| `[keybinds]` | `mod_key`, every remappable key above, and `apps` |
+| `[windows]` | `float = [...]` app ids (exact, `prefix*`, `*suffix`, `*contains*`) or `title:text`; `float_defaults`; look: `corner_radius`, `border_width`, `shadow`; motion: `animations`, `animation_speed` (percent), `animation_curve` (`quint` / `cubic` / `expo` / `linear`) |
+| `[notify]` | `shell`, `timeout`, `max_visible`, `dnd_critical` |
+| `[osd]` | `shell`, `enabled` |
+| `[polkit]` | `shell`: turn off if you run another auth agent |
+| `[components]` | `launch`, `power`, `settings`, `lock`; only honoured with `lite_mode = true` |
+| `[idle]` | `enabled`, `lock_timeout`, `dpms_timeout`, `suspend_timeout`, `lid_action`; per power source in `[idle.ac]` / `[idle.battery]` (these can also set `power_profile`) |
+| `[keyboard]` | XKB `layout`, `variant`, `options`; `repeat_delay_ms`, `repeat_rate` |
+| `[touchpad]` | `natural_scroll`, `tap_to_click`, `pointer_speed`, `click_method` (`clickfinger` / `areas`), `dwt`, `dwt_timeout_ms` |
+| `[display."DP-1"]` | per-output `x`, `y`, `mode` (e.g. `"1920x1080@60"`), keyed by connector name |
+| `[blur]` | background blur for surfaces that ask for it |
+| `[font]` | `family`, `mono`, `icons`, `fallback`, `size`, `weight` |
+| `[wallpaper]` | `engine`, `paths`, `interval`, `shuffle`, `fit` |
+| `[screenshot]` | opt-in. Its presence enables `Print` (screen), `Shift+Print` (area), `Ctrl+Print` (window) |
+
+Example: a modular session that keeps Theia's bar and launcher but runs its own lock screen and polkit agent:
 
 ```toml
-# Quality / Render mode: auto | kitty | pixel | pixel256 | pixel16 | ascii | ascii_edge
-quality = "auto"
+lite_mode = true
 
-# Target framerate cap (0 = match display)
-fps = 0
+[components]
+lock = false
 
-# Output backend preference: auto | drm | terminal
-output = "auto"
-
-# Enable GPU compute acceleration (wgpu Vulkan)
-gpu_render = true
-
-# GPU power preference: high | low (low prefers integrated GPU on hybrid laptops)
-gpu_power = "high"
-
-# Desired refresh rate: preferred | max | <Hz>
-refresh = "max"
-
-# Desktop Color Theme
-# Options: default | nord | dracula | catppuccin | gruvbox | everforest
-#          tokyonight | solarized | rosepine | monokai | onedark | deepsage | wallpaper
-theme = "deepsage"
-theme_mode = "dark" # dark | light | auto (used by theme = "wallpaper")
-
-# Background void-fill color (hex string)
-# background = "#232b26"
-
-# Desktop Status Bar Configuration
-[bar]
-enabled = true
-position = "top" # top | bottom
-shell = true
-
-# Keybindings Configuration
-[keybinds]
-mod_key = "super" # super | alt | ctrl | shift
-
-focus_left      = "h"
-focus_right     = "l"
-focus_up        = "k"
-focus_down      = "j"
-swap            = "s"
-rotate          = "r"
-close           = "q"
-toggle_layout   = "w"
-fullscreen      = "g"
-fake_fullscreen = "f"
-toggle_floating = "v"
-reload_config   = ";"
-resize_grow     = "="
-resize_shrink   = "-"
-
-# Direct Application Launchers (<mod_key> + key)
-# Apps defined here are automatically added to the status bar shortcuts!
-apps = [
-  ["b", "firefox"],
-  ["t", "kitty"],
-]
-
-# Static wallpaper (optional)
-# [wallpaper]
-# engine = "static"
-# paths = ["~/Pictures/Wallpapers"]
-# interval = 600
-# shuffle = true
-# fit = "fill"
+[polkit]
+shell = false
 ```
 
+Components can only be switched off while `lite_mode = true`; with it off, everything is on.
+
 ---
 
+## Wayland support
 
-
-### Supported Wayland Globals
-
-| Global | Support Level |
+| Global | Notes |
 |---|---|
-| `wl_compositor` + `wl_subcompositor` | ✓ Full |
-| `xdg_shell` (toplevel + popup) | ✓ Full |
-| `wl_seat` (keyboard, pointer, touch) | ✓ Full |
-| `wl_shm` | ✓ Full |
-| `wl_data_device_manager` + `primary_selection` | ✓ Full (Clipboard & Selection) |
-| `wl_output` + `xdg_output` | ✓ Full (Multi-Monitor aware) |
-| `zwp_linux_dmabuf_v1` | ✓ Full (GBM / EGL GPU import with SHM fallback) |
-| `linux-drm-syncobj-v1` | ✓ Explicit synchronization |
-| `xdg_decoration` / `xdg_activation` | ✓ Client-side decoration / instant grant |
-| `wp_viewporter` / `wp_fractional_scale` / `wp_presentation_time` | ✓ Full |
-| `tablet` / `idle_inhibit` / `cursor_shape` / `pointer_constraints` | ✓ Supported |
-| `XWayland` | ✓ Spawned automatically for X11 application support |
-
+| `wl_compositor`, `wl_subcompositor`, `xdg_shell` (toplevel + popup), `wl_shm`, `wl_seat` (keyboard, pointer, touch) | core |
+| `wl_data_device_manager`, `primary_selection` | clipboard and selection |
+| `wl_output`, `xdg_output` | multi-monitor |
+| `zwp_linux_dmabuf_v1`, `linux-drm-syncobj-v1` | GBM/EGL GPU import with SHM fallback; explicit sync |
+| `xdg_decoration`, `xdg_activation`, `wp_viewporter`, `wp_fractional_scale`, `wp_presentation_time` | |
+| `tablet`, `idle_inhibit`, `cursor_shape`, `pointer_constraints` | |
+| `zwlr_screencopy`, `ext_image_copy_capture` (output + toplevel sources), `zwlr_foreign_toplevel_management`, `ext_workspace` | screenshots, screen sharing, taskbars |
+| `zwlr_output_management`, `zwlr_output_power_management`, `zwlr_gamma_control`, `ext_idle_notifier`, `ext_background_effect` | display control, night light, idle, blur |
+| `zwlr_virtual_pointer`, `zwlr_input_inhibitor`, `xdg_toplevel_icon`, `xdg_toplevel_drag` | |
+| layer-shell, `ext-session-lock-v1` | the shell's own bar, launcher, OSD and lock screen are clients of these |
+| XWayland | spawned automatically for X11 apps |
 
 ---
 
-## The bigger picture: TheHolyVeil
+## The stack
 
-Veil is part of a larger ecosystem rather than a single standalone app.
+Theia is the desktop layer of a larger, layered stack. Each layer is separate, optional, and independent of the others.
 
-TheHolyVeil is the umbrella identity for a layered stack:
+| Layer | Name | Status |
+|---|---|---|
+| Compositor + shell | **Theia** | this repo |
+| Login manager | **Cerberus** | in this repo, `crates/cerberus` |
+| Operating system | **Apsu** | planned |
+| Package manager / rollback / watchdog | **Iris** / **Chronos** / **Orthrus** | planned |
+| Boot | **limine-lemon** (Limine patchset) | planned |
 
-- boot layer (limine fork)
-  - trusted, optimized, and remade boot
-  - security and control are the concerns of it
-- OS & ISO layer
-  - the operating system base
-  - minimal by default, extensible by choice
-  - reachable & extensible with an installer
-- login layer
-  - easy to use
-  - virtual keyboard friendly
-  - aestheticly pleasing & matching
-  - login manager and environment bootstrap
-- desktop / compositor layer
-  - Veil itself
-  - Full shebang
-  - Configuration decides everything
-  - Seperate graphics modes
-  - Able to run over ssh
-  - Batteries required DE
-  - "We provide the foundation, and you build the house on it"
-  - the actual user-facing desktop environment
-
-Each layer is separate, optional, and intentionally independent. That is a core part of why veil is veil.
-
-This matters because Veil is not trying to be absolute. It is trying to allow you to **use it without being in your way.**
-
----
-
-## What Veil is
-
-Veil is a lightweight Rust-based desktop environment focused on:
-
-- bare-TTY and DRM/KMS operation
-- fast workflow-oriented desktop control
-- workspace management
-- app launching
-- system status and quick actions
-- clean visual styling
-- minimal configuration burden
-- smart defaults over feature dumping
-
-It is built to feel more like an intentionally designed desktop environment than a generic “do everything” shell.
-
----
-
-## The philosophy
-
-We believe desktop environments should be helpful, not noisy.
-
-A desktop should:
-- make work easier
-- keep you productive
-- keep the system responsive
-- give the user a strong default
-- avoid unnecessary bloat
-- support customization without forcing complexity
-- allow optional tools to be installed without becoming mandatory
-
-Veil follows that principle.
-
-This is the point of the whole direction:
-
-- not “everything included”
-- not "everything everywhere all at once"
-- not “every package installed by default”
-- not “the shell pretending to be a full operating environment”
-- not "have a bloated system have fun figuring it out and debloating it"
-- but “a solid base environment with a curated path forward”
-
-
----
-
-## Batteries are not included
-
-Veil is intentionally designed around a more thoughtful model:
-
-- the base experience is clean and usable
-- optional tools can be added by the user
-- recommended packages and services can be provided
-- the environment remains fast and honest
-- users can opt in to whatever ecosystems they actually want
-- general things people dont even use anyway are not installed, thats unnecessary bloat.
-
-This is important.
-
-A lot of desktop environments drift into becoming bloated packages that try to be everything:
-- file manager
-- browser
-- package manager
-- documentation layer
-- launcher ecosystem
-- productivity stack
-- half-finished utilities
-- forced-to-use utilies
-
-Veil does not need to do that.
-
-The preferred model is:
-
-- the shell provides the desktop loop
-- the user chooses the tools they want
-- recommended apps and utilities are available without becoming mandatory
-- configuration remains the place where the environment becomes personal
-
-This keeps the project aligned with the idea of a friendly opt-in environment instead of forced “batteries included” bloat.
-
----
-
-## Friendly opt-in environment
-
-Veil aims to be a friendly desktop environment for real people:
-
-- simple to configure
-- easy to understand
-- easy to extend
-- not locked into heavy assumptions
-- built around ergonomic defaults
-- not judgmental about user preference
-
-This means the project supports:
-
-- custom app launches
-- user-defined keybindings
-- custom themes
-- wallpaper configurability
-- per-user setup
-- optional system services
-- recommended but not mandatory tools
-
-The configuration layer is part of the design. It is not an afterthought.
-
-The project exposes a configuration based settings file for:
-- theme selection
-- bar configuration
-- app definitions
-- wallpaper and background settings
-- keybinding setup
-- output preferences
-- runtime behavior
-
-This matches the philosophy of the project: a desktop that is direct and configurable, not a black box.
-
----
-
-## Current feature set
-
-The repository already includes a substantial set of desktop features and system capabilities.
-
-### Core desktop shell
-- compositor / Wayland desktop runtime
-- window tiling and workspace management
-- window focus and movement
-- resizing and split rotation
-- fullscreen handling
-- app launching from the shell
-
-### Tiling and layout
-- Dwindle-style tiling
-- Scroll-style workspace flow
-- layout switching on the fly
-- split flips and swapping
-- efficient desktop workflow
-
-### Launcher, bar, and desktop chrome
-- built-in app launcher
-- status bar with workspace indicators and app shortcuts
-- power menu
-- quick action surfaces
-- live help/overlay system
-
-### Theme and wallpaper system
-- built-in color themes
-- wallpaper loading and chooser support
-- background styling
-- configurable desktop aesthetics
-
-### Output and rendering
-- DRM/KMS output support
-- terminal mode output support
-- render quality modes
-- GPU-aware rendering paths
-- direct framebuffer support in bare TTY scenarios
-
-### Login and session flow
-- graphical TTY login support
-- PAM-style authentication flow
-- session selection and session startup
-- booting into a proper desktop environment
-
-### Integration
-- Wayland support
-- XWayland support
-- clipboard handling
-- environment integration for GUI apps
-- desktop environment shaping instead of pure window manager behavior
-
-### Configurability
-- hot-reloadable config
-- TOML config file support
-- per-user desktop customization
-- environment tuning without rebuilding the whole system
-
----
-
-## Roadmap: 
-
-To become a true ecosystem, from the bootloader all the way to the clipboard on your screen.
-Bootloader, custom kernel, arch-based operating system, login manager, and semi-desktop environment. 
-
-- Own every stack
-- Be open minded
-- Accept suggestions & feedback in mind
-- "The people" oriented 
-- Acceptable
-
-The goal is to be more void oriented. TheHolyVeil would be TheBigVoid, velogin would be singulard, veil-host (veil) would be Infinity(DE), the limine fork would be Ascend, and then AbyssOS would be the actual operating system. 
-This aligns with our names and presents veil as a more aligned and ecosystem proven product instead of a loose object in the chaos. 
+Theia's own parts are separate crates, so each can be replaced or left out.
 
 ## Project structure
 
-This repository is a Rust workspace with a modular layout:
-
 ```text
 veilTDC/
-├── Cargo.toml
-├── Cargo.lock
-├── config.toml
-├── install.sh
-├── README.md
-├── .cargo/
-├── .github/
-├── dist/
-├── crates/
-│   ├── veil/             # Main multicall binary
-│   ├── veil-config/      # TOML config parsing and validation
-│   ├── veil-host/        # Wayland compositor core
-│   ├── veil-bar/         # Status bar
-│   ├── veil-notify/      # Notification daemon
-│   ├── veil-launch/      # App launcher & calculator
-│   ├── veil-osd/         # On-screen display overlay
-│   ├── veil-power/       # Power menu
-│   ├── veil-lock/        # Lock screen
-│   ├── veil-screenshot/  # Screenshot capture client
-│   └── ...
-└── ...
+├── Cargo.toml  Cargo.lock  config.toml  install.sh
+├── dist/             # session files, portals confs, install scripts, AUR PKGBUILDs, build-deb.sh
+├── .github/          # CI: test, clippy, release, cerberus-release
+└── crates/
+    ├── theia/             # multicall binary: theia, theia-bare
+    ├── theia-host/        # Wayland compositor core
+    ├── theia-render/      # GPU/CPU rendering
+    ├── theia-config/      # TOML parsing, defaults, validation
+    ├── theia-ipc/         # control socket (theia ctl)
+    ├── theia-ui/          # drawing kit, themes, layer-shell client runtime
+    ├── theia-text/        # text and font handling
+    ├── theia-palette/     # wallpaper-to-palette derivation
+    ├── theia-bar/         # status bar
+    ├── theia-launch/      # app launcher and calculator
+    ├── theia-notify/      # notification daemon
+    ├── theia-osd/         # volume / brightness overlay
+    ├── theia-power/       # power menu
+    ├── theia-settings/    # settings app
+    ├── theia-lock/        # lock screen (ext-session-lock, PAM)
+    ├── theia-polkit/      # PolicyKit authentication agent
+    ├── theia-screenshot/  # screenshots (grim + slurp + wl-copy)
+    └── cerberus/       # cerberus login manager
+```
+
+---
+
+## License
+
+Theia is licensed under the **GNU General Public License v3.0 only** ([LICENSE](LICENSE)). The GPL covers the code, not the name: the "Theia" name and logo are covered by the [Trademark Policy](TRADEMARK.md). Distro packaging of unmodified releases needs no permission.

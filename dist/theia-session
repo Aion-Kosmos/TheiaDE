@@ -1,0 +1,25 @@
+#!/bin/sh
+# Theia desktop session. Started by the login manager (cerberus) from
+# theia.desktop; runs theia directly on the VT's DRM/KMS display.
+#
+# If this exits right away, read ~/.local/state/theia/theia-host.log: theia-host
+# writes its own stderr there when launched from a login (libseat/DRM errors
+# included), and keeps the previous run as theia-host.log.1.
+
+# A greeter or parent compositor may have left these; they'd make theia-host
+# think it is nested and draw into a terminal instead of the display.
+unset DISPLAY WAYLAND_DISPLAY
+
+export XDG_CURRENT_DESKTOP=Theia
+export XDG_SESSION_DESKTOP=theia
+export XDG_SESSION_TYPE=wayland
+
+# A real session wants real graphics: use the display directly and never fall
+# back to drawing text on the console.
+export THEIA_OUTPUT=drm
+
+if command -v theia-host >/dev/null 2>&1; then
+  exec theia-host start
+else
+  exec theia start
+fi

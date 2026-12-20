@@ -1,0 +1,23 @@
+[package]
+name        = "theia-settings"
+version     = "0.1.0"
+edition     = "2021"
+license.workspace    = true
+repository.workspace = true
+description = "Supervised on-demand settings app for Theia"
+
+[dependencies]
+theia-ui                = { path = "../theia-ui" }
+theia-text              = { path = "../theia-text" }
+theia-palette           = { path = "../theia-palette" }
+theia-config            = { path = "../theia-config" }
+tiny-skia              = { workspace = true }
+tracing                = { workspace = true }
+tracing-subscriber     = { workspace = true }
+serde_json             = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

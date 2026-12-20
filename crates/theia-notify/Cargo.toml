@@ -1,0 +1,31 @@
+[package]
+name        = "theia-notify"
+version     = "0.1.0"
+edition     = "2021"
+license.workspace    = true
+repository.workspace = true
+description = "Theia notification service: data model, markup sanitiser, history store, rate limiter"
+
+# Steps 1 and 2 are pure logic. Step 3 adds the D-Bus service (zbus, driven by
+# one worker thread, same pattern as theia-bar's media widget). Step 4 adds
+# theia-ipc (the compositor connection). Step 5 adds theia-ui (layer surfaces, drawing).
+[dependencies]
+serde             = { workspace = true }
+serde_json        = { workspace = true }
+thiserror         = { workspace = true }
+tracing           = { workspace = true }
+tracing-subscriber = { workspace = true }
+libc              = { workspace = true }
+zbus              = { workspace = true }
+crossbeam-channel = { workspace = true }
+futures-lite      = { workspace = true }
+theia-ipc          = { path = "../theia-ipc" }
+theia-ui           = { path = "../theia-ui" }
+theia-palette      = { path = "../theia-palette" }
+tiny-skia         = { workspace = true }
+
+[dev-dependencies]
+tempfile   = { workspace = true }
+
+[lints]
+workspace = true

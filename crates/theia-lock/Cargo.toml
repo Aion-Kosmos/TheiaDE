@@ -1,0 +1,26 @@
+[package]
+name        = "theia-lock"
+version     = "0.1.0"
+edition     = "2021"
+license.workspace    = true
+repository.workspace = true
+description = "Session lock screen for Theia: an ext-session-lock-v1 client with PAM authentication"
+
+[dependencies]
+theia-ui                = { path = "../theia-ui" }
+theia-palette           = { path = "../theia-palette" }
+tiny-skia              = { workspace = true }
+smithay-client-toolkit = { workspace = true }
+wayland-client         = { workspace = true }
+rustix                 = { workspace = true }
+pam-client2            = { workspace = true }
+uzers                  = { workspace = true }
+zeroize                = { workspace = true }
+image                  = { workspace = true, features = ["png", "jpeg"] }
+zbus                   = { workspace = true }
+chrono                 = { workspace = true }
+tracing                = { workspace = true }
+tracing-subscriber     = { workspace = true }
+
+[lints]
+workspace = true

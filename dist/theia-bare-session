@@ -1,0 +1,18 @@
+#!/bin/sh
+# theia-bare desktop session: the compositor on its own, no shell. Started by
+# the login manager from theia-bare.desktop; runs directly on the VT's DRM/KMS
+# display. Config: ~/.config/theia-bare/config.toml (written on first run).
+#
+# If this exits right away, read ~/.local/state/theia/theia-host.log (the
+# previous run is theia-host.log.1).
+
+# A greeter or parent compositor may have left these; they'd make the
+# compositor think it is nested and draw into a terminal instead.
+unset DISPLAY WAYLAND_DISPLAY
+
+export XDG_CURRENT_DESKTOP=theia-bare
+export XDG_SESSION_DESKTOP=theia-bare
+export XDG_SESSION_TYPE=wayland
+export THEIA_OUTPUT=drm
+
+exec theia-bare start
