@@ -153,6 +153,90 @@ pub(super) fn apply(
     }
 }
 
+/// Soft drop shadow behind a window whose border-inclusive rect is `outer`
+/// (corner radius `radius`, border included). `blur` is the fall-off distance
+/// in pixels, `alpha` scales the darkest value (about 0.5 of black right at
+/// the edge), and the shadow sits a third of `blur` lower than the window, as
+/// if lit from above. Pixels under the window are skipped: it covers them.
+///
+/// The shadow is an analytic rounded-rectangle distance falloff, so it costs
+/// only the ring of pixels around the window, not a blur pass.
+pub(super) fn draw_shadow(
+    back: &mut [u8],
+    w: u32,
+    h: u32,
+    outer: Rect,
+    radius: u32,
+    blur: u32,
+    alpha: f32,
+    clip: Rect,
+) {
+    if blur == 0 || alpha <= 0.0 || outer.w == 0 || outer.h == 0 {
+        return;
+    }
+    let b = blur as i32;
+    let dy = (blur / 3) as i32;
+    let reach = Rect {
+        x: outer.x - b,
+        y: outer.y - b + dy,
+        w: outer.w + 2 * blur,
+        h: outer.h + 2 * blur,
+    };
+    let region = reach.intersect(&clip.clamp_to(w, h));
+    if region.w == 0 || region.h == 0 {
+        return;
+    }
+    let (rx1, ry1) = (region.x + region.w as i32, region.y + region.h as i32);
+    let hw = outer.w as f32 / 2.0;
+    let hh = outer.h as f32 / 2.0;
+    let cx = outer.x as f32 + hw;
+    let cy = (outer.y + dy) as f32 + hh;
+    let rad = (radius as f32).min(hw.min(hh));
+    let max_a = (0.5 * alpha.clamp(0.0, 1.0)) * 256.0;
+    let ro = radius as i32;
+    let (ox0, oy0) = (outer.x, outer.y);
+    let (ox1, oy1) = (outer.x + outer.w as i32, outer.y + outer.h as i32);
+    for y in region.y..ry1 {
+        // Which x ranges of this row are not hidden under the window. The
+        // window covers its whole rect except the corner squares' outer bits,
+        // which the corner pass restores anyway, so only the straight middle
+        // part of its rows is skipped.
+        let in_rows = y >= oy0 && y < oy1;
+        let in_cross = y >= oy0 + ro && y < oy1 - ro;
+        let spans: [(i32, i32); 2] = if !in_rows {
+            [(region.x, rx1), (0, 0)]
+        } else if in_cross {
+            [(region.x, ox0.min(rx1)), (ox1.max(region.x), rx1)]
+        } else {
+            [
+                (region.x, (ox0 + ro).min(rx1)),
+                ((ox1 - ro).max(region.x), rx1),
+            ]
+        };
+        for (xa, xb) in spans {
+            for x in xa..xb {
+                let qx = (x as f32 + 0.5 - cx).abs() - (hw - rad);
+                let qy = (y as f32 + 0.5 - cy).abs() - (hh - rad);
+                let d = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0)
+                    - rad;
+                if d >= blur as f32 {
+                    continue;
+                }
+                let t = (d / blur as f32).clamp(0.0, 1.0);
+                let fall = (1.0 - t) * (1.0 - t);
+                let a = (max_a * fall) as u32;
+                if a == 0 {
+                    continue;
+                }
+                let i = (y as usize * w as usize + x as usize) * 4;
+                for ch in 0..3 {
+                    back[i + ch] = ((u32::from(back[i + ch]) * (256 - a)) >> 8) as u8;
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,6 +326,43 @@ mod tests {
             p != BG && p != BORDER && p != WIN
         });
         assert!(mixed, "expected at least one blended edge pixel");
+    }
+
+    #[test]
+    fn a_shadow_darkens_around_the_window_and_not_under_it() {
+        let mut buf = vec![0u8; (W * H * 4) as usize];
+        fill(&mut buf, FULL, [200, 200, 200, 255]);
+        let outer = Rect {
+            x: 20,
+            y: 20,
+            w: 24,
+            h: 24,
+        };
+        draw_shadow(&mut buf, W, H, outer, 8, 8, 1.0, FULL);
+        // Under the straight middle of the window: untouched.
+        assert_eq!(px(&buf, 32, 32), [200, 200, 200, 255]);
+        // Just below the window, in the shadow: darker, but not black.
+        let below = px(&buf, 32, 46)[0];
+        assert!(below < 200 && below > 60, "{below}");
+        // Far from it: untouched.
+        assert_eq!(px(&buf, 2, 2), [200, 200, 200, 255]);
+        // Fades with distance.
+        assert!(px(&buf, 32, 50)[0] > below);
+    }
+
+    #[test]
+    fn no_blur_or_no_alpha_draws_no_shadow() {
+        let mut buf = vec![7u8; (W * H * 4) as usize];
+        let before = buf.clone();
+        let outer = Rect {
+            x: 20,
+            y: 20,
+            w: 24,
+            h: 24,
+        };
+        draw_shadow(&mut buf, W, H, outer, 8, 0, 1.0, FULL);
+        draw_shadow(&mut buf, W, H, outer, 8, 8, 0.0, FULL);
+        assert_eq!(buf, before);
     }
 
     #[test]

@@ -164,19 +164,30 @@ pub(super) fn blit_dying_windows(
         };
         let alpha = fade.alpha.value(now);
         let dy = crate::anim::open_slide_offset(alpha);
+        // It shrinks as it fades (the mirror of the open grow); the content
+        // stays put and is clipped to the shrinking box.
+        let shrunk = crate::anim::open_rect(d.rect, alpha);
         draw_border_alpha(
             back,
             w,
             h,
             Rect {
-                y: d.rect.y + dy,
-                ..d.rect
+                y: shrunk.y + dy,
+                ..shrunk
             },
-            BORDER,
+            crate::anim::border_width(),
             d.border,
             clip,
             alpha,
         );
+        let content_clip = if shrunk == d.rect {
+            clip
+        } else {
+            clip.intersect(&Rect {
+                y: shrunk.y + dy,
+                ..shrunk
+            })
+        };
         blit_with_global_alpha(
             back,
             w,
@@ -184,7 +195,7 @@ pub(super) fn blit_dying_windows(
             buf,
             d.rect.x - d.origin.0,
             d.rect.y - d.origin.1 + dy,
-            clip,
+            content_clip,
             alpha,
         );
     }
@@ -506,7 +517,7 @@ pub(super) fn composite_one_monitor(
             x: r.x + out_dx,
             ..*r
         };
-        draw_border_alpha(back, w, h, rr, BORDER, color, clip, 1.0);
+        draw_border_alpha(back, w, h, rr, crate::anim::border_width(), color, clip, 1.0);
         let (gx, gy) = geometry_origin(surf);
         blit_subtree(
             back,
@@ -568,6 +579,11 @@ pub(super) fn composite_one_monitor(
             .get(&sid)
             .map_or(1.0, |f| f.alpha.value(anim_now));
         let dy = crate::anim::open_slide_offset(open_alpha);
+        // The box also grows from slightly smaller as it fades in. `r_full` is
+        // where the window's content sits (and ends up); `r` the box drawn.
+        let r_full = r;
+        let r = crate::anim::open_rect(r, open_alpha);
+        let growing = r != r_full;
         let (gx, gy) = geometry_origin(surf);
         // Rounded corners: remember what lies under the four corners before
         // the border and window go on (see `rounded`). A fullscreen desktop
@@ -577,13 +593,31 @@ pub(super) fn composite_one_monitor(
         } else {
             0
         };
-        let outer = Rect {
-            x: r.x + in_dx - BORDER as i32,
-            y: r.y + dy - BORDER as i32,
-            w: r.w + 2 * BORDER,
-            h: r.h + 2 * BORDER,
+        let bw = if m.fullscreen.is_none() {
+            crate::anim::border_width()
+        } else {
+            0
         };
-        let corners = super::rounded::save(back, w, h, outer, radius, BORDER, clip);
+        let outer = Rect {
+            x: r.x + in_dx - bw as i32,
+            y: r.y + dy - bw as i32,
+            w: r.w + 2 * bw,
+            h: r.h + 2 * bw,
+        };
+        // Soft shadow first, so the corner snapshot below includes it.
+        if m.fullscreen.is_none() {
+            super::rounded::draw_shadow(
+                back,
+                w,
+                h,
+                outer,
+                radius + bw,
+                crate::anim::shadow_size(),
+                open_alpha,
+                clip,
+            );
+        }
+        let corners = super::rounded::save(back, w, h, outer, radius, bw, clip);
         let mut border_paint = [0u8; 4];
         if m.fullscreen.is_none() {
             let target = if i == m.layout.focused {
@@ -616,7 +650,7 @@ pub(super) fn composite_one_monitor(
                     y: r.y + dy,
                     ..r
                 },
-                BORDER,
+                bw,
                 color,
                 clip,
                 open_alpha,
@@ -626,7 +660,7 @@ pub(super) fn composite_one_monitor(
                 sid.clone(),
                 WindowSnap {
                     monitor: idx,
-                    rect: r,
+                    rect: r_full,
                     origin: (gx, gy),
                     border: color,
                 },
@@ -642,7 +676,7 @@ pub(super) fn composite_one_monitor(
                 h,
                 b,
                 surf,
-                (r.x - gx + in_dx, r.y - gy + dy),
+                (r_full.x - gx + in_dx, r_full.y - gy + dy),
                 Rect {
                     x: r.x + in_dx,
                     y: r.y + dy,
@@ -654,7 +688,7 @@ pub(super) fn composite_one_monitor(
         }
         // While gliding, the buffer (still the old size, or already the new
         // one) shows only inside the rect it is drawn at.
-        let content_clip = if glide.is_some() {
+        let content_clip = if glide.is_some() || growing {
             clip.intersect(&Rect {
                 x: r.x + in_dx,
                 y: r.y + dy,
@@ -669,7 +703,7 @@ pub(super) fn composite_one_monitor(
             h,
             &state.surface_buffers,
             surf,
-            (r.x - gx + in_dx, r.y - gy + dy),
+            (r_full.x - gx + in_dx, r_full.y - gy + dy),
             content_clip,
             open_alpha,
         );
@@ -685,7 +719,7 @@ pub(super) fn composite_one_monitor(
                 &state.surface_buffers,
                 &ps,
                 {
-                    let (px, py) = popup_pos(&popup, (r.x, r.y), off);
+                    let (px, py) = popup_pos(&popup, (r_full.x, r_full.y), off);
                     (px + in_dx, py + dy)
                 },
                 clip,

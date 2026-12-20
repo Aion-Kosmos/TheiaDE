@@ -104,6 +104,17 @@ pub(super) fn parse_windows(root: &Table, default: &WindowsConfig) -> WindowsCon
         corner_radius: uint(wt, "corner_radius")
             .map_or(default.corner_radius, |n| n.min(32) as u32),
         animations: get_bool(wt, "animations", default.animations),
+        border_width: uint(wt, "border_width")
+            .map_or(default.border_width, |n| n.min(6) as u32),
+        shadow: uint(wt, "shadow").map_or(default.shadow, |n| n.min(24) as u32),
+        // Clamped so a typo can't freeze every animation or make them flicker.
+        animation_speed: uint(wt, "animation_speed")
+            .map_or(default.animation_speed, |n| n.clamp(25, 400) as u32),
+        // Only the known curves; anything else keeps the default.
+        animation_curve: string(wt, "animation_curve")
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| matches!(s.as_str(), "quint" | "cubic" | "expo" | "linear"))
+            .unwrap_or_else(|| default.animation_curve.clone()),
     }
 }
 

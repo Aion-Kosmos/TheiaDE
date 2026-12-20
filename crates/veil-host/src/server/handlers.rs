@@ -261,7 +261,7 @@ impl CompositorHandler for State {
                                 surface.id(),
                                 crate::anim::SurfaceFade::map_for(
                                     Instant::now(),
-                                    std::time::Duration::from_millis(crate::anim::WINDOW_OPEN_MS),
+                                    crate::anim::scaled(crate::anim::WINDOW_OPEN_MS),
                                 ),
                             );
                         }
