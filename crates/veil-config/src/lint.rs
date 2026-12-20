@@ -166,6 +166,29 @@ pub(super) fn lint_config(root: &Table) -> Vec<String> {
     if let Some(kb) = kb {
         lint_table("keybinds", kb, &keybind_keys(), &mut out);
     }
+    // The parser skips a malformed `apps` entry without a word, which turns a
+    // misplaced bracket into a keybind that silently does nothing.
+    let apps = kb.and_then(|k| k.get("apps")).or_else(|| root.get("apps"));
+    if let Some(toml::Value::Array(items)) = apps {
+        for (i, item) in items.iter().enumerate() {
+            let ok = match item {
+                toml::Value::Table(v) => {
+                    v.get("key").is_some_and(toml::Value::is_str)
+                        && v.get("exec").is_some_and(toml::Value::is_str)
+                }
+                toml::Value::Array(p) => {
+                    matches!(p.as_slice(), [toml::Value::String(_), toml::Value::String(_)])
+                }
+                _ => false,
+            };
+            if !ok {
+                out.push(format!(
+                    "keybinds.apps entry {}: expected [\"key\", \"command\"] (both strings inside ONE pair of brackets) or {{ key = \"..\", exec = \"..\" }}; this entry is ignored",
+                    i + 1
+                ));
+            }
+        }
+    }
     // Component switches only count in lite mode; say so instead of silently
     // ignoring them.
     let lite = root

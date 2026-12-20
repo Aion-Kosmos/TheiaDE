@@ -69,6 +69,40 @@ pub(super) fn apply_keyboard_config(state: &mut State, new: &veil_config::Keyboa
     }
 }
 
+/// Lint the config file at `path`; if it has warnings, toast the first one
+/// (and how many more there are) and return true. The full list is already
+/// in the log: `parse_config` prints every warning as it loads.
+pub(super) fn toast_config_warnings(state: &mut State, path: &std::path::Path) -> bool {
+    let Ok(src) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    let warnings = veil_config::lint_source(&src);
+    let Some(first) = warnings.first() else {
+        return false;
+    };
+    let mut body = first.trim_start_matches("[config] ").replace('\n', " ");
+    if body.chars().count() > 90 {
+        body = body.chars().take(89).collect::<String>() + "…";
+    }
+    if warnings.len() > 1 {
+        body = format!("{body}  (+{} more, see log)", warnings.len() - 1);
+    }
+    let title = if warnings.len() == 1 {
+        "CONFIG WARNING".to_owned()
+    } else {
+        format!("CONFIG WARNINGS ({})", warnings.len())
+    };
+    state.toast(title, body, None, Duration::from_secs(8));
+    true
+}
+
+/// At session start: toast whatever is wrong with the config as it loaded.
+pub(super) fn announce_startup_config_warnings(state: &mut State) {
+    if let Some(p) = veil_config::config_path() {
+        toast_config_warnings(state, &p);
+    }
+}
+
 /// `announce = false` skips the "CONFIG RELOADED" toast. The settings app's
 /// writes use it: a toast per slider move would be noise. Errors always show.
 pub fn reload_config_with(state: &mut State, announce: bool) {
@@ -79,7 +113,7 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
             Err(e) => {
                 let short_err = e.lines().next().unwrap_or("Syntax error").to_string();
                 eprintln!("[config] failed to parse {p:?}: {e}");
-                state.show_osd("CONFIG ERROR", short_err, None, Duration::from_secs(4));
+                state.toast("CONFIG ERROR", short_err, None, Duration::from_secs(6));
                 return;
             }
         },
@@ -181,12 +215,16 @@ pub fn reload_config_with(state: &mut State, announce: bool) {
             .and_then(|f| f.to_str())
             .unwrap_or("config.toml");
         if announce {
-            state.show_osd(
-                "CONFIG RELOADED",
-                format!("Applied {name}"),
-                None,
-                Duration::from_secs(2),
-            );
+            // Warnings win over the "reloaded" confirmation: a bind that was
+            // silently dropped is exactly what the user needs to hear about.
+            if !toast_config_warnings(state, p) {
+                state.show_osd(
+                    "CONFIG RELOADED",
+                    format!("Applied {name}"),
+                    None,
+                    Duration::from_secs(2),
+                );
+            }
         }
         eprintln!("[veil-host] reloaded config from {}", p.display());
     } else {

@@ -840,7 +840,7 @@ pub(super) fn composite_one_monitor(
 
     // Cursor on top — only on the monitor the pointer is actually over.
     // Every other monitor renders with no cursor overlay this tick.
-    if idx == active_idx {
+    if idx == active_idx && !state.hw_cursor_on {
         match &state.cursor_status {
             CursorImageStatus::Surface(cs) => {
                 let hotspot = with_states(cs, |s| {
@@ -1063,6 +1063,9 @@ pub(super) static CAUSE_NONROOT: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(0);
 
 pub(super) fn composite_and_send(state: &mut State) {
+    // Pick up a changed cursor image or a plane that needs re-enabling before
+    // deciding what to paint.
+    super::hwcursor::sync(state);
     if !state.dirty {
         return;
     }

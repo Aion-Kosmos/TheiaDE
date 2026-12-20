@@ -37,6 +37,8 @@ pub(super) fn draw_osd_overlay(
     let is_error = osd.title.contains("ERROR");
     let border_color = if is_error {
         [255, 85, 85, 255]
+    } else if osd.title.contains("WARNING") {
+        [255, 170, 60, 255]
     } else {
         [128, 222, 234, 255]
     };

@@ -231,6 +231,9 @@ impl CompositorHandler for State {
                 });
 
                 IMPORT_NS.fetch_add(t_import.elapsed().as_nanos() as u64, Ordering::Relaxed);
+                if matches!(&self.cursor_status, CursorImageStatus::Surface(cs) if cs == surface) {
+                    self.cursor_gen += 1;
+                }
                 if let Some((bw, bh)) = imported {
                     IMPORT_BYTES.fetch_add(u64::from(bw) * u64::from(bh) * 4, Ordering::Relaxed);
                     // wp_viewporter crop/stretch and buffer_scale: the cache
@@ -657,6 +660,7 @@ impl SeatHandler for State {
     }
     fn cursor_image(&mut self, _s: &Seat<Self>, image: CursorImageStatus) {
         self.cursor_status = image;
+        self.cursor_gen += 1;
         mark_dirty_full(self);
     }
 }

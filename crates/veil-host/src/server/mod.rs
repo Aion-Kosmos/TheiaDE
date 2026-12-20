@@ -172,6 +172,7 @@ mod windows;
 #[allow(unused_imports)]
 pub use windows::*;
 mod rounded;
+mod hwcursor;
 mod tiling;
 #[allow(unused_imports)]
 pub use tiling::*;
@@ -629,6 +630,12 @@ pub fn run(
         window_dying: HashMap::new(),
         loop_handle: None, // set right after the event loop is created
         cursor_status: CursorImageStatus::default_named(),
+        hw_cursor: None,
+        hw_cursor_on: false,
+        hw_image_ok: false,
+        cursor_gen: 1,
+        hw_cursor_gen: 0,
+        hw_last: None,
         focus_cache: None,
         dirty: false,
         frame_tx,
@@ -689,6 +696,7 @@ pub fn run(
         data.state.supervisor.set_exe(exe);
     }
     config::apply_components(&mut data.state);
+    config::announce_startup_config_warnings(&mut data.state);
     data.state
         .layer_shell
         .policy

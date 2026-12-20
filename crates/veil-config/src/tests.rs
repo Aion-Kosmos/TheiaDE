@@ -297,6 +297,21 @@ mod app_bind_tests {
     }
 
     #[test]
+    fn a_malformed_apps_entry_is_reported() {
+        // The easy mistake: two one-element arrays instead of one pair.
+        let w = lint_config(&test_root(
+            "[keybinds]\napps = [[\"enter\", \"kitty\"], [\"d\"], [\"dms ipc launcher toggle\"]]\n",
+        ));
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert!(w[0].contains("entry 2") && w[1].contains("entry 3"), "{w:?}");
+        // Both valid forms stay quiet, at top level too.
+        assert!(lint_config(&test_root(
+            "apps = [[\"enter\", \"kitty\"], { key = \"d\", exec = \"dms ipc launcher toggle\" }]\n"
+        ))
+        .is_empty());
+    }
+
+    #[test]
     fn ignored_component_switches_are_linted() {
         let w = lint_config(&test_root("[bar]\nshell = false\n"));
         assert!(

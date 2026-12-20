@@ -231,6 +231,9 @@ pub struct DrmOutput {
     /// blit / page_flip) and flip outcome counts (ok / EBUSY / error /
     /// "skipped, still pending") every 60 `render_frame` calls, plus every
     /// real page_flip error immediately. Zero cost when unset.
+    /// Hardware cursor handed to the compositor thread (see `hwcursor`);
+    /// kept so a re-modeset can tell it to re-enable the plane.
+    hw: std::sync::OnceLock<Option<std::sync::Arc<super::hwcursor::HwCursor>>>,
     trace: bool,
     trace_n: u32,
     flip_ok: u32,
@@ -348,6 +351,7 @@ impl DrmOutput {
             cards,
             monitors,
             _vt: vt,
+            hw: std::sync::OnceLock::new(),
             trace,
             trace_n: 0,
             flip_ok: 0,
@@ -795,6 +799,20 @@ impl OutputBackend for DrmOutput {
             .map_or((0, 0), |m| (m.width, m.height))
     }
 
+    fn hw_cursor(&self) -> Option<std::sync::Arc<super::hwcursor::HwCursor>> {
+        self.hw
+            .get_or_init(|| {
+                let fds = self
+                    .cards
+                    .iter()
+                    .map(|c| c.as_fd().try_clone_to_owned().ok())
+                    .collect::<Option<Vec<_>>>()?;
+                let heads = self.monitors.iter().map(|m| (m.card_idx, m.crtc)).collect();
+                super::hwcursor::HwCursor::new(fds, heads).map(std::sync::Arc::new)
+            })
+            .clone()
+    }
+
     fn on_vt_switch(&mut self, switch_in: bool) -> io::Result<()> {
         // libseat drives the actual enable/disable via dispatch(); this is a
         // hook for the frame loop. On switch-in, re-assert every monitor's
@@ -1135,6 +1153,10 @@ impl DrmOutput {
         let card = &self.cards[m.card_idx];
         let front = m.back ^ 1;
         card.set_crtc(m.crtc, Some(m.fbs[front]), (0, 0), &[m.conn], Some(m.mode))?;
+        // The cursor plane may have been dropped with the old state.
+        if let Some(h) = self.hw.get().and_then(Option::as_ref) {
+            h.invalidate();
+        }
         // A re-modeset (VT switch back, DPMS on, hotplug) can reset the LUT.
         if m.gamma.is_some() {
             let _ = self.apply_gamma(idx);

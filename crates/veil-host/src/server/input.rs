@@ -336,7 +336,10 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
                     h: 128,
                 }
             }
-            if old_idx == idx {
+            super::hwcursor::sync(state);
+            if state.hw_cursor_on {
+                // The plane moves the pointer; the frame is untouched.
+            } else if old_idx == idx {
                 mark_dirty_rect(
                     state,
                     idx,
@@ -575,6 +578,15 @@ pub(super) fn apply_input(state: &mut State, cmd: InputCmd) {
             // Retile everyone into the new output extent.
             rearrange_layers(state);
             relayout(state);
+        }
+
+        InputCmd::SetHwCursor(hw) => {
+            // Also re-sent after every layout change: a fresh upload and
+            // plane enable, since the display may have been re-programmed.
+            hw.invalidate();
+            state.hw_cursor = Some(hw);
+            state.hw_cursor_gen = state.cursor_gen.wrapping_sub(1);
+            state.hw_last = None;
         }
 
         InputCmd::SetHeads { mut heads } => {

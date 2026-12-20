@@ -6,6 +6,7 @@
 //!   pipeline per connected display, see `monitor_count()`
 
 pub mod drm;
+pub mod hwcursor;
 pub mod modes;
 pub mod terminal;
 
@@ -115,6 +116,12 @@ pub trait OutputBackend {
     /// backend to update cached dimensions without querying the OS on every frame.
     /// Default: no-op (DrmOutput ignores terminal resize events).
     fn on_resize(&mut self, _cols: u16, _rows: u16) {}
+
+    /// A hardware cursor the compositor thread can drive, or `None` (terminal
+    /// output, or a card that cannot give us a cursor buffer).
+    fn hw_cursor(&self) -> Option<std::sync::Arc<hwcursor::HwCursor>> {
+        None
+    }
 
     /// Refresh rate of `monitor` in millihertz (60 Hz = 60_000). Terminal
     /// output has no real refresh, so it reports 60 Hz.
