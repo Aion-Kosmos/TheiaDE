@@ -10,6 +10,8 @@ Theia is a Wayland compositor **and** the desktop around it, written from scratc
 
 It is built for people who like tiling window managers but don't want a weekend of gluing parts together, and who don't want a heavy desktop environment either. You get a complete, themed session after one install. Every piece beyond the compositor is optional, so you can keep what you like and swap out the rest.
 
+https://github.com/user-attachments/assets/9d17f54b-a278-426c-b4b3-5cdc728420e8
+
 > Active development. The core desktop is daily-drivable; the polish is still catching up (see [Where it stands](#where-it-stands)).
 
 ## Why use it
