@@ -834,4 +834,76 @@ mod tests {
             prev = v;
         }
     }
+
+    // ── Motion: speed, curves, open grow ────────────────────────────────────
+
+    #[test]
+    fn every_curve_starts_at_zero_and_lands_on_one() {
+        for c in [Curve::Quint, Curve::Cubic, Curve::Expo, Curve::Linear] {
+            assert!(c.ease(0.0).abs() < 1e-6, "{c:?} start");
+            assert!((c.ease(1.0) - 1.0).abs() < 1e-6, "{c:?} end");
+        }
+    }
+
+    #[test]
+    fn curves_never_overshoot_and_only_move_forward() {
+        for c in [Curve::Quint, Curve::Cubic, Curve::Expo, Curve::Linear] {
+            let mut prev = 0.0;
+            for i in 0..=100 {
+                let v = c.ease(i as f32 / 100.0);
+                assert!((0.0..=1.0 + 1e-6).contains(&v), "{c:?} left [0,1] at {i}");
+                assert!(v + 1e-6 >= prev, "{c:?} went backwards at {i}");
+                prev = v;
+            }
+        }
+    }
+
+    #[test]
+    fn expo_front_loads_more_than_quint_than_cubic() {
+        let t = 0.2;
+        assert!(Curve::Expo.ease(t) > Curve::Quint.ease(t));
+        assert!(Curve::Quint.ease(t) > Curve::Cubic.ease(t));
+        assert!(Curve::Cubic.ease(t) > Curve::Linear.ease(t));
+    }
+
+    #[test]
+    fn curve_names_round_trip_and_unknown_names_are_refused() {
+        assert_eq!(Curve::from_name("expo"), Some(Curve::Expo));
+        assert_eq!(Curve::from_name("bounce"), None);
+        for c in [Curve::Quint, Curve::Cubic, Curve::Expo, Curve::Linear] {
+            assert_eq!(Curve::from_u8(c.to_u8()), c);
+        }
+    }
+
+    #[test]
+    fn speed_scales_durations_both_ways_and_never_reaches_zero() {
+        assert_eq!(scale_ms(200, 100), 200);
+        assert_eq!(scale_ms(200, 200), 100);
+        assert_eq!(scale_ms(200, 50), 400);
+        assert_eq!(scale_ms(1, 400), 1);
+        // Out-of-range speeds are clamped, not trusted.
+        assert_eq!(scale_ms(200, 0), 800);
+        assert_eq!(scale_ms(200, 10_000), 50);
+    }
+
+    #[test]
+    fn an_opening_window_grows_to_its_full_box_and_stays_centred() {
+        let r = Rect { x: 100, y: 50, w: 800, h: 600 };
+        assert_eq!(open_rect_by(r, 1.0), r, "fully shown is the full box");
+        let born = open_rect_by(r, 0.0);
+        assert!(born.w < r.w && born.h < r.h, "starts smaller");
+        // Same margin on both sides: the box stays centred on the window.
+        assert_eq!(born.x - r.x, (r.x + r.w as i32) - (born.x + born.w as i32));
+        assert_eq!(born.y - r.y, (r.y + r.h as i32) - (born.y + born.h as i32));
+        // Grows monotonically with the fade.
+        let mid = open_rect_by(r, 0.5);
+        assert!(born.w < mid.w && mid.w < r.w);
+    }
+
+    #[test]
+    fn a_tiny_window_never_grows_from_nothing() {
+        let r = Rect { x: 0, y: 0, w: 3, h: 2 };
+        let b = open_rect_by(r, 0.0);
+        assert!(b.w >= 1 && b.h >= 1);
+    }
 }
