@@ -64,7 +64,7 @@ Theia is Veil under a new name; nothing about how it works has been thrown away.
 - **Your config carries over.** The first time Theia starts and finds no `~/.config/theia`, it copies `~/.config/veil` (or `veil-bare` to `theia-bare`) across. The old folder is left untouched.
 - **Names changed.** `veil-host` is now `theia-host`, `veil-bare` is `theia-bare`, `veil ctl` is `theia ctl`, the `velogin` login manager is `cerberus`, and every `VEIL_*` environment variable is `THEIA_*`.
 - **Re-pick the session.** Log in through the new "Theia" entry, and remove the old Veil packages first (`veil-host-bin` on the AUR, or the `veil-host` `.deb`).
-- **Old releases** under the Veil name stay on the Releases page for history. They are legacy; new work is Theia v1 onward.
+- **Miss old veil?** Go here for the legacy releases *https://drive.google.com/drive/folders/1BNcDA6J07-hhOF-N6xbRgDE2nOQiuvbE?usp=sharing*
 
 ---
 
