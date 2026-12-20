@@ -1,0 +1,29 @@
+#%PAM-1.0
+# Cerberus login manager PAM service — install to /etc/pam.d/cerberus
+#
+#   install -Dm644 dist/pam.d/cerberus /etc/pam.d/cerberus
+#
+# Used for both the pre-auth greeter session (XDG_SESSION_CLASS=greeter)
+# to acquire DRM master under systemd-logind, and the post-auth user
+# session (XDG_SESSION_CLASS=user) to launch the desktop compositor.
+#
+# Delegates to the distro's local-login stack (faillock, unix auth,
+# pam_systemd session/XDG_RUNTIME_DIR, limits, env).
+#
+# gnome-keyring/kwallet unlock: without these the login password never
+# reaches the keyring, so it stays locked all session and browsers etc. come
+# up looking "reset". These lines are the same as the WORKING /etc/pam.d/sddm
+# on this machine — including `auto_start`.
+auth      include   system-local-login
+-auth     optional  pam_gnome_keyring.so
+-auth     optional  pam_kwallet5.so
+
+account   include   system-local-login
+
+password  include   system-local-login
+-password optional  pam_gnome_keyring.so  use_authtok
+
+session   include   system-local-login
+-session  optional  pam_systemd.so
+-session  optional  pam_gnome_keyring.so  auto_start
+-session  optional  pam_kwallet5.so       auto_start

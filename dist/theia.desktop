@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Theia
+Comment=Theia desktop (DRM/KMS compositor, bar, launcher)
+Exec=theia-session
+TryExec=theia-session
+Type=Application
+DesktopNames=Theia

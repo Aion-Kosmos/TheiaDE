@@ -1,0 +1,20 @@
+[package]
+name    = "theia-render"
+version = "1.2.0"
+edition = "2021"
+license.workspace    = true
+repository.workspace = true
+
+[dependencies]
+image  = { workspace = true }
+flate2 = { workspace = true }
+wgpu     = { workspace = true }
+pollster = { workspace = true }
+bytemuck = { workspace = true }
+
+[dev-dependencies]
+# braille_preview example reads arbitrary screenshots and writes PNGs.
+image = { workspace = true, features = ["png", "jpeg"] }
+
+[lints]
+workspace = true

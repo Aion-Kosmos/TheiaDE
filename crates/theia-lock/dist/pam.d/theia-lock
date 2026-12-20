@@ -1,0 +1,12 @@
+#%PAM-1.0
+# theia-lock PAM service: install to /etc/pam.d/theia-lock
+#
+#   install -Dm644 crates/theia-lock/dist/pam.d/theia-lock /etc/pam.d/theia-lock
+#
+# Authentication only (the session is already open). `system-auth` is the
+# distro's normal unlock stack: unix password, faillock, and whatever else
+# (pam_u2f, fprintd) is configured there.
+#
+# If this file is missing, theia-lock falls back to `login`, then `system-auth`.
+auth      include   system-auth
+account   include   system-auth
