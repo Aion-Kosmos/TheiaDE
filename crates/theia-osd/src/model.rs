@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use veil_ipc::osd::OsdEvent;
+use theia_ipc::osd::OsdEvent;
 
 /// Fade in on appearing: short, because a volume key should feel instant.
 pub const FADE_IN: Duration = Duration::from_millis(60);

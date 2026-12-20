@@ -9,7 +9,7 @@
 //! upright) and `image-path` / `app_icon` files (step 5 handles `image-data`).
 
 use tiny_skia::{Color, Pixmap};
-use veil_ui::{fill_rect, fill_rounded_rect, stroke_rounded_rect, Role, TextSystem, Theme};
+use theia_ui::{fill_rect, fill_rounded_rect, stroke_rounded_rect, Role, TextSystem, Theme};
 
 use crate::layout::Rect;
 use crate::markup::{self, Span};

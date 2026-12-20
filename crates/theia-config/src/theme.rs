@@ -17,7 +17,7 @@ pub enum ThemeName {
     /// Abyss's personal pick — deep, desaturated sage green. Not derived
     /// from any published palette; tuned by hand.
     DeepSage,
-    /// Colours derived from the wallpaper (see `veil-palette`). Until a
+    /// Colours derived from the wallpaper (see `theia-palette`). Until a
     /// wallpaper has loaded the host chrome shows the Deep Sage set.
     Wallpaper,
 }
@@ -62,7 +62,7 @@ impl ThemeName {
 
 /// Resolved color set for the launcher overlay, help overlay, and (sidebar/
 /// bar, once built) chrome. Deliberately does NOT touch hosted-app window
-/// contents — veil-host never recolors a client's own buffer.
+/// contents — theia-host never recolors a client's own buffer.
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     /// Void-fill color shown wherever no window covers (RGB, no alpha).

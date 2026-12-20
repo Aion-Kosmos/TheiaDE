@@ -1,4 +1,4 @@
-//! Supervised app launcher for the Veil desktop shell (`veil shell launch`).
+//! Supervised app launcher for the Theia desktop shell (`theia shell launch`).
 //!
 //! Built in layers, each testable without a display:
 //! - `desktop`: what can be launched (XDG `.desktop` discovery and `Exec=`)
@@ -7,7 +7,7 @@
 //! - `input`: the search box's text and cursor
 //! - `history`: what is launched often, so it comes first
 //! - `icons`: finding and drawing each app's icon
-//! - `app`: state, keys, pointer and drawing, as a `veil_ui::modal` app
+//! - `app`: state, keys, pointer and drawing, as a `theia_ui::modal` app
 
 pub mod app;
 pub mod calc;
@@ -24,14 +24,14 @@ use std::process::{Command, Stdio};
 use app::{LauncherApp, Run};
 use history::History;
 
-/// Entry point for `veil shell launch`.
+/// Entry point for `theia shell launch`.
 pub fn run_launch() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .try_init()
         .ok();
 
-    let link = veil_ui::link::connect("launch");
+    let link = theia_ui::link::connect("launch");
     let apps = desktop::scan(&desktop::ScanEnv::from_env());
     let history = History::default_path().map_or_else(History::in_memory, |p| History::load(&p));
 
@@ -45,10 +45,10 @@ pub fn run_launch() -> Result<(), Box<dyn std::error::Error>> {
     );
     app.set_icons(icons::IconCache::new(icons::IconEnv::from_env()));
     app.prewarm();
-    veil_ui::modal::run(
+    theia_ui::modal::run(
         Box::new(app),
-        veil_ui::modal::Options {
-            namespace: "veil-launch",
+        theia_ui::modal::Options {
+            namespace: "theia-launch",
         },
     )
 }
@@ -60,7 +60,7 @@ fn execute(stream: &mut Option<UnixStream>, run: Run) {
     match run {
         Run::Exec(exec) => {
             if let Some(s) = stream.as_mut() {
-                if veil_ui::link::send_cmd(s, "launch", serde_json::json!({ "exec": exec })) {
+                if theia_ui::link::send_cmd(s, "launch", serde_json::json!({ "exec": exec })) {
                     return;
                 }
             }

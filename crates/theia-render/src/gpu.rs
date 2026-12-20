@@ -29,7 +29,7 @@ pub struct GpuEncoder {
     max_dim: u32,
     max_buf: u64,
     warned_limits: bool,
-    /// Set from `VEIL_GPU_TRACE=1` at construction. When on, `encode_*`
+    /// Set from `THEIA_GPU_TRACE=1` at construction. When on, `encode_*`
     /// prints upload/dispatch time vs readback/poll time separately every
     /// 60 calls, so a regression can be pinned to a phase instead of guessed
     /// at. Zero cost when unset (one bool check per call, no timing done).
@@ -56,7 +56,7 @@ impl GpuEncoder {
     /// — `DeviceType::Cpu`). A software adapter means there's no real GPU to
     /// offload to: every dispatch still runs on the same CPU cores as
     /// everything else, just behind extra driver/sync overhead the plain
-    /// CPU path (`veil_render::rgba_to_halfblocks` / `compute_luma`) doesn't
+    /// CPU path (`theia_render::rgba_to_halfblocks` / `compute_luma`) doesn't
     /// pay. Returning `None` here means the caller falls back to that CPU
     /// path automatically, which is strictly faster in that situation.
     /// `low_power` (config.toml `gpu_power = "low"`) prefers the integrated GPU.
@@ -99,12 +99,12 @@ impl GpuEncoder {
         let info = adapter.get_info();
         if info.device_type == wgpu::DeviceType::Cpu {
             eprintln!(
-                "[veil-gpu] {} is a software rasterizer, not a real GPU — skipping, CPU render path is faster here",
+                "[theia-gpu] {} is a software rasterizer, not a real GPU — skipping, CPU render path is faster here",
                 info.name
             );
             return None;
         }
-        eprintln!("[veil-gpu] {}", info.name);
+        eprintln!("[theia-gpu] {}", info.name);
 
         // G2: ask for what the adapter really supports. The old
         // `Limits::default()` capped textures at 8192 px per side, so a wide
@@ -129,7 +129,7 @@ impl GpuEncoder {
         {
             let dead = dead.clone();
             device.on_uncaptured_error(Arc::new(move |e: wgpu::Error| {
-                eprintln!("[veil-gpu] wgpu error, disabling GPU encoder: {e}");
+                eprintln!("[theia-gpu] wgpu error, disabling GPU encoder: {e}");
                 dead.store(true, Ordering::Relaxed);
             }));
         }
@@ -138,7 +138,7 @@ impl GpuEncoder {
             device.set_device_lost_callback(move |reason, msg| {
                 // `Destroyed` also fires on a normal drop; only a real loss matters.
                 if matches!(reason, wgpu::DeviceLostReason::Unknown) {
-                    eprintln!("[veil-gpu] device lost ({msg}), disabling GPU encoder");
+                    eprintln!("[theia-gpu] device lost ({msg}), disabling GPU encoder");
                     dead.store(true, Ordering::Relaxed);
                 }
             });
@@ -155,9 +155,9 @@ impl GpuEncoder {
             // Pipeline/shader creation already failed: not worth keeping.
             return None;
         }
-        let trace = std::env::var("VEIL_GPU_TRACE").is_ok();
+        let trace = std::env::var("THEIA_GPU_TRACE").is_ok();
         if trace {
-            eprintln!("[veil-gpu] VEIL_GPU_TRACE on — timing every 60th encode call");
+            eprintln!("[theia-gpu] THEIA_GPU_TRACE on — timing every 60th encode call");
         }
 
         Some(Self {
@@ -205,7 +205,7 @@ impl GpuEncoder {
             if !self.warned_limits {
                 self.warned_limits = true;
                 eprintln!(
-                    "[veil-gpu] {src_w}x{src_h} -> {cols}x{rows} exceeds device limits \
+                    "[theia-gpu] {src_w}x{src_h} -> {cols}x{rows} exceeds device limits \
                      (max texture {}, max buffer {} B) — using the CPU encoder for such frames",
                     self.max_dim, self.max_buf
                 );
@@ -404,7 +404,7 @@ impl GpuEncoder {
     /// plus whether this call rebuilt cached resources (a `true` on every
     /// call — instead of only on real resize — means geometry is jittering
     /// frame to frame and the cache is thrashing back to per-frame alloc).
-    /// No-op unless `VEIL_GPU_TRACE` was set at construction.
+    /// No-op unless `THEIA_GPU_TRACE` was set at construction.
     fn trace_tick(
         &mut self,
         label: &str,
@@ -418,12 +418,12 @@ impl GpuEncoder {
         }
         self.trace_n = self.trace_n.wrapping_add(1);
         if rebuilt {
-            eprintln!("[veil-gpu:{label}] resource cache REBUILT this call (geometry changed)");
+            eprintln!("[theia-gpu:{label}] resource cache REBUILT this call (geometry changed)");
         }
         if self.trace_n.is_multiple_of(60) {
             if let (Some(t0), Some(t1), Some(t2)) = (t0, t1, t2) {
                 eprintln!(
-                    "[veil-gpu:{label}] upload+dispatch={:.2}ms  readback={:.2}ms  total={:.2}ms",
+                    "[theia-gpu:{label}] upload+dispatch={:.2}ms  readback={:.2}ms  total={:.2}ms",
                     (t1 - t0).as_secs_f64() * 1000.0,
                     (t2 - t1).as_secs_f64() * 1000.0,
                     (t2 - t0).as_secs_f64() * 1000.0,
@@ -548,7 +548,7 @@ fn readback<T>(
         submission_index: None,
         timeout: Some(READBACK_TIMEOUT),
     }) {
-        eprintln!("[veil-gpu] readback wait failed ({e}): GPU hung or lost");
+        eprintln!("[theia-gpu] readback wait failed ({e}): GPU hung or lost");
         staging.unmap();
         return None;
     }
@@ -563,7 +563,7 @@ fn readback<T>(
             Some(r)
         }
         Err(e) => {
-            eprintln!("[veil-gpu] get_mapped_range failed: {e}");
+            eprintln!("[theia-gpu] get_mapped_range failed: {e}");
             None
         }
     };

@@ -7,7 +7,7 @@
 //! everything above the device layer (keybinds, VT chord, kill chord, the
 //! cursor clamp in `InputGeometry`) exactly as the evdev backend had it.
 //!
-//! Two things stay Veil's own:
+//! Two things stay Theia's own:
 //!
 //! * **Disable-while-typing.** libinput's DWT is switched off on every
 //!   touchpad and [`Dwt`] (with its gaming refinement) filters touchpad
@@ -170,7 +170,7 @@ fn configure(dev: &mut Device, cfg: &Cfg) {
             let _ = dev.config_click_set_method(method);
         }
     }
-    // Veil's own `Dwt` filters the pad (see the module docs).
+    // Theia's own `Dwt` filters the pad (see the module docs).
     if dev.config_dwt_is_available() {
         let _ = dev.config_dwt_set_enabled(false);
     }
@@ -226,7 +226,7 @@ impl LibinputInput {
                 "libinput sees no input devices (permissions? is your user in the 'input' group?)",
             ));
         }
-        eprintln!("[veil-host] libinput: {devices} device(s) on seat0");
+        eprintln!("[theia-host] libinput: {devices} device(s) on seat0");
         Ok(Self)
     }
 }
@@ -240,7 +240,7 @@ impl InputBackend for LibinputInput {
         let mut li = match new_context() {
             Ok(li) => li,
             Err(e) => {
-                eprintln!("[veil-host] libinput: {e}");
+                eprintln!("[theia-host] libinput: {e}");
                 return;
             }
         };
@@ -252,7 +252,7 @@ impl InputBackend for LibinputInput {
             geom,
         } = ctx;
         let mut st = State::new(tx, geom, Arc::clone(&running), host_stop);
-        eprintln!("[veil-host] input thread started (libinput, event-driven)");
+        eprintln!("[theia-host] input thread started (libinput, event-driven)");
 
         let mut was_active = true;
         let mut seen_gen = cfg_gen();
@@ -266,7 +266,7 @@ impl InputBackend for LibinputInput {
 
             let active = crate::seat::session_active();
             if !active && was_active {
-                eprintln!("[veil-host] libinput: session inactive -> suspending for VT switch");
+                eprintln!("[theia-host] libinput: session inactive -> suspending for VT switch");
                 li.suspend();
                 // Suspending closes every device; libinput releases whatever
                 // was held. Let those releases through before going quiet.
@@ -275,9 +275,9 @@ impl InputBackend for LibinputInput {
                 st.on_suspend();
                 was_active = false;
             } else if active && !was_active {
-                eprintln!("[veil-host] libinput: session active -> resuming");
+                eprintln!("[theia-host] libinput: session active -> resuming");
                 if li.resume().is_err() {
-                    eprintln!("[veil-host] libinput: resume failed");
+                    eprintln!("[theia-host] libinput: resume failed");
                 }
                 st.on_resume();
                 was_active = true;
@@ -312,16 +312,16 @@ impl InputBackend for LibinputInput {
                 continue;
             }
             if pfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 {
-                eprintln!("[veil-host] libinput: fd error, stopping input");
+                eprintln!("[theia-host] libinput: fd error, stopping input");
                 break;
             }
             if let Err(e) = li.dispatch() {
-                eprintln!("[veil-host] libinput dispatch: {e}");
+                eprintln!("[theia-host] libinput dispatch: {e}");
                 continue;
             }
             st.drain(&mut li);
         }
-        eprintln!("[veil-host] input thread exited (libinput)");
+        eprintln!("[theia-host] input thread exited (libinput)");
     }
 }
 
@@ -437,7 +437,7 @@ impl State {
         for dev in &mut self.devices {
             configure(dev, &cfg);
         }
-        eprintln!("[veil-host] libinput: settings re-applied");
+        eprintln!("[theia-host] libinput: settings re-applied");
     }
 
     fn event(&mut self, ev: Event) {
@@ -498,7 +498,7 @@ impl State {
                     }));
                 }
                 eprintln!(
-                    "[veil-host] libinput: + {} [{}]",
+                    "[theia-host] libinput: + {} [{}]",
                     dev.name(),
                     kinds.join(", ")
                 );
@@ -507,7 +507,7 @@ impl State {
             }
             DeviceEvent::Removed(r) => {
                 let gone = r.device();
-                eprintln!("[veil-host] libinput: - {}", gone.name());
+                eprintln!("[theia-host] libinput: - {}", gone.name());
                 if gone.has_capability(DeviceCapability::TabletPad) {
                     self.send(InputCmd::TabletPad(TabletPadCmd::Removed {
                         id: gone.sysname().to_owned(),
@@ -546,7 +546,7 @@ impl State {
 
         // Compositor kill chord: Ctrl+Alt+Shift+Home.
         if code == KEY_HOME && pressed && self.ctrl && self.alt && self.shift {
-            eprintln!("[veil-host] Ctrl+Alt+Shift+Home → shutdown");
+            eprintln!("[theia-host] Ctrl+Alt+Shift+Home → shutdown");
             crate::vt::emergency_restore();
             self.running.store(false, Ordering::Relaxed);
             self.host_stop.store(true, Ordering::Relaxed);
@@ -1002,7 +1002,7 @@ mod tests {
 
     /// Opens the real libinput context on this machine (read-only: no grab,
     /// nothing is sent anywhere). Run by hand with
-    /// `cargo test -p veil-host libinput_sees_real_devices -- --ignored --nocapture`.
+    /// `cargo test -p theia-host libinput_sees_real_devices -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs /dev/input access (input group) and a udev seat"]
     fn libinput_sees_real_devices() {

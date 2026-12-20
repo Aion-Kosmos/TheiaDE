@@ -1,42 +1,42 @@
 [package]
-name        = "veil"
+name        = "theia"
 version     = "4.0.2"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Multi-call binary for the Veil desktop shell and compositor"
+description = "Multi-call binary for the Theia desktop shell and compositor"
 
 [[bin]]
-name = "veil"
+name = "theia"
 path = "src/main.rs"
 
 # The compositor without the shell: build with --no-default-features.
 [[bin]]
-name = "veil-bare"
+name = "theia-bare"
 path = "src/bare.rs"
 
 [dependencies]
-veil-host   = { path = "../veil-host" }
-veil-bar    = { path = "../veil-bar", optional = true }
-veil-notify = { path = "../veil-notify", optional = true }
-veil-power  = { path = "../veil-power", optional = true }
-veil-osd    = { path = "../veil-osd", optional = true }
-veil-launch = { path = "../veil-launch", optional = true }
-veil-settings = { path = "../veil-settings", optional = true }
-veil-screenshot = { path = "../veil-screenshot", optional = true }
-veil-lock   = { path = "../veil-lock", optional = true }
-veil-polkit = { path = "../veil-polkit", optional = true }
-veil-ipc    = { path = "../veil-ipc" }
-veil-config = { path = "../veil-config" }
+theia-host   = { path = "../theia-host" }
+theia-bar    = { path = "../theia-bar", optional = true }
+theia-notify = { path = "../theia-notify", optional = true }
+theia-power  = { path = "../theia-power", optional = true }
+theia-osd    = { path = "../theia-osd", optional = true }
+theia-launch = { path = "../theia-launch", optional = true }
+theia-settings = { path = "../theia-settings", optional = true }
+theia-screenshot = { path = "../theia-screenshot", optional = true }
+theia-lock   = { path = "../theia-lock", optional = true }
+theia-polkit = { path = "../theia-polkit", optional = true }
+theia-ipc    = { path = "../theia-ipc" }
+theia-config = { path = "../theia-config" }
 serde_json  = { workspace = true }
 mimalloc    = { workspace = true }
 
 [features]
 default = ["shell"]
-shell   = ["dep:veil-bar", "dep:veil-notify", "dep:veil-power", "dep:veil-osd", "dep:veil-launch", "dep:veil-settings", "dep:veil-lock", "dep:veil-screenshot", "dep:veil-polkit"]
+shell   = ["dep:theia-bar", "dep:theia-notify", "dep:theia-power", "dep:theia-osd", "dep:theia-launch", "dep:theia-settings", "dep:theia-lock", "dep:theia-screenshot", "dep:theia-polkit"]
 
 [dev-dependencies]
-veil-ui = { path = "../veil-ui" }
+theia-ui = { path = "../theia-ui" }
 tempfile = { workspace = true }
 wayland-client = { workspace = true }
 wayland-protocols-wlr = { workspace = true }

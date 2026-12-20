@@ -1,9 +1,9 @@
-//! Audio volume widget showing volume and mute status from Veil IPC.
+//! Audio volume widget showing volume and mute status from Theia IPC.
 
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Action, Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Action, Metrics, Theme, Widget};
 
 pub struct AudioWidget {
     pub volume: u8,

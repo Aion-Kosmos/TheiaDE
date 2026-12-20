@@ -1,13 +1,13 @@
-# veil-osd
+# theia-osd
 
-The on-screen display (`veil shell osd`): a small pill at the bottom of one
+The on-screen display (`theia shell osd`): a small pill at the bottom of one
 output for volume and brightness levels, config errors and component-failed
 notices. Persistent, supervised, click-through, no keyboard.
 
 ## Contract
 
-- Subscribes to `osd`, `palette` and `config` on the Veil IPC. Nothing else.
-- `osd` payload is `veil_ipc::osd::OsdEvent` (`kind`, `title`, `body`,
+- Subscribes to `osd`, `palette` and `config` on the Theia IPC. Nothing else.
+- `osd` payload is `theia_ipc::osd::OsdEvent` (`kind`, `title`, `body`,
   `progress`, `timeout_ms`, `output`). Additive-only within protocol v1.
 - It never reads PipeWire or sysfs. The compositor's media worker does, and its
   result arrives as the event.
@@ -18,7 +18,7 @@ notices. Persistent, supervised, click-through, no keyboard.
 
 - While no `osd` subscriber is connected (starting, restarting, crashed,
   `osd.shell = false`) the compositor draws its built-in OSD, so a key press is
-  never silent. `State::show_osd` in veil-host is the only place that decides.
+  never silent. `State::show_osd` in theia-host is the only place that decides.
 - Received text is cleaned (control characters, bidi overrides, length) before
   it is drawn.
 - A new event while the pill is up replaces its content and deadline without
@@ -35,6 +35,6 @@ notices. Persistent, supervised, click-through, no keyboard.
 
 ## Testing
 
-`cargo test -p veil-osd`. By hand: run a compositor, then
-`veil ctl volume.step '{"delta":5}'`; `kill -9` the `veil shell osd` process and
+`cargo test -p theia-osd`. By hand: run a compositor, then
+`theia ctl volume.step '{"delta":5}'`; `kill -9` the `theia shell osd` process and
 press a volume key (the built-in OSD must show), then again after the restart.

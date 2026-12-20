@@ -12,8 +12,8 @@
 //! the machine wedged.
 //!
 //! The same last-resort path also unlinks the Wayland socket
-//! (`$XDG_RUNTIME_DIR/wayland-veil-0`) and `crate::lockfile`'s
-//! `veil-host.lock`, so veil never leaves either behind no matter how it
+//! (`$XDG_RUNTIME_DIR/wayland-theia-0`) and `crate::lockfile`'s
+//! `theia-host.lock`, so theia never leaves either behind no matter how it
 //! exits — clean shutdown, HOME, Ctrl-C, or a crash. [`install_handlers`]
 //! must run unconditionally (both output modes), not just from
 //! [`VtGuard::acquire`] — a terminal-mode (crossterm) session has no VT to
@@ -48,7 +48,7 @@ pub fn set_socket_path(absolute_path: &str) {
 }
 
 /// Same idea as [`SOCKET_PATH`], for `crate::lockfile`'s
-/// `$XDG_RUNTIME_DIR/veil-host.lock` — set by `lockfile::acquire_or_exit`,
+/// `$XDG_RUNTIME_DIR/theia-host.lock` — set by `lockfile::acquire_or_exit`,
 /// never set at all for a `-O` (unregistered) run.
 static LOCK_PATH: OnceLock<CString> = OnceLock::new();
 
@@ -86,7 +86,7 @@ impl VtGuard {
 
         VT_FD.store(raw, Ordering::SeqCst);
         install_handlers();
-        eprintln!("[veil-host] VT → graphics mode (fbcon suspended)");
+        eprintln!("[theia-host] VT → graphics mode (fbcon suspended)");
         Ok(VtGuard { fd })
     }
 }
@@ -101,7 +101,7 @@ impl Drop for VtGuard {
             libc::tcflush(raw, libc::TCIFLUSH);
         }
         VT_FD.store(-1, Ordering::SeqCst);
-        eprintln!("[veil-host] VT → text mode");
+        eprintln!("[theia-host] VT → text mode");
     }
 }
 
@@ -111,7 +111,7 @@ impl Drop for VtGuard {
 /// stashed fd, plus an unlink on a preallocated path — no locks, no
 /// allocation). Every intentional shutdown path (HOME, Ctrl-C/SIGTERM)
 /// already calls this directly; [`install_handlers`] wires it into crashes
-/// too, so this is the single place "veil is going away" funnels through.
+/// too, so this is the single place "theia is going away" funnels through.
 pub fn emergency_restore() {
     let raw = VT_FD.load(Ordering::SeqCst);
     if raw >= 0 {

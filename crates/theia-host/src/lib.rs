@@ -1,11 +1,11 @@
-//! veil-host — nested headless Wayland compositor.
+//! theia-host — nested headless Wayland compositor.
 //!
 //! One client, fullscreen, no output backend. The hosted app commits
 //! buffers; we hand them out as RGBA via `frames()`. Input flows the
 //! other way: caller pushes `InputCmd`s, we route them through the seat.
 //!
 //! Runs alongside any other compositor by creating its own
-//! `WAYLAND_DISPLAY` socket (default: `wayland-veil-0`).
+//! `WAYLAND_DISPLAY` socket (default: `wayland-theia-0`).
 
 use std::sync::mpsc;
 use std::thread;
@@ -55,7 +55,7 @@ pub use sink::Frame;
 /// environment.
 #[derive(Clone, Default)]
 pub struct ShellOptions {
-    /// IPC socket path (default: `$XDG_RUNTIME_DIR/veil/ipc.sock`).
+    /// IPC socket path (default: `$XDG_RUNTIME_DIR/theia/ipc.sock`).
     pub ipc_socket: Option<std::path::PathBuf>,
     /// Binary the supervisor runs as `<exe> shell <name>` (default: this one).
     pub shell_exe: Option<std::path::PathBuf>,
@@ -69,33 +69,33 @@ pub struct HostConfig {
     pub width: u32,
     pub height: u32,
     pub fps: u32,
-    /// Sync the host clipboard with clients (see `VeilConfig::clipboard_sync`).
+    /// Sync the host clipboard with clients (see `TheiaConfig::clipboard_sync`).
     pub clipboard_sync: bool,
     pub spawn: Option<Vec<String>>,
     pub wayland_debug: bool,
-    pub keybinds: veil_config::Keybinds,
+    pub keybinds: theia_config::Keybinds,
     pub background: [u8; 3],
-    pub theme: veil_config::Theme,
-    pub theme_name: veil_config::ThemeName,
-    pub theme_mode: veil_config::ThemeMode,
-    pub font: veil_config::FontSettings,
-    pub bar: veil_config::BarConfig,
-    pub notify: veil_config::NotifyConfig,
-    pub osd: veil_config::OsdConfig,
+    pub theme: theia_config::Theme,
+    pub theme_name: theia_config::ThemeName,
+    pub theme_mode: theia_config::ThemeMode,
+    pub font: theia_config::FontSettings,
+    pub bar: theia_config::BarConfig,
+    pub notify: theia_config::NotifyConfig,
+    pub osd: theia_config::OsdConfig,
     /// `[components]` — which on-demand shell pieces exist (lite mode).
-    pub components: veil_config::ComponentsConfig,
+    pub components: theia_config::ComponentsConfig,
     /// `[polkit]` — whether to run the supervised authentication agent.
-    pub polkit: veil_config::PolkitConfig,
-    /// `blur = { ... }` — see `veil_config::BlurConfig`.
-    pub blur: veil_config::BlurConfig,
-    /// `idle = { ... }` — see `veil_config::IdleConfig`.
-    pub idle: veil_config::IdleConfig,
-    /// `autostart = [...]`: commands run once at login (see `veil_config::VeilConfig::autostart`).
+    pub polkit: theia_config::PolkitConfig,
+    /// `blur = { ... }` — see `theia_config::BlurConfig`.
+    pub blur: theia_config::BlurConfig,
+    /// `idle = { ... }` — see `theia_config::IdleConfig`.
+    pub idle: theia_config::IdleConfig,
+    /// `autostart = [...]`: commands run once at login (see `theia_config::TheiaConfig::autostart`).
     pub autostart: Vec<String>,
     /// Layout fresh workspaces start in (`default_layout` in config.toml).
-    pub default_layout: veil_config::DefaultLayout,
+    pub default_layout: theia_config::DefaultLayout,
     /// `[keyboard]` — XKB layout and key repeat.
-    pub keyboard: veil_config::KeyboardConfig,
+    pub keyboard: theia_config::KeyboardConfig,
     pub shell: ShellOptions,
 }
 
@@ -107,29 +107,29 @@ use std::sync::Arc as StdArc;
 impl Default for HostConfig {
     fn default() -> Self {
         Self {
-            socket_name: "wayland-veil-0".to_string(),
+            socket_name: "wayland-theia-0".to_string(),
             width: 1280,
             height: 720,
             fps: 60,
             clipboard_sync: true,
             spawn: None,
             wayland_debug: false,
-            keybinds: veil_config::Keybinds::default(),
+            keybinds: theia_config::Keybinds::default(),
             background: [0x8c, 0x8c, 0x8c],
-            theme: veil_config::Theme::for_name(veil_config::ThemeName::Default),
-            theme_name: veil_config::ThemeName::Default,
-            theme_mode: veil_config::ThemeMode::Dark,
-            font: veil_config::FontSettings::default(),
-            bar: veil_config::BarConfig::default(),
-            notify: veil_config::NotifyConfig::default(),
-            osd: veil_config::OsdConfig::default(),
-            components: veil_config::ComponentsConfig::default(),
-            polkit: veil_config::PolkitConfig::default(),
-            blur: veil_config::BlurConfig::default(),
-            idle: veil_config::IdleConfig::default(),
+            theme: theia_config::Theme::for_name(theia_config::ThemeName::Default),
+            theme_name: theia_config::ThemeName::Default,
+            theme_mode: theia_config::ThemeMode::Dark,
+            font: theia_config::FontSettings::default(),
+            bar: theia_config::BarConfig::default(),
+            notify: theia_config::NotifyConfig::default(),
+            osd: theia_config::OsdConfig::default(),
+            components: theia_config::ComponentsConfig::default(),
+            polkit: theia_config::PolkitConfig::default(),
+            blur: theia_config::BlurConfig::default(),
+            idle: theia_config::IdleConfig::default(),
             autostart: Vec::new(),
-            default_layout: veil_config::DefaultLayout::default(),
-            keyboard: veil_config::KeyboardConfig::default(),
+            default_layout: theia_config::DefaultLayout::default(),
+            keyboard: theia_config::KeyboardConfig::default(),
             shell: ShellOptions::default(),
         }
     }
@@ -153,7 +153,7 @@ impl Host {
         let dpms_t = dpms.clone();
 
         let handle = thread::Builder::new()
-            .name("veil-host".into())
+            .name("theia-host".into())
             .spawn(move || {
                 if let Err(e) = server::run(
                     &config.socket_name,
@@ -185,7 +185,7 @@ impl Host {
                     config.keyboard,
                     config.shell,
                 ) {
-                    eprintln!("[veil-host] server exited: {e}");
+                    eprintln!("[theia-host] server exited: {e}");
                 }
             })?;
 

@@ -2,13 +2,13 @@ use super::*;
 
 pub(super) fn draw_osd_overlay(
     osd: &OsdNotification,
-    ts: &mut veil_text::TextSystem,
+    ts: &mut theia_text::TextSystem,
     back: &mut [u8],
     w: u32,
     h: u32,
 ) {
     use crate::font5x7::fill_rect;
-    use veil_text::Role;
+    use theia_text::Role;
 
     let font_size = 13.0_f32;
     let (char_w, line_h_f) = ts.measure("M", Role::UI, font_size);
@@ -93,7 +93,7 @@ pub(super) fn draw_osd_overlay(
 
 /// `<mod_key>+/` help overlay: dumps the parsed `keybinds` config as an
 /// on-screen box, stamped directly into the composited RGBA frame with the
-/// built-in 5x7 font ([`crate::font5x7`]) — veil-host has no other text
+/// built-in 5x7 font ([`crate::font5x7`]) — theia-host has no other text
 /// rendering.
 /// Renders the status bar: workspace widget (fixed 16 chars), clock (fixed
 /// 8 chars), then app shortcuts filling whatever's left. Shortcuts are
@@ -111,17 +111,17 @@ pub(super) fn draw_osd_overlay(
 /// at this scale).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_bar(
-    theme: &veil_config::Theme,
-    bar: &veil_config::BarConfig,
-    keybinds: &veil_config::Keybinds,
+    theme: &theia_config::Theme,
+    bar: &theia_config::BarConfig,
+    keybinds: &theia_config::Keybinds,
     active_ws: u8,
-    occupancy: &[u8; veil_config::WORKSPACE_COUNT as usize],
+    occupancy: &[u8; theia_config::WORKSPACE_COUNT as usize],
     back: &mut [u8],
     w: u32,
     h: u32,
 ) -> Vec<(Rect, String)> {
     use crate::font5x7::{draw_text, fill_rect};
-    use veil_config::BarPosition;
+    use theia_config::BarPosition;
 
     const SCALE: u32 = 1; // full help/launcher overlays use 2 — bar stays
                           // compact: 7px glyph + 5px padding = BAR_HEIGHT.
@@ -147,7 +147,7 @@ pub(super) fn draw_bar(
         .rposition(|&c| c > 0)
         .map_or(0, |i| i as u8 + 1)
         .max(active_ws + 1)
-        .min(veil_config::WORKSPACE_COUNT);
+        .min(theia_config::WORKSPACE_COUNT);
     let mut cx = 2i32;
     for n in 1..=highest {
         let count = occupancy[(n - 1) as usize];
@@ -192,7 +192,7 @@ pub(super) fn draw_bar(
     let mut hitboxes = Vec::new();
     let mut tx = col3_x + 2;
     for (_, action) in &keybinds.binds {
-        let veil_config::Action::Launch(cmd) = action else {
+        let theia_config::Action::Launch(cmd) = action else {
             continue;
         };
         let prog = cmd.split_whitespace().next().unwrap_or(cmd);
@@ -219,16 +219,16 @@ pub(super) fn draw_bar(
 }
 
 pub(super) fn draw_help_overlay(
-    keybinds: &veil_config::Keybinds,
-    components: &veil_config::ComponentsConfig,
-    theme: &veil_config::Theme,
-    ts: &mut veil_text::TextSystem,
+    keybinds: &theia_config::Keybinds,
+    components: &theia_config::ComponentsConfig,
+    theme: &theia_config::Theme,
+    ts: &mut theia_text::TextSystem,
     back: &mut [u8],
     w: u32,
     h: u32,
 ) {
     use crate::font5x7::fill_rect;
-    use veil_text::Role;
+    use theia_text::Role;
 
     let font_size = 13.0_f32;
     let (_, line_h_f) = ts.measure("M", Role::UI, font_size);
@@ -304,13 +304,13 @@ pub(super) fn draw_help_overlay(
 /// a 7.8px advance became 7, leaving the box ~10% short, so the title line
 /// hung off the right edge once the UI font became JetBrains Mono.
 pub(super) fn widest_line_px(
-    ts: &mut veil_text::TextSystem,
+    ts: &mut theia_text::TextSystem,
     lines: &[String],
     font_size: f32,
 ) -> u32 {
     lines
         .iter()
-        .map(|l| ts.measure(l, veil_text::Role::UI, font_size).0)
+        .map(|l| ts.measure(l, theia_text::Role::UI, font_size).0)
         .fold(0.0_f32, f32::max)
         .ceil() as u32
 }
@@ -319,15 +319,15 @@ pub(super) fn widest_line_px(
 /// style as the help overlay. Selected row gets a highlight bar.
 pub(super) fn draw_launcher_overlay(
     launcher: &Launcher,
-    mod_key: veil_config::ModKey,
-    theme: &veil_config::Theme,
-    ts: &mut veil_text::TextSystem,
+    mod_key: theia_config::ModKey,
+    theme: &theia_config::Theme,
+    ts: &mut theia_text::TextSystem,
     back: &mut [u8],
     w: u32,
     h: u32,
 ) {
     use crate::font5x7::fill_rect;
-    use veil_text::Role;
+    use theia_text::Role;
 
     const PAGE_SIZE: usize = 10;
     let font_size = 13.0_f32;
@@ -427,15 +427,15 @@ pub(super) fn draw_launcher_overlay(
 /// the launcher overlay. Selected row gets a highlight bar.
 pub(super) fn draw_power_menu_overlay(
     menu: &PowerMenu,
-    mod_key: veil_config::ModKey,
-    theme: &veil_config::Theme,
-    ts: &mut veil_text::TextSystem,
+    mod_key: theia_config::ModKey,
+    theme: &theia_config::Theme,
+    ts: &mut theia_text::TextSystem,
     back: &mut [u8],
     w: u32,
     h: u32,
 ) {
     use crate::font5x7::fill_rect;
-    use veil_text::Role;
+    use theia_text::Role;
 
     let font_size = 13.0_f32;
     let (char_w, line_h_f) = ts.measure("M", Role::UI, font_size);

@@ -16,7 +16,7 @@ pub(super) fn tiling_area(state: &State, idx: usize) -> Rect {
     let (zone_x, zone_y, zone_w, zone_h) = layer_work_area(state, idx);
     let (tile_h, tile_y) = if legacy_bar_visible(state, idx) {
         let h = zone_h.saturating_sub(BAR_HEIGHT);
-        let y = if state.bar.position == veil_config::BarPosition::Top {
+        let y = if state.bar.position == theia_config::BarPosition::Top {
             zone_y + BAR_HEIGHT as i32
         } else {
             zone_y

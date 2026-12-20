@@ -3,12 +3,12 @@
 //! some custom lockers and kiosk tools still use it.
 //!
 //! While an inhibitor is alive:
-//! - the keyboard goes to the inhibitor client's surfaces only; Veil's
+//! - the keyboard goes to the inhibitor client's surfaces only; Theia's
 //!   keybinds, launcher and menus do not run (the same rule as a locked
 //!   session);
 //! - pointer motion, buttons and scrolling are held back from everyone, as on
 //!   the lock screen. The protocol would let the inhibitor client have the
-//!   pointer; Veil does not hand it out, so the safe side wins.
+//!   pointer; Theia does not hand it out, so the safe side wins.
 //!
 //! A second `get_inhibitor` is a protocol error (`already_inhibited`). When the
 //! inhibitor is destroyed, or its client dies, input comes back and the

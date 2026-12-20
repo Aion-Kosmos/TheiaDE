@@ -106,7 +106,7 @@ impl HwCursor {
         for dev in devs {
             let buf = dev
                 .create_dumb_buffer((size, size), DrmFourcc::Argb8888, 32)
-                .map_err(|e| eprintln!("[veil-host] hw cursor: no dumb buffer: {e}"))
+                .map_err(|e| eprintln!("[theia-host] hw cursor: no dumb buffer: {e}"))
                 .ok()?;
             cards.push(CardCursor { dev, buf });
         }

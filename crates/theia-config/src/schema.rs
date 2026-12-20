@@ -1,7 +1,7 @@
 //! Every setting the settings app can edit, in one table.
 //!
 //! The parsers in `lib.rs` stay the source of truth for what a key *means*
-//! and what it defaults to (`VeilConfig::default()`); this table adds what a
+//! and what it defaults to (`TheiaConfig::default()`); this table adds what a
 //! UI and a writer need on top: the value's type, its allowed range or
 //! choices, which settings tab it lives on, and a line of help. A path may
 //! contain `*` for one user-chosen segment (`bar.widgets.custom.*.command`).
@@ -10,7 +10,7 @@
 //! a caller can only write keys listed here, with values of the right shape.
 
 use crate::{
-    parse_hex_color, Chord, ChordAction, PowerSource, ScreenshotKind, VeilConfig, KEYBIND_FIELDS,
+    parse_hex_color, Chord, ChordAction, PowerSource, ScreenshotKind, TheiaConfig, KEYBIND_FIELDS,
 };
 
 /// What a setting holds, with its limits.
@@ -105,7 +105,7 @@ pub const THEMES: &[&str] = &[
 
 /// Every built-in bar widget with a line on what it shows, in the order the
 /// settings app offers them. `custom:<name>` widgets are the open-ended
-/// extra. veil-bar's registry keeps its own list of what it can build, and a
+/// extra. theia-bar's registry keeps its own list of what it can build, and a
 /// test there checks the two name the same widgets.
 pub const BAR_WIDGETS: &[(&str, &str)] = &[
     (
@@ -175,7 +175,7 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("keyboard.options", Kind::Text, TAB_INPUT, "XKB options, e.g. `caps:escape`."),
     def!("keyboard.repeat_delay", Kind::Int { min: 100, max: 2000 }, TAB_INPUT, "Milliseconds before a held key starts repeating."),
     def!("keyboard.repeat_rate", Kind::Int { min: 0, max: 100 }, TAB_INPUT, "Repeats per second; 0 turns repeat off."),
-    def!("touchpad.dwt", Kind::Bool, TAB_INPUT, "Ignore the touchpad briefly after typing. `VEIL_DWT` overrides."),
+    def!("touchpad.dwt", Kind::Bool, TAB_INPUT, "Ignore the touchpad briefly after typing. `THEIA_DWT` overrides."),
     // ── Displays (per connector, `display.<NAME>.*`) ───────────────────────
     def!("display.*.x", Kind::Int { min: -32768, max: 32768 }, TAB_DISPLAYS, "Left edge of this display in the shared layout, in pixels."),
     def!("display.*.y", Kind::Int { min: -32768, max: 32768 }, TAB_DISPLAYS, "Top edge of this display in the shared layout, in pixels."),
@@ -227,7 +227,7 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("windows.shadow", Kind::Int { min: 0, max: 24 }, TAB_WINDOWS, "Soft shadow around windows: blur size in pixels. 0 turns it off; it costs CPU."),
     def!("windows.animation_speed", Kind::Int { min: 25, max: 400 }, TAB_WINDOWS, "How fast window animations run, as a percent of normal. 200 is twice as fast, 50 half as fast."),
     def!("windows.animation_curve", Kind::Choice(&["quint", "cubic", "expo", "linear"]), TAB_WINDOWS, "How window glides and the open/close grow ease. `quint` settles softly, `expo` starts fast with a long tail, `cubic` is in between."),
-    def!("screenshot.shell", Kind::Bool, TAB_SHOTS, "Use Veil's screenshot tool and keys. Off leaves screenshots to another tool."),
+    def!("screenshot.shell", Kind::Bool, TAB_SHOTS, "Use Theia's screenshot tool and keys. Off leaves screenshots to another tool."),
     def!("screenshot.dir", Kind::Text, TAB_SHOTS, "Where files go; empty uses ~/Pictures/Screenshots. `~` is expanded. The first change here also turns on the screenshot keys."),
     def!("screenshot.notify", Kind::Bool, TAB_SHOTS, "Show a \"Screenshot captured\" notification."),
     def!("screenshot.full.save", Kind::Bool, TAB_SHOTS, "Whole-screen shot: save a file."),
@@ -254,7 +254,7 @@ pub static SETTINGS: &[SettingDef] = &[
     // ── Bar ─────────────────────────────────────────────────────────────────
     def!("bar.enabled", Kind::Bool, TAB_BAR, "Show the bar."),
     def!("bar.position", Kind::Choice(&["top", "bottom"]), TAB_BAR, "Which screen edge the bar sits on."),
-    def!("bar.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil shell bar rather than an external one."),
+    def!("bar.shell", Kind::Bool, TAB_COMPONENTS, "Use the Theia shell bar rather than an external one."),
     def!("bar.height", Kind::Int { min: 24, max: 64 }, TAB_BAR, "Bar height in pixels."),
     def!("bar.left", Kind::TextList, TAB_BAR_LAYOUT, "Widgets on the left, in order."),
     def!("bar.center", Kind::TextList, TAB_BAR_LAYOUT, "Widgets in the middle, in order."),
@@ -274,12 +274,12 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     def!("bar.widgets.custom.*.interval", Kind::Int { min: 1, max: 86_400 }, TAB_BAR, "Seconds between runs of the command."),
     // ── Notifications ───────────────────────────────────────────────────────
-    def!("notify.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil notification daemon."),
+    def!("notify.shell", Kind::Bool, TAB_COMPONENTS, "Use the Theia notification daemon."),
     def!("notify.timeout", Kind::Int { min: 0, max: 3_600_000 }, TAB_NOTIFY, "Default on-screen time in milliseconds; 0 never expires."),
     def!("notify.max_visible", Kind::Int { min: 1, max: 10 }, TAB_NOTIFY, "How many notifications show at once."),
     def!("notify.dnd_critical", Kind::Bool, TAB_NOTIFY, "Show critical notifications even in do-not-disturb."),
-    def!("polkit.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil password prompt for privilege requests. Turn off if another agent (DankMaterialShell, polkit-gnome) handles them."),
-    def!("osd.shell", Kind::Bool, TAB_COMPONENTS, "Use the Veil on-screen display for volume and brightness."),
+    def!("polkit.shell", Kind::Bool, TAB_COMPONENTS, "Use the Theia password prompt for privilege requests. Turn off if another agent (DankMaterialShell, polkit-gnome) handles them."),
+    def!("osd.shell", Kind::Bool, TAB_COMPONENTS, "Use the Theia on-screen display for volume and brightness."),
     // ── Power and lock ──────────────────────────────────────────────────────
     def!("idle.enabled", Kind::Bool, TAB_POWER, "Master switch for the idle timers."),
     def!("idle.lock_timeout", Kind::Int { min: 0, max: 86_400 }, TAB_POWER, "Seconds idle before locking; 0 disables."),
@@ -305,7 +305,7 @@ pub static SETTINGS: &[SettingDef] = &[
     def!("components.launch", Kind::Bool, TAB_COMPONENTS, "Application launcher. Off removes the built-in one too. Needs modular mode."),
     def!("components.power", Kind::Bool, TAB_COMPONENTS, "Power menu. Off removes the built-in one too. Needs modular mode."),
     def!("components.settings", Kind::Bool, TAB_COMPONENTS, "This settings app. Turn it off and you edit config.toml by hand. Needs modular mode."),
-    def!("components.lock", Kind::Bool, TAB_COMPONENTS, "Veil's lock screen: idle lock and lid-close lock. Off, Veil never locks the session by itself. Needs modular mode."),
+    def!("components.lock", Kind::Bool, TAB_COMPONENTS, "Theia's lock screen: idle lock and lid-close lock. Off, Theia never locks the session by itself. Needs modular mode."),
     def!("osd.enabled", Kind::Bool, TAB_COMPONENTS, "Show on-screen notices (volume, brightness). Off disables the built-in one too. Needs modular mode."),
     def!("clipboard_sync", Kind::Bool, TAB_GENERAL, "Share the host clipboard with clients. Turn off for privacy."),
     def!("gpu_render", Kind::Bool, TAB_GENERAL, "Use GPU compute shaders for frame encoding."),
@@ -317,13 +317,13 @@ pub static SETTINGS: &[SettingDef] = &[
 ];
 
 /// What `cfg` currently holds for a setting, in the shape the writer takes.
-/// A setting that is unset shows what Veil then uses: `""` for text that
+/// A setting that is unset shows what Theia then uses: `""` for text that
 /// falls back to a default (`font.family`), the default size for
 /// `font.size`. `None` means there is nothing to show: a `*` path (those are
 /// per-name tables, not single settings), `wallpaper.path` (merged into
 /// `wallpaper.paths` when the file is read), or weather coordinates when no
 /// location is configured.
-pub fn current(cfg: &VeilConfig, path: &str) -> Option<EditValue> {
+pub fn current(cfg: &TheiaConfig, path: &str) -> Option<EditValue> {
     use EditValue::{Bool, Float, Int, List, Str};
     let s = |t: &str| Str(t.to_string());
     let list = |v: &[String]| List(v.to_vec());
@@ -331,7 +331,7 @@ pub fn current(cfg: &VeilConfig, path: &str) -> Option<EditValue> {
     let weather = cfg.bar.weather.as_ref();
     // A key is whatever the live binds hold for its action: empty when it
     // is unbound, or when an app launcher took its key. A screenshot chord
-    // is empty while the `screenshot` table is absent, because Veil grabs
+    // is empty while the `screenshot` table is absent, because Theia grabs
     // no screenshot keys then.
     if path == "autostart_xdg" {
         return Some(Bool(cfg.autostart_xdg));
@@ -393,7 +393,7 @@ pub fn current(cfg: &VeilConfig, path: &str) -> Option<EditValue> {
         "font.mono" => Str(cfg.font.mono.clone().unwrap_or_default()),
         "font.icons" => Str(cfg.font.icons.clone().unwrap_or_default()),
         "font.fallback" => list(&cfg.font.fallback),
-        // 14 px is `veil_text::BASE_SIZE`; veil-config does not depend on veil-text.
+        // 14 px is `theia_text::BASE_SIZE`; theia-config does not depend on theia-text.
         "font.size" => Float(f64::from(cfg.font.size.unwrap_or(14.0))),
         "font.weight" => s(cfg.font.weight.label()),
         "keyboard.layout" => Str(cfg.keyboard.layout.clone()),
@@ -773,7 +773,7 @@ mod tests {
             "what it shows, it accepts"
         );
         assert_eq!(
-            current(&VeilConfig::default(), "keybinds.apps"),
+            current(&TheiaConfig::default(), "keybinds.apps"),
             Some(EditValue::List(vec![]))
         );
         assert_eq!(launcher_char("Enter"), Some('\r'));
@@ -927,7 +927,7 @@ mod tests {
     fn every_setting_shows_a_current_value_the_schema_accepts() {
         // If a label in lib.rs and a choice here ever drift apart, the app
         // would show a value it then refuses to write back. Catch it here.
-        let cfg = VeilConfig::default();
+        let cfg = TheiaConfig::default();
         for d in SETTINGS.iter().filter(|d| !has_no_current(d.path)) {
             let cur = current(&cfg, d.path)
                 .unwrap_or_else(|| panic!("no current value for `{}`", d.path));
@@ -983,11 +983,11 @@ mod tests {
         assert_eq!(get("bar.widgets.weather.lon"), EditValue::Float(13.4));
         // No location configured: nothing to show for the coordinates.
         assert_eq!(
-            current(&VeilConfig::default(), "bar.widgets.weather.lat"),
+            current(&TheiaConfig::default(), "bar.widgets.weather.lat"),
             None
         );
         assert_eq!(
-            current(&VeilConfig::default(), "bar.widgets.custom.x.command"),
+            current(&TheiaConfig::default(), "bar.widgets.custom.x.command"),
             None
         );
     }

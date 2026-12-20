@@ -1,12 +1,12 @@
 //! Control center button: opens the settings quick panel.
 //!
-//! The panel is `veil-settings` (phase 7). Until it exists the compositor
+//! The panel is `theia-settings` (phase 7). Until it exists the compositor
 //! answers the toggle with an error, which is logged and otherwise ignored.
 
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Action, Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Action, Metrics, Theme, Widget};
 
 use crate::util::button;
 

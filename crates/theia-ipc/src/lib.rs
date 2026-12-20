@@ -1,4 +1,4 @@
-//! Veil IPC: message types, newline-JSON codec, and protocol constants.
+//! Theia IPC: message types, newline-JSON codec, and protocol constants.
 //!
 //! Master and supervised shell components communicate over a Unix domain
 //! socket using newline-delimited JSON.
@@ -115,23 +115,23 @@ pub enum ServerMessage {
     Pong,
 }
 
-/// Default socket path inside `$XDG_RUNTIME_DIR/veil/ipc.sock`.
+/// Default socket path inside `$XDG_RUNTIME_DIR/theia/ipc.sock`.
 pub fn socket_path() -> PathBuf {
     if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-        PathBuf::from(runtime_dir).join("veil").join("ipc.sock")
+        PathBuf::from(runtime_dir).join("theia").join("ipc.sock")
     } else {
         let uid = unsafe { libc::getuid() };
-        PathBuf::from(format!("/tmp/veil-{uid}")).join("ipc.sock")
+        PathBuf::from(format!("/tmp/theia-{uid}")).join("ipc.sock")
     }
 }
 
-/// Palette file path inside `$XDG_RUNTIME_DIR/veil/palette.json`.
+/// Palette file path inside `$XDG_RUNTIME_DIR/theia/palette.json`.
 pub fn palette_path() -> PathBuf {
     if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-        PathBuf::from(runtime_dir).join("veil").join("palette.json")
+        PathBuf::from(runtime_dir).join("theia").join("palette.json")
     } else {
         let uid = unsafe { libc::getuid() };
-        PathBuf::from(format!("/tmp/veil-{uid}")).join("palette.json")
+        PathBuf::from(format!("/tmp/theia-{uid}")).join("palette.json")
     }
 }
 
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn notification_wire_names_are_stable() {
-        // Shell components, `veil ctl` and keybinds spell these out; they are a contract.
+        // Shell components, `theia ctl` and keybinds spell these out; they are a contract.
         assert_eq!(topics::NOTIFICATIONS, "notifications");
         assert_eq!(topics::NOTIFY_CONTROL, "notify.control");
         assert_eq!(commands::NOTIFICATIONS_SET, "notifications.set");

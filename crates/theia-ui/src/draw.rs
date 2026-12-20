@@ -1,4 +1,4 @@
-//! Shared tiny-skia drawing primitives for Veil UI surfaces.
+//! Shared tiny-skia drawing primitives for Theia UI surfaces.
 
 use tiny_skia::{
     Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, Rect, Stroke, Transform,

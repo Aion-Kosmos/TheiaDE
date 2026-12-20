@@ -1,5 +1,5 @@
-# veil-host configuration file
-# Place at ./config.toml or ~/.config/veil/config.toml
+# theia-host configuration file
+# Place at ./config.toml or ~/.config/theia/config.toml
 #
 # TOML note: top-level keys (quality, fps, theme, ...) must come before the
 # first [table] header, or they end up inside that table.
@@ -7,7 +7,7 @@
 # lite_mode = false         # true = modular: lets [components] and the per-component `shell = false` switches below turn parts of the shell off
 quality = "auto"            # auto | kitty | pixel | pixel256 | pixel16 | ascii | ascii_edge
 fps = 0                     # compositor frame rate cap; 0 = match the display
-clipboard_sync = true       # share the host clipboard with Veil apps (both ways); false = fully isolated
+clipboard_sync = true       # share the host clipboard with Theia apps (both ways); false = fully isolated
 refresh = "max"             # DRM mode at the native size: preferred | max | <Hz, e.g. 144>
 cage_timeout_secs = 8       # timeout for caged output
 input = true                # enable input forwarding
@@ -16,15 +16,15 @@ gpu_power = "high"          # high | low  (low = prefer the integrated GPU on hy
 
 # Output backend. "auto" (default) picks terminal under a WM/SSH, DRM/KMS on
 # bare TTY. Set "drm" to always go straight for DRM/KMS on `run` (same as
-# VEIL_OUTPUT=drm, but you don't have to re-type it every time) — good for a
+# THEIA_OUTPUT=drm, but you don't have to re-type it every time) — good for a
 # bare-TTY daily driver with real GPU hardware, where the auto heuristic's
 # env checks can occasionally misfire (e.g. a stale WAYLAND_DISPLAY left in
-# the shell). VEIL_OUTPUT still overrides this if set.
+# the shell). THEIA_OUTPUT still overrides this if set.
 output = "auto"             # auto | drm | terminal
 
 # Color theme applied to the launcher overlay, help overlay, and background
 # and the shell (bar, notifications, power menu, settings, lock screen). Does NOT recolor hosted app
-# windows — veil-host never touches a client's own buffer, only its own
+# windows — theia-host never touches a client's own buffer, only its own
 # chrome. Built-in presets:
 #
 #   "default"    original hardcoded look (amethyst/purple on cement grey).
@@ -46,7 +46,7 @@ output = "auto"             # auto | drm | terminal
 #   "deepsage"   Abyss's own: deep, desaturated sage green, hand-tuned,
 #                not sourced from any published palette.
 #                ("deep_sage" / "deep-sage" / "sage" also accepted)
-#   "wallpaper"  Colours derived from the current wallpaper (veil-palette).
+#   "wallpaper"  Colours derived from the current wallpaper (theia-palette).
 #                Shows the Deep Sage set until a wallpaper has loaded.
 #                Leans dark/light per `theme_mode` below.
 theme = "default"
@@ -60,7 +60,7 @@ theme_mode = "dark"         # dark | light | auto; only used by theme = "wallpap
 # to let `theme` above pick the background for you instead.
 # background = "#8c8c8c"    # "#RRGGBB" or "RRGGBB" — cement grey default
 
-# Fonts: the one place every Veil surface (bar, launcher, help overlay, ...)
+# Fonts: the one place every Theia surface (bar, launcher, help overlay, ...)
 # reads, applied live on reload. Every field is optional; anything unset falls
 # back to an installed font, and the built-in 5x7 bitmap font is the last
 # resort. A family is a name or an absolute path to a font file.
@@ -85,7 +85,7 @@ theme_mode = "dark"         # dark | light | auto; only used by theme = "wallpap
 # shuffle = true
 # fit = "fill"              # fill | fit | stretch
 
-# Status bar. `shell = true` runs the supervised shell bar (veil-bar, over
+# Status bar. `shell = true` runs the supervised shell bar (theia-bar, over
 # layer-shell) and falls back to the built-in 12px bitmap bar if it crashes;
 # `shell = false` means the built-in bar only. The shell bar takes its fonts
 # from `[font]` above and its colours from `theme`.
@@ -121,13 +121,13 @@ disk  = { mount = "/" }
 # command = "uptime -p"
 # interval = 30
 
-# Notifications. The supervised veil-notify owns org.freedesktop.Notifications
+# Notifications. The supervised theia-notify owns org.freedesktop.Notifications
 # and draws the toasts (top right) and the history panel behind the bar's bell.
-# `shell = false` stops Veil starting it, for when you run another daemon
-# (veil-notify queues behind an existing owner of the name rather than
+# `shell = false` stops Theia starting it, for when you run another daemon
+# (theia-notify queues behind an existing owner of the name rather than
 # taking it, so the other daemon wins either way).
 [notify]
-shell = true                # start veil-notify with the session
+shell = true                # start theia-notify with the session
 timeout = 5000              # ms for toasts whose app set none; 0 = until dismissed (500..3600000)
 max_visible = 5             # toasts on screen at once, 1..10; the rest wait
 dnd_critical = true         # critical notifications still show under do-not-disturb
@@ -135,8 +135,8 @@ dnd_critical = true         # critical notifications still show under do-not-dis
 # Screenshots (opt-in keys). Having a [screenshot] table, even an empty one,
 # turns the default keys on: Print = full screen, Shift+Print = pick an area,
 # Ctrl+Print = focused window. Not Alt+Print: Print is SysRq on most
-# keyboards and Alt+SysRq is a kernel command. Without this table Veil grabs
-# no screenshot keys at all (`veil shell screenshot <kind>` still works).
+# keyboards and Alt+SysRq is a kernel command. Without this table Theia grabs
+# no screenshot keys at all (`theia shell screenshot <kind>` still works).
 # [screenshot]
 # dir = "~/Pictures/Screenshots"
 # notify = true
@@ -237,8 +237,8 @@ apps = [
 # launch = true             # launcher (keybinds.launcher)
 # power = true              # power menu (keybinds.power_menu)
 # settings = true           # settings app (keybinds.settings)
-# lock = true               # Veil's lock screen: idle lock, lid-close lock, `veil ctl lock`
-#                           # false = Veil never locks itself; hyprlock/gtklock/... still can
+# lock = true               # Theia's lock screen: idle lock, lid-close lock, `theia ctl lock`
+#                           # false = Theia never locks itself; hyprlock/gtklock/... still can
 #
 # [polkit]
 # shell = true              # false when another auth agent runs (DMS, polkit-gnome, ...)
@@ -285,7 +285,7 @@ apps = [
 # dwt_timeout_ms = 500
 
 # ── Displays ──────────────────────────────────────────────────────────────────
-# Per output, keyed by connector name (see `veil-host probe`). x/y are the
+# Per output, keyed by connector name (see `theia-host probe`). x/y are the
 # top-left corner in the shared layout, in pixels (may be negative); `mode` must
 # be one the display lists. A display with no table keeps its automatic place.
 # [display."DP-1"]
@@ -299,4 +299,4 @@ apps = [
 # enabled = true
 # radius = 8
 # windows = true
-# namespaces = { "veil-bar" = false }
+# namespaces = { "theia-bar" = false }

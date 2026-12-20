@@ -1,10 +1,10 @@
-pkgbase = veil-git
-	pkgdesc = Veil Wayland compositor and desktop shell
+pkgbase = theia-git
+	pkgdesc = Theia Wayland compositor and desktop shell
 	pkgver = 4.34.4.r11.gef9b4b8
 	pkgrel = 1
 	url = https://github.com/TheHolyVeil/veilTDC
 	arch = x86_64
-	license = custom
+	license = GPL-3.0-only
 	makedepends = git
 	makedepends = rust
 	makedepends = pkgconf
@@ -23,9 +23,10 @@ pkgbase = veil-git
 	optdepends = polkit: privilege prompts
 	optdepends = xorg-xwayland: X11 application support
 	optdepends = ttf-jetbrains-mono-nerd: bar and shell icons
-	provides = veil=4.34.4.r11.gef9b4b8
-	conflicts = veil
-	source = veil-git::git+https://github.com/TheHolyVeil/veilTDC.git
+	provides = theia=4.34.4.r11.gef9b4b8
+	conflicts = theia
+	backup = etc/pam.d/theia-lock
+	source = theia-git::git+https://github.com/TheHolyVeil/veilTDC.git
 	sha256sums = SKIP
 
-pkgname = veil-git
+pkgname = theia-git

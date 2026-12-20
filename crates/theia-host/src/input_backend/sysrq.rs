@@ -1,8 +1,8 @@
-//! Magic SysRq while Veil holds the keyboards (K2).
+//! Magic SysRq while Theia holds the keyboards (K2).
 //!
-//! Veil grabs every input device exclusively (`EVIOCGRAB`), so the kernel's
+//! Theia grabs every input device exclusively (`EVIOCGRAB`), so the kernel's
 //! SysRq handler never sees the keys and Alt+SysRq+<letter> (REISUB and
-//! friends) silently stopped working while Veil ran. The kernel's handler
+//! friends) silently stopped working while Theia ran. The kernel's handler
 //! *does* listen to every input device, including virtual ones, so we bridge
 //! the chord: when Alt+SysRq is pressed we replay the chord, and the letters
 //! typed while SysRq is held, on a private uinput keyboard.
@@ -29,7 +29,7 @@ fn is_modifier(code: u16) -> bool {
 pub struct Decision {
     /// Events to replay on the virtual keyboard, in order: `(code, value)`.
     pub emit: Vec<(u16, i32)>,
-    /// True if Veil must not process the event itself.
+    /// True if Theia must not process the event itself.
     pub consume: bool,
 }
 
@@ -74,7 +74,7 @@ impl Chord {
             };
         }
         if is_modifier(code) {
-            // Mirror it, but let Veil see it too so its modifier state (and
+            // Mirror it, but let Theia see it too so its modifier state (and
             // the Ctrl+Alt+Fn / kill chords) stay correct.
             return Decision {
                 emit: vec![(code, value)],
@@ -101,18 +101,18 @@ impl SysRqBridge {
             keys.insert(KeyCode::new(code));
         }
         let dev = VirtualDevice::builder()
-            .and_then(|b| b.name("veil-sysrq").with_keys(&keys))
+            .and_then(|b| b.name("theia-sysrq").with_keys(&keys))
             .and_then(evdev::uinput::VirtualDeviceBuilder::build);
         let dev = match dev {
             Ok(d) => {
                 eprintln!(
-                    "[veil-host] evdev: SysRq bridge ready (Alt+SysRq+<key> works under Veil)"
+                    "[theia-host] evdev: SysRq bridge ready (Alt+SysRq+<key> works under Theia)"
                 );
                 Some(d)
             }
             Err(e) => {
                 eprintln!(
-                    "[veil-host] evdev: SysRq bridge off ({e}); Alt+SysRq won't reach the kernel while Veil runs. \
+                    "[theia-host] evdev: SysRq bridge off ({e}); Alt+SysRq won't reach the kernel while Theia runs. \
                      It needs write access to /dev/uinput (e.g. a udev rule giving group `input` mode 0660)."
                 );
                 None
@@ -128,7 +128,7 @@ impl SysRqBridge {
         self.chord.reset();
     }
 
-    /// Returns true if the event was consumed and Veil should ignore it.
+    /// Returns true if the event was consumed and Theia should ignore it.
     pub fn handle(&mut self, code: u16, value: i32, alt_held: bool) -> bool {
         let Some(dev) = self.dev.as_mut() else {
             return false;
@@ -141,7 +141,7 @@ impl SysRqBridge {
                 .map(|&(c, v)| InputEvent::new(EventType::KEY.0, c, v))
                 .collect();
             if let Err(e) = dev.emit(&events) {
-                eprintln!("[veil-host] evdev: SysRq bridge write failed: {e}");
+                eprintln!("[theia-host] evdev: SysRq bridge write failed: {e}");
             }
         }
         d.consume
@@ -182,12 +182,12 @@ mod tests {
     }
 
     #[test]
-    fn modifiers_are_mirrored_but_still_reach_veil() {
+    fn modifiers_are_mirrored_but_still_reach_theia() {
         let mut c = Chord::default();
         c.feed(KEY_SYSRQ, 1, true);
         let d = c.feed(KEY_LEFTCTRL, 1, true);
         assert_eq!(d.emit, vec![(KEY_LEFTCTRL, 1)]);
-        assert!(!d.consume, "Veil must still track the modifier");
+        assert!(!d.consume, "Theia must still track the modifier");
         let d = c.feed(KEY_LEFTALT, 0, true);
         assert_eq!(d.emit, vec![(KEY_LEFTALT, 0)]);
         assert!(!d.consume);

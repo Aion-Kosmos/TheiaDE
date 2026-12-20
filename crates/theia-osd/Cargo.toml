@@ -1,16 +1,16 @@
 [package]
-name        = "veil-osd"
+name        = "theia-osd"
 version     = "0.1.0"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Supervised on-screen display (volume, brightness, messages) for Veil"
+description = "Supervised on-screen display (volume, brightness, messages) for Theia"
 
 [dependencies]
-veil-ui                = { path = "../veil-ui" }
-veil-text              = { path = "../veil-text" }
-veil-ipc               = { path = "../veil-ipc" }
-veil-palette           = { path = "../veil-palette" }
+theia-ui                = { path = "../theia-ui" }
+theia-text              = { path = "../theia-text" }
+theia-ipc               = { path = "../theia-ipc" }
+theia-palette           = { path = "../theia-palette" }
 tiny-skia              = { workspace = true }
 tracing                = { workspace = true }
 tracing-subscriber     = { workspace = true }

@@ -218,22 +218,22 @@ pub fn run(
     input_rx: mpsc::Receiver<InputCmd>,
     stop: Arc<AtomicBool>,
     dpms: Arc<AtomicBool>,
-    keybinds: veil_config::Keybinds,
+    keybinds: theia_config::Keybinds,
     background: [u8; 3],
-    theme: veil_config::Theme,
-    theme_name: veil_config::ThemeName,
-    theme_mode: veil_config::ThemeMode,
-    font: veil_config::FontSettings,
-    bar: veil_config::BarConfig,
-    notify: veil_config::NotifyConfig,
-    osd_cfg: veil_config::OsdConfig,
-    components: veil_config::ComponentsConfig,
-    polkit_cfg: veil_config::PolkitConfig,
-    blur_cfg: veil_config::BlurConfig,
-    idle_cfg: veil_config::IdleConfig,
+    theme: theia_config::Theme,
+    theme_name: theia_config::ThemeName,
+    theme_mode: theia_config::ThemeMode,
+    font: theia_config::FontSettings,
+    bar: theia_config::BarConfig,
+    notify: theia_config::NotifyConfig,
+    osd_cfg: theia_config::OsdConfig,
+    components: theia_config::ComponentsConfig,
+    polkit_cfg: theia_config::PolkitConfig,
+    blur_cfg: theia_config::BlurConfig,
+    idle_cfg: theia_config::IdleConfig,
     autostart: Vec<String>,
-    default_layout: veil_config::DefaultLayout,
-    keyboard_cfg: veil_config::KeyboardConfig,
+    default_layout: theia_config::DefaultLayout,
+    keyboard_cfg: theia_config::KeyboardConfig,
     shell_opts: crate::ShellOptions,
 ) -> io::Result<()> {
     let composite_interval = composite_interval_for(fps, 60_000);
@@ -247,7 +247,7 @@ pub fn run(
     let xdg_activation = XdgActivationState::new::<State>(&dh);
     let output_manager = OutputManagerState::new_with_xdg_output::<State>(&dh);
     // Bring up the GPU dmabuf importer (EGL/GLES on the render node). None if
-    // there's no GPU / EGL — veil then stays CPU-only + linear-only. Created
+    // there's no GPU / EGL — theia then stays CPU-only + linear-only. Created
     // before the dmabuf global so feedback can advertise its formats.
     // Probe once, here, purely to learn what the render node can import —
     // that result gets baked into the dmabuf feedback below so feedback-aware
@@ -273,7 +273,7 @@ pub fn run(
         if supports_syncobj_eventfd(&dev) {
             Some(DrmSyncobjState::new::<State>(&dh, dev))
         } else {
-            eprintln!("[veil-host] syncobj: device doesn't support syncobj_eventfd, explicit sync disabled");
+            eprintln!("[theia-host] syncobj: device doesn't support syncobj_eventfd, explicit sync disabled");
             None
         }
     });
@@ -327,7 +327,7 @@ pub fn run(
     let _xwayland_kb_grab =
         smithay::wayland::xwayland_keyboard_grab::XWaylandKeyboardGrabState::new::<State>(&dh);
     // Any unsandboxed client may inject keys (wtype, on-screen keyboards, IMEs):
-    // the keys go straight to the focused client, past Veil's own keybinds.
+    // the keys go straight to the focused client, past Theia's own keybinds.
     let _virtual_kb = smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState::new::<
         State,
         _,
@@ -349,7 +349,7 @@ pub fn run(
     let _kb_inhibit = KeyboardShortcutsInhibitState::new::<State>(&dh);
     let tablet_pad = tablet_pad::TabletPadState::new(&dh);
     let mut seat_state = SeatState::<State>::new();
-    let mut seat = seat_state.new_wl_seat(&dh, "veil-seat");
+    let mut seat = seat_state.new_wl_seat(&dh, "theia-seat");
     let keyboard = match seat.add_keyboard(
         xkb_config(&keyboard_cfg),
         keyboard_cfg.repeat_delay_ms as i32,
@@ -359,7 +359,7 @@ pub fn run(
         Err(e) => {
             // A typo'd layout must not stop the compositor from starting.
             eprintln!(
-                "[veil-host] [keyboard] config rejected ({e}); using the system default layout"
+                "[theia-host] [keyboard] config rejected ({e}); using the system default layout"
             );
             seat.add_keyboard(XkbConfig::default(), 200, 16)
                 .map_err(|e| io::Error::other(format!("keyboard: {e}")))?
@@ -368,11 +368,11 @@ pub fn run(
     let pointer = seat.add_pointer();
 
     let output = Output::new(
-        "veil-host-0".into(),
+        "theia-host-0".into(),
         PhysicalProperties {
             size: (0, 0).into(),
             subpixel: Subpixel::Unknown,
-            make: "veil".into(),
+            make: "theia".into(),
             model: "host".into(),
         },
     );
@@ -393,7 +393,7 @@ pub fn run(
     // Only offers host content when the hosted client has no active selection.
     let (clipboard_tx, clipboard_rx) = mpsc::channel::<HostClip>();
     // N9: `clipboard_sync = false` never reads the host clipboard at all, so
-    // nothing the user copies outside Veil is offered to clients inside it.
+    // nothing the user copies outside Theia is offered to clients inside it.
     if clipboard_sync {
         std::thread::spawn(move || {
             use std::hash::{Hash, Hasher};
@@ -480,7 +480,7 @@ pub fn run(
         });
     }
 
-    let config_path = veil_config::config_path();
+    let config_path = theia_config::config_path();
     let config_mtime = config_path
         .as_ref()
         .and_then(|p| std::fs::metadata(p).ok())
@@ -567,8 +567,8 @@ pub fn run(
         xwm: None,
         xwayland_shell_state,
         keybinds,
-        // `veil-bare` sets this on its first run so the keybinds greet a new user.
-        show_help: std::env::var_os("VEIL_SHOW_HELP").is_some(),
+        // `theia-bare` sets this on its first run so the keybinds greet a new user.
+        show_help: std::env::var_os("THEIA_SHOW_HELP").is_some(),
         background: [background[0], background[1], background[2], 255],
         palette: crate::palette::initial_tokens(theme_name, &theme),
         theme,
@@ -576,7 +576,7 @@ pub fn run(
         theme_mode,
         palette_dirty: true,
         wallpaper_sample: None,
-        text: veil_text::TextSystem::new(&font_config_of(&font)),
+        text: theia_text::TextSystem::new(&font_config_of(&font)),
         font_dirty: true,
         bar_dirty: false,
         last_volume_poll: Instant::now(),
@@ -592,7 +592,7 @@ pub fn run(
         polkit_cfg,
         blur_cfg,
         idle_cfg,
-        power_source: veil_config::PowerSource::default(),
+        power_source: theia_config::PowerSource::default(),
         keyboard_cfg,
         default_layout: default_layout.into(),
         dpms_active: dpms,
@@ -602,7 +602,7 @@ pub fn run(
         idle_suspended: false,
         blur_scratch: Default::default(),
         osd_started: false,
-        // No anchor client to spawn into (`veil-host start`) → open the
+        // No anchor client to spawn into (`theia-host start`) → open the
         // launcher once the shell is ready, instead of an empty screen with no
         // hint of what to press.
         launcher: None,
@@ -663,7 +663,7 @@ pub fn run(
 
     let mut data = LoopData { state, display };
     // Float rules from the config, before the first window can map.
-    if let Some(Ok(cfg)) = veil_config::config_path().map(|p| veil_config::try_load(&p)) {
+    if let Some(Ok(cfg)) = theia_config::config_path().map(|p| theia_config::try_load(&p)) {
         data.state.float_rules = cfg.windows.float;
         data.state.float_defaults = cfg.windows.float_defaults;
         crate::anim::set_motion(cfg.windows.animation_speed, &cfg.windows.animation_curve);
@@ -692,8 +692,8 @@ pub fn run(
         .map_err(|e| io::Error::other(format!("bind {socket_name}: {e}")))?;
     let bound_name = listener_source.socket_name().to_os_string();
 
-    // Veil IPC + supervised shell. The default socket path is shared by every
-    // veil of this user, so a second (nested) instance falls back to a
+    // Theia IPC + supervised shell. The default socket path is shared by every
+    // theia of this user, so a second (nested) instance falls back to a
     // per-instance path instead of stealing the first one's socket.
     if let Some(path) = shell_opts.ipc_socket.clone() {
         data.state.ipc = IpcServer::with_path(path);
@@ -712,9 +712,9 @@ pub fn run(
         .layer_shell
         .policy
         .trusted_namespaces
-        .insert("veil-polkit".into());
+        .insert("theia-polkit".into());
     if let Err(e) = data.state.ipc.bind() {
-        let alt = veil_ipc::socket_path()
+        let alt = theia_ipc::socket_path()
             .with_file_name(format!("ipc-{}.sock", bound_name.to_string_lossy()));
         tracing::warn!(
             "IPC: default socket unavailable ({e}); using {}",
@@ -824,10 +824,10 @@ pub fn run(
     let loop_signal_t = loop_signal.clone();
     let tick = Timer::immediate();
     // On by default (it only prints while frames are being produced); the
-    // aggregate costs a few Instant reads per tick. VEIL_TICK_TRACE=0 silences it.
-    let tick_trace = std::env::var("VEIL_TICK_TRACE").map_or(true, |v| v != "0");
+    // aggregate costs a few Instant reads per tick. THEIA_TICK_TRACE=0 silences it.
+    let tick_trace = std::env::var("THEIA_TICK_TRACE").map_or(true, |v| v != "0");
     if tick_trace {
-        eprintln!("[veil-tick] phase timing on (VEIL_TICK_TRACE=0 to silence), printed while frames are produced");
+        eprintln!("[theia-tick] phase timing on (THEIA_TICK_TRACE=0 to silence), printed while frames are produced");
     }
     let mut tick_n: u32 = 0;
     let mut last_slow_log: Option<Instant> = None;
@@ -897,7 +897,7 @@ pub fn run(
                 apply_input(&mut data.state, cmd);
             }
 
-            // IPC clients (bar, `veil ctl`), supervisor, workspace/focus events.
+            // IPC clients (bar, `theia ctl`), supervisor, workspace/focus events.
             if ipc_pump(&mut data.state) {
                 busy = true;
             }
@@ -917,7 +917,7 @@ pub fn run(
             if data.state.pending_copy_out {
                 data.state.pending_copy_out = false;
                 let seat = data.state.seat.clone();
-                // N9: with clipboard sync off nothing leaves Veil either.
+                // N9: with clipboard sync off nothing leaves Theia either.
                 // Text first; an image only when the client offers no text at
                 // all (the request below fails for a mime the source doesn't
                 // offer, so we fall through to the next candidate).
@@ -1016,7 +1016,7 @@ pub fn run(
             let now = Instant::now();
             if now.duration_since(data.state.last_config_check) >= Duration::from_secs(1) {
                 data.state.last_config_check = now;
-                let current_path = veil_config::config_path();
+                let current_path = theia_config::config_path();
                 let current_mtime = current_path
                     .as_ref()
                     .and_then(|p| std::fs::metadata(p).ok())
@@ -1077,7 +1077,7 @@ pub fn run(
             if slow_total >= SLOW_TICK && last_slow_log.is_none_or(|t| slow_end - t >= Duration::from_secs(1)) {
                 last_slow_log = Some(slow_end);
                 eprintln!(
-                    "[veil-slow] tick took {:.0}ms: input+housekeeping {:.0}ms, composite {:.0}ms, flush {:.0}ms",
+                    "[theia-slow] tick took {:.0}ms: input+housekeeping {:.0}ms, composite {:.0}ms, flush {:.0}ms",
                     slow_total.as_secs_f64() * 1000.0,
                     (slow_pre - slow_start).as_secs_f64() * 1000.0,
                     (slow_post - slow_pre).as_secs_f64() * 1000.0,
@@ -1116,7 +1116,7 @@ pub fn run(
                     let quiet = serial == acc_serial;
                     if !quiet {
                     eprintln!(
-                        "[veil-tick] 120 ticks: frames_sent={} backpressure_skips={} \
+                        "[theia-tick] 120 ticks: frames_sent={} backpressure_skips={} \
                          partial={} full(overlay={} damage={} noreuse={}) \
                          full-causes(no-buffer-commit={} layer={} subsurface/popup={}) \
                          composite avg={:.2}ms max={:.2}ms (n={}) tick avg={:.2}ms max={:.2}ms",
@@ -1157,7 +1157,7 @@ pub fn run(
                             .and_then(|s| s.split_whitespace().nth(1)?.parse::<usize>().ok())
                             .map_or(0.0, |p| mb(p * 4096));
                         eprintln!(
-                            "[veil-mem] rss={rss_mb:.0}MB surfaces={} cache={:.0}MB raw={:.0}MB \
+                            "[theia-mem] rss={rss_mb:.0}MB surfaces={} cache={:.0}MB raw={:.0}MB \
                              largest={big:?} imports(shm={} dma-linear={} dma-gpu={}) \
                              stateless-commits-skipped={} import={:.1}ms/{:.0}MB",
                             st.surface_buffers.len(),
@@ -1211,16 +1211,16 @@ pub fn run(
                 Ok(mut child) => {
                     tracing::info!("spawned: {:?}", argv);
                     // Reap on exit but DON'T touch `stop` — this was the
-                    // "abyss" bug: veil used to tear the WHOLE compositor
+                    // "abyss" bug: theia used to tear the WHOLE compositor
                     // down the instant this one (anchor) client exited, even
                     // with other windows still open (from the Alt+D launcher
                     // or `run -a`), which could stutter/freeze/crash instead
                     // of a clean exit. Made sense for the old one-shot `run
                     // firefox`-and-wait model; doesn't anymore now that Alt+D
                     // makes this a persistent session. Only HOME/Ctrl-C
-                    // should ever stop veil now.
+                    // should ever stop theia now.
                     std::thread::spawn(move || match child.wait() {
-                        Ok(s) => tracing::info!("anchor client exited: {s} (veil keeps running)"),
+                        Ok(s) => tracing::info!("anchor client exited: {s} (theia keeps running)"),
                         Err(e) => tracing::error!("anchor client wait: {e}"),
                     });
                 }

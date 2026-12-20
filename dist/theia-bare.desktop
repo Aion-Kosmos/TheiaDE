@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=Veil (bare)
-Comment=Veil compositor only: no bar or shell, bring your own
-Exec=veil-bare-session
-TryExec=veil-bare-session
+Name=Theia (bare)
+Comment=Theia compositor only: no bar or shell, bring your own
+Exec=theia-bare-session
+TryExec=theia-bare-session
 Type=Application
-DesktopNames=veil-bare
+DesktopNames=theia-bare

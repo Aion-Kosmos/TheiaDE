@@ -3,8 +3,8 @@
 use std::ffi::CString;
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Metrics, Theme, Widget};
 
 use crate::poll::{Poller, Seen};
 use crate::util::{label, level_color};
@@ -57,8 +57,8 @@ impl Widget for DiskWidget {
         self
     }
 
-    fn on_click(&mut self, _x: f32) -> Option<veil_ui::Action> {
-        crate::util::system_monitor_command().map(veil_ui::Action::Exec)
+    fn on_click(&mut self, _x: f32) -> Option<theia_ui::Action> {
+        crate::util::system_monitor_command().map(theia_ui::Action::Exec)
     }
 }
 

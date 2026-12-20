@@ -181,12 +181,12 @@ pub fn configure_slint_output() {
     }
     let outputs = probe_settled();
     for o in &outputs {
-        eprintln!("[velogin] display: {} ({} modes)", o.name, o.modes.len());
+        eprintln!("[cerberus] display: {} ({} modes)", o.name, o.modes.len());
     }
     match choose(&outputs) {
         Some(p) => {
             eprintln!(
-                "[velogin] display: using {} {}x{}@{:.2}Hz (mode #{})",
+                "[cerberus] display: using {} {}x{}@{:.2}Hz (mode #{})",
                 p.name,
                 p.mode.w,
                 p.mode.h,
@@ -196,7 +196,7 @@ pub fn configure_slint_output() {
             std::env::set_var("SLINT_DRM_OUTPUT", &p.name);
             std::env::set_var("SLINT_DRM_MODE", p.mode_index.to_string());
         }
-        None => eprintln!("[velogin] display: nothing detected, leaving it to Slint"),
+        None => eprintln!("[cerberus] display: nothing detected, leaving it to Slint"),
     }
 }
 
@@ -204,7 +204,7 @@ pub fn configure_slint_output() {
 mod tests {
     use super::*;
 
-    /// Hardware check: `cargo test -p veil-login live_probe -- --ignored --nocapture`
+    /// Hardware check: `cargo test -p cerberus live_probe -- --ignored --nocapture`
     #[test]
     #[ignore = "needs real display hardware"]
     fn live_probe() {

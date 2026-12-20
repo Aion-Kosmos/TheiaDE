@@ -155,23 +155,23 @@ impl EvdevInput {
             if has_keys || has_rel || has_lid {
                 match dev.set_nonblocking(true) {
                     Ok(()) => {
-                        // Exclusively grab: events go ONLY to veil. Stops
+                        // Exclusively grab: events go ONLY to theia. Stops
                         // keystrokes leaking to the underlying VT and removes any
                         // second reader that could race the HOME kill key.
                         // Non-fatal if it fails — a shared device still works.
                         if let Err(e) = dev.grab() {
-                            eprintln!("[veil-host] evdev: {path:?} grab failed (shared): {e}");
+                            eprintln!("[theia-host] evdev: {path:?} grab failed (shared): {e}");
                         }
                         let tp = touchpad_resolution(&dev);
                         if let Some((rx, ry)) = tp {
                             eprintln!(
-                                "[veil-host] evdev: {path:?} is a touchpad ({rx:.1} x {ry:.1} units/mm)"
+                                "[theia-host] evdev: {path:?} is a touchpad ({rx:.1} x {ry:.1} units/mm)"
                             );
                         }
                         touchpads.push(tp.map(|(rx, ry)| Touchpad::new(rx, ry)));
                         let ts = touchscreen_range(&dev);
                         if ts.is_some() {
-                            eprintln!("[veil-host] evdev: {path:?} is a touchscreen");
+                            eprintln!("[theia-host] evdev: {path:?} is a touchscreen");
                         }
                         touchscreens.push(ts.map(|(xr, yr)| Touchscreen::new(xr, yr)));
                         // Pens and absolute "mouse" nodes: only what is neither
@@ -183,7 +183,7 @@ impl EvdevInput {
                         };
                         if let Some(info) = &tb {
                             eprintln!(
-                                "[veil-host] evdev: {path:?} is a {}",
+                                "[theia-host] evdev: {path:?} is a {}",
                                 if info.pen {
                                     "pen digitizer"
                                 } else {
@@ -194,7 +194,7 @@ impl EvdevInput {
                         tablets.push(tb.map(|i| Tablet::new(i.x, i.y, i.pen)));
                         devices.push(dev);
                     }
-                    Err(e) => eprintln!("[veil-host] evdev: {path:?} nonblocking failed: {e}"),
+                    Err(e) => eprintln!("[theia-host] evdev: {path:?} nonblocking failed: {e}"),
                 }
             }
         }
@@ -204,7 +204,7 @@ impl EvdevInput {
                 "no readable /dev/input devices",
             ));
         }
-        eprintln!("[veil-host] evdev: opened {} device(s)", devices.len());
+        eprintln!("[theia-host] evdev: opened {} device(s)", devices.len());
         Ok(Self {
             devices,
             touchpads,
@@ -236,7 +236,7 @@ impl InputBackend for EvdevInput {
         // K2: keep Alt+SysRq working although we grab every device.
         let mut sysrq = SysRqBridge::new();
         eprintln!(
-            "[veil-host] input thread started (evdev, {} device(s), event-driven)",
+            "[theia-host] input thread started (evdev, {} device(s), event-driven)",
             devices.len()
         );
 
@@ -255,7 +255,7 @@ impl InputBackend for EvdevInput {
 
         // Poll the device fds directly instead of busy-polling with a sleep.
         // The kernel wakes us the instant an event lands, so we drain promptly
-        // even when the rest of veil is CPU-saturated compositing a nested
+        // even when the rest of theia is CPU-saturated compositing a nested
         // stack — there's no sleep gap for a HOME press to fall into, which is
         // what made the kill key unreliable under load. fds are stable for the
         // device lifetime; -1 masks a device that has gone away (poll ignores it).
@@ -274,7 +274,7 @@ impl InputBackend for EvdevInput {
         let clock = EventClock::new(&devices);
         // Disable-while-typing for the touchpad: default on, set by
         // `[touchpad]` in config.toml (re-read live via `refresh`), and
-        // overridden by `VEIL_DWT=off` / `VEIL_DWT=<ms>` when that is set.
+        // overridden by `THEIA_DWT=off` / `THEIA_DWT=<ms>` when that is set.
         let mut dwt = Dwt::configured();
         // Within one wakeup the keyboards and mice are read before the
         // touchpads, so a key and a palm that arrive together are judged in
@@ -289,7 +289,7 @@ impl InputBackend for EvdevInput {
             let active = crate::seat::session_active();
             if !active && was_active {
                 eprintln!(
-                    "[veil-host] evdev: session inactive -> releasing device grabs for VT switch"
+                    "[theia-host] evdev: session inactive -> releasing device grabs for VT switch"
                 );
                 for dev in &mut devices {
                     let _ = dev.ungrab();
@@ -321,7 +321,7 @@ impl InputBackend for EvdevInput {
                 }
                 was_active = false;
             } else if active && !was_active {
-                eprintln!("[veil-host] evdev: session active -> re-asserting device grabs");
+                eprintln!("[theia-host] evdev: session active -> re-asserting device grabs");
                 for dev in &mut devices {
                     let _ = dev.grab();
                 }
@@ -421,7 +421,7 @@ impl InputBackend for EvdevInput {
                 let re = pfds[i].revents;
                 pfds[i].revents = 0;
                 if re & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 {
-                    eprintln!("[veil-host] evdev: device {i} gone, dropping");
+                    eprintln!("[theia-host] evdev: device {i} gone, dropping");
                     // A pen unplugged mid-stroke must not leave a button held.
                     if let Some(tb) = tablets[i].as_mut() {
                         let mut gone_out: Vec<tablet::Out> = Vec::new();
@@ -449,7 +449,7 @@ impl InputBackend for EvdevInput {
                     Ok(it) => it,
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
                     Err(e) => {
-                        eprintln!("[veil-host] evdev read error: {e}");
+                        eprintln!("[theia-host] evdev read error: {e}");
                         continue;
                     }
                 };
@@ -627,7 +627,7 @@ impl InputBackend for EvdevInput {
                 }
             }
         }
-        eprintln!("[veil-host] input thread exited (evdev)");
+        eprintln!("[theia-host] input thread exited (evdev)");
     }
 }
 
@@ -678,11 +678,11 @@ fn handle_event(
 
             // Compositor kill chord: Ctrl+Alt+Shift+Home. Ctrl-C is forwarded
             // to the hosted app (it never reaches us on a TTY), so this is the
-            // escape hatch: it tears veil down even if the guest wedges. It
+            // escape hatch: it tears theia down even if the guest wedges. It
             // must be a chord — a bare HOME (Fn+Left on most laptops) used to
             // kill the compositor from inside any app. The guest never sees it.
             if code == KEY_HOME && pressed && *ctrl_held && *alt_held && *shift_held {
-                eprintln!("[veil-host] Ctrl+Alt+Shift+Home → shutdown");
+                eprintln!("[theia-host] Ctrl+Alt+Shift+Home → shutdown");
                 crate::vt::emergency_restore();
                 running.store(false, Ordering::Relaxed);
                 host_stop.store(true, Ordering::Relaxed);
@@ -852,7 +852,7 @@ impl EventClock {
         };
         let monotonic = set(libc::CLOCK_MONOTONIC);
         if !monotonic {
-            eprintln!("[veil-host] evdev: monotonic event clock unavailable, using the wall clock");
+            eprintln!("[theia-host] evdev: monotonic event clock unavailable, using the wall clock");
             set(libc::CLOCK_REALTIME);
         }
         let base = std::time::Instant::now();

@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn socket_helper_round_trip() {
         let path =
-            std::env::temp_dir().join(format!("veil-polkit-test-{}.sock", std::process::id()));
+            std::env::temp_dir().join(format!("theia-polkit-test-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
 

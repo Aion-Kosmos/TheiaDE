@@ -1,7 +1,7 @@
 //! `org.freedesktop.Notifications` on the session bus.
 //!
 //! zbus 6 is async-only, so one worker thread owns the connection and blocks on
-//! it with `futures_lite::future::block_on` (the same pattern as `veil-bar`'s
+//! it with `futures_lite::future::block_on` (the same pattern as `theia-bar`'s
 //! media widget). The interface handlers run on zbus's own executor, do only
 //! cheap work (parse, sanitise, allocate an id) and hand the result to the main
 //! loop through a bounded channel: D-Bus never waits on rendering and a stalled
@@ -277,7 +277,7 @@ impl Notifications {
 
     fn get_server_information(&self) -> (String, String, String, String) {
         (
-            "veil-notify".into(),
+            "theia-notify".into(),
             "TheHolyVeil".into(),
             env!("CARGO_PKG_VERSION").into(),
             SPEC_VERSION.into(),
@@ -316,7 +316,7 @@ impl Service {
         let (tx, events) = crossbeam_channel::bounded(cfg.queue_depth.max(1));
         let (out, out_rx) = crossbeam_channel::unbounded();
         let thread = std::thread::Builder::new()
-            .name("veil-notify-dbus".into())
+            .name("theia-notify-dbus".into())
             .spawn(move || run(cfg, ids, tx, out_rx))?;
         Ok(Service {
             events,
@@ -675,7 +675,7 @@ mod tests {
             block_on(p.call("GetServerInformation", &())).unwrap();
         assert_eq!(
             (info.0.as_str(), info.1.as_str(), info.3.as_str()),
-            ("veil-notify", "TheHolyVeil", "1.3")
+            ("theia-notify", "TheHolyVeil", "1.3")
         );
     }
 
@@ -830,7 +830,7 @@ mod tests {
     fn no_bus_is_reported_not_fatal() {
         let svc = Service::spawn(
             ServiceConfig {
-                bus_address: Some("unix:path=/nonexistent/veil-test-bus".into()),
+                bus_address: Some("unix:path=/nonexistent/theia-test-bus".into()),
                 ..ServiceConfig::default()
             },
             IdGen::new(1),

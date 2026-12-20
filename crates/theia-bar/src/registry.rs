@@ -1,7 +1,7 @@
 //! Widget names from the config to widget instances.
 
-use veil_ipc::BarSettings;
-use veil_ui::Widget;
+use theia_ipc::BarSettings;
+use theia_ui::Widget;
 
 use crate::widgets::*;
 
@@ -83,7 +83,7 @@ pub fn build(name: &str, s: &BarSettings) -> Result<Box<dyn Widget>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use veil_ipc::{CustomWidget as CustomCfg, WeatherSettings};
+    use theia_ipc::{CustomWidget as CustomCfg, WeatherSettings};
 
     fn settings() -> BarSettings {
         BarSettings {
@@ -119,11 +119,11 @@ mod tests {
 
     #[test]
     fn the_settings_catalogue_names_the_same_widgets_as_the_registry() {
-        let catalogue: Vec<&str> = veil_config::schema::BAR_WIDGETS
+        let catalogue: Vec<&str> = theia_config::schema::BAR_WIDGETS
             .iter()
             .map(|(n, _)| *n)
             .collect();
-        assert_eq!(catalogue, BUILTIN, "veil-config's BAR_WIDGETS (the settings picker) and BUILTIN must list the same widgets");
+        assert_eq!(catalogue, BUILTIN, "theia-config's BAR_WIDGETS (the settings picker) and BUILTIN must list the same widgets");
     }
 
     #[test]

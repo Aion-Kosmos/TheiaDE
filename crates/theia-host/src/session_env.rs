@@ -6,17 +6,17 @@
 //! activation environment of the user bus / `systemd --user`, never ours. A
 //! compositor that doesn't publish `WAYLAND_DISPLAY` and `XDG_CURRENT_DESKTOP`
 //! there gets portals that can't open a window and don't know which backend
-//! config (`veil-portals.conf`) to read.
+//! config (`theia-portals.conf`) to read.
 //!
-//! Only a real session does this. A veil nested under another compositor must
+//! Only a real session does this. A theia nested under another compositor must
 //! not overwrite that session's `WAYLAND_DISPLAY`, so we export only when the
-//! process started with no display of its own (`veil-session` unsets both).
-//! `VEIL_NO_ENV_EXPORT=1` opts out entirely.
+//! process started with no display of its own (`theia-session` unsets both).
+//! `THEIA_NO_ENV_EXPORT=1` opts out entirely.
 
 use std::process::{Command, Stdio};
 
 /// Must match `server::apply_wayland_env`, so portals and the clients agree.
-const DESKTOP_NAME: &str = "veil";
+const DESKTOP_NAME: &str = "theia";
 
 /// Portal units to bounce if they were already running with a stale
 /// environment (e.g. left over from another session of the same user).
@@ -29,7 +29,7 @@ const PORTAL_UNITS: [&str; 3] = [
 /// Are we the root compositor of a login session (as opposed to nested)?
 fn should_export(env: impl Fn(&str) -> Option<String>) -> bool {
     let set = |k: &str| env(k).is_some_and(|v| !v.is_empty());
-    !set("VEIL_NO_ENV_EXPORT") && !set("WAYLAND_DISPLAY") && !set("DISPLAY")
+    !set("THEIA_NO_ENV_EXPORT") && !set("WAYLAND_DISPLAY") && !set("DISPLAY")
 }
 
 /// `VAR=value` pairs for `dbus-update-activation-environment`.
@@ -54,7 +54,7 @@ pub fn export_for_portals(wayland_display: &str) {
     }
     let vars = activation_vars(wayland_display);
     let spawned = std::thread::Builder::new()
-        .name("veil-portal-env".into())
+        .name("theia-portal-env".into())
         .spawn(move || {
             let status = Command::new("dbus-update-activation-environment")
                 .arg("--systemd")
@@ -108,20 +108,20 @@ mod tests {
         // Nested under another Wayland or X11 session: hands off.
         assert!(!should_export(env_of(&[("WAYLAND_DISPLAY", "wayland-0")])));
         assert!(!should_export(env_of(&[("DISPLAY", ":0")])));
-        // Empty values count as unset (veil-session `unset`s, shells sometimes blank).
+        // Empty values count as unset (theia-session `unset`s, shells sometimes blank).
         assert!(should_export(env_of(&[
             ("WAYLAND_DISPLAY", ""),
             ("DISPLAY", "")
         ])));
         // Explicit opt-out wins.
-        assert!(!should_export(env_of(&[("VEIL_NO_ENV_EXPORT", "1")])));
+        assert!(!should_export(env_of(&[("THEIA_NO_ENV_EXPORT", "1")])));
     }
 
     #[test]
     fn activation_vars_name_the_socket_and_the_desktop() {
         let v = activation_vars("wayland-1");
         assert!(v.contains(&"WAYLAND_DISPLAY=wayland-1".to_string()));
-        assert!(v.contains(&"XDG_CURRENT_DESKTOP=veil".to_string()));
+        assert!(v.contains(&"XDG_CURRENT_DESKTOP=theia".to_string()));
         assert!(v.contains(&"XDG_SESSION_TYPE=wayland".to_string()));
     }
 }

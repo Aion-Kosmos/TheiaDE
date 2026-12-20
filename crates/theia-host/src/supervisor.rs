@@ -285,7 +285,7 @@ impl Supervisor {
         let exe = self
             .exe_path
             .clone()
-            .ok_or("No executable path known for veil")?;
+            .ok_or("No executable path known for theia")?;
         let wayland_display = self.wayland_display.clone();
         let ipc_socket = self.ipc_socket.clone();
 
@@ -308,7 +308,7 @@ impl Supervisor {
             cmd.env("WAYLAND_DISPLAY", display);
         }
         if let Some(sock) = ipc_socket {
-            cmd.env("VEIL_IPC_SOCKET", sock);
+            cmd.env("THEIA_IPC_SOCKET", sock);
         }
 
         // Safety: PR_SET_PDEATHSIG ensures child dies when compositor dies
@@ -368,7 +368,7 @@ impl Supervisor {
         }
     }
 
-    /// `veil ctl restart <n>`: kill whatever is running, forget past crashes
+    /// `theia ctl restart <n>`: kill whatever is running, forget past crashes
     /// (this is also the way out of `Failed`), and start it again.
     pub fn restart_component(&mut self, name: &str, now: Instant) -> Result<(), String> {
         let record = self
@@ -569,17 +569,17 @@ mod tests {
         ));
     }
 
-    /// A fake `veil` that ignores its args, forks a grandchild and sleeps.
+    /// A fake `theia` that ignores its args, forks a grandchild and sleeps.
     /// Returns (script path, file the grandchild's pid is written to).
     fn fake_exe(tag: &str) -> (PathBuf, PathBuf) {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::Builder::new()
-            .prefix(&format!("veil-sup-{tag}-"))
+            .prefix(&format!("theia-sup-{tag}-"))
             .tempdir()
             .unwrap()
             .keep();
         let grandchild = dir.join("grandchild.pid");
-        let script = dir.join("fake-veil");
+        let script = dir.join("fake-theia");
         std::fs::write(
             &script,
             format!(

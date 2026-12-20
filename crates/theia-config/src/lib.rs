@@ -27,11 +27,11 @@ pub use lint::*;
 mod tests;
 
 #[derive(Debug, Clone)]
-pub struct VeilConfig {
+pub struct TheiaConfig {
     pub quality: Quality,
     /// Compositor frame-rate cap. `0` = match the display's refresh rate.
     pub fps: u32,
-    /// Offer the host compositor's clipboard to clients inside Veil, and push
+    /// Offer the host compositor's clipboard to clients inside Theia, and push
     /// their copies back out (`clipboard_sync` in config.toml). Turn off for privacy.
     pub clipboard_sync: bool,
     /// `lite_mode` in config.toml: the master switch for modular components.
@@ -39,7 +39,7 @@ pub struct VeilConfig {
     /// switches (`bar.shell`, `notify.shell`, `osd.shell`, `polkit.shell`) are
     /// ignored, so a half-edited file cannot leave a user without a bar. On,
     /// each switch decides. `parse_config` applies this: the component
-    /// fields of a loaded `VeilConfig` already hold the effective values.
+    /// fields of a loaded `TheiaConfig` already hold the effective values.
     pub lite_mode: bool,
     /// Commands to run once at login, in order, each through `sh -c`
     /// (`autostart = ["nm-applet", "foot"]` in config.toml). Changes apply at
@@ -73,7 +73,7 @@ pub struct VeilConfig {
     /// the resolved override precedence (preset default, unless overridden).
     pub theme: Theme,
     /// Which preset `theme` came from — kept alongside the resolved colors
-    /// purely for round-tripping to things like `veil-host probe`, which
+    /// purely for round-tripping to things like `theia-host probe`, which
     /// wants to display the name, not the raw color bytes.
     pub theme_name: ThemeName,
     /// `theme_mode` — only meaningful for `theme = "wallpaper"`.
@@ -107,7 +107,7 @@ pub struct VeilConfig {
     pub wallpaper: Option<WallpaperConfig>,
 }
 
-impl Default for VeilConfig {
+impl Default for TheiaConfig {
     /// The defaults. In the bare build the compositor's own extras start OFF
     /// and only the launcher is on: a user opts in to the bar, the power menu
     /// and the OSD (`[bar] enabled`, `[components] power`, `[osd] enabled`).
@@ -122,7 +122,7 @@ impl Default for VeilConfig {
     }
 }
 
-impl VeilConfig {
+impl TheiaConfig {
     fn full_defaults() -> Self {
         Self {
             quality: Quality::Auto,
@@ -180,14 +180,14 @@ pub fn parse_hex_color(s: &str) -> Option<[u8; 3]> {
     Some([r, g, b])
 }
 
-impl VeilConfig {
+impl TheiaConfig {
     /// Resolve the configured quality to a concrete mode. `Auto` runs the
     /// detector; `Sixel` (unimplemented) is treated like `Auto` with a warning.
     pub fn resolved_quality(&self) -> Quality {
         match self.quality {
             Quality::Auto => detect_quality(),
             Quality::Sixel => {
-                eprintln!("[veil-config] quality = \"sixel\" is not implemented; auto-detecting");
+                eprintln!("[theia-config] quality = \"sixel\" is not implemented; auto-detecting");
                 detect_quality()
             }
             ref q => q.clone(),
@@ -197,33 +197,36 @@ impl VeilConfig {
 
 static BARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Mark this process as the `veil-bare` build (compositor only, no shell
+/// Mark this process as the `theia-bare` build (compositor only, no shell
 /// components). Call once, first thing in `main`. It changes three things:
-/// the config lives in `veil-bare` directories instead of `veil`, every
+/// the config lives in `theia-bare` directories instead of `theia`, every
 /// shell component is off whatever the file says, and `lite_mode` means
 /// nothing (there is no shell to modularise).
 pub fn set_bare(on: bool) {
     BARE.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Is this the `veil-bare` build? See `set_bare`.
+/// Is this the `theia-bare` build? See `set_bare`.
 pub fn is_bare() -> bool {
     BARE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The directory name config lives under: `veil`, or `veil-bare`.
+/// The directory name config lives under: `theia`, or `theia-bare`.
 fn app_dir() -> &'static str {
     if is_bare() {
-        "veil-bare"
+        "theia-bare"
     } else {
-        "veil"
+        "theia"
     }
 }
 
-/// Canonical config directory `$XDG_CONFIG_HOME/veil` or `~/.config/veil`
-/// (`veil-bare` in the bare build).
+/// Canonical config directory `$XDG_CONFIG_HOME/theia` or `~/.config/theia`
+/// (`theia-bare` in the bare build).
+///
+/// The first time it is asked for, a config left by the compositor's former
+/// name (`veil`, `veil-bare`) is copied across; see [`migrate_legacy_config`].
 fn dirs_config() -> std::path::PathBuf {
-    std::env::var("XDG_CONFIG_HOME")
+    let dir = std::env::var("XDG_CONFIG_HOME")
         .map_or_else(
             |_| {
                 let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
@@ -231,23 +234,93 @@ fn dirs_config() -> std::path::PathBuf {
             },
             std::path::PathBuf::from,
         )
-        .join(app_dir())
+        .join(app_dir());
+    migrate_legacy_config(&dir);
+    dir
+}
+
+/// One-time carry-over from the compositor's old name. If `new` does not exist
+/// but its `veil` (or `veil-bare`) sibling does, copy that directory to `new`.
+/// The old directory is left alone, so rolling back loses nothing. Every
+/// component calls this at startup and several start together, so the copy is
+/// built beside `new` and renamed into place: a loser of that race finds `new`
+/// already there and discards its own copy.
+fn migrate_legacy_config(new: &Path) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let old = new.with_file_name(if is_bare() { "veil-bare" } else { "veil" });
+        if migrate_dir(&old, new) {
+            eprintln!(
+                "theia: copied your config from {} to {} (the old folder is untouched)",
+                old.display(),
+                new.display()
+            );
+        }
+    });
+}
+
+/// Copy `old` to `new` unless `new` exists or `old` is not a directory.
+/// Returns whether a copy was made. Never touches `old`, never overwrites.
+fn migrate_dir(old: &Path, new: &Path) -> bool {
+    if new.exists() || !old.is_dir() {
+        return false;
+    }
+    let Some(name) = new.file_name() else {
+        return false;
+    };
+    let tmp = new.with_file_name(format!(
+        ".{}.migrating-{}",
+        name.to_string_lossy(),
+        std::process::id()
+    ));
+    if copy_tree(old, &tmp).is_ok() && std::fs::rename(&tmp, new).is_ok() {
+        return true;
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    false
+}
+
+/// Recursive copy. An absolute symlink (a dotfile manager's `config.toml`
+/// pointing into its repo) stays a link to the same target; a relative one
+/// would dangle from the new place, so it is copied as the file it points at.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let (src, dst) = (entry.path(), to.join(entry.file_name()));
+        let ty = entry.file_type()?;
+        if ty.is_symlink() {
+            let target = std::fs::read_link(&src)?;
+            if target.is_absolute() {
+                std::os::unix::fs::symlink(&target, &dst)?;
+            } else if src.is_dir() {
+                copy_tree(&src, &dst)?;
+            } else {
+                std::fs::copy(&src, &dst)?;
+            }
+        } else if ty.is_dir() {
+            copy_tree(&src, &dst)?;
+        } else {
+            std::fs::copy(&src, &dst)?;
+        }
+    }
+    Ok(())
 }
 
 /// Resolve the canonical config file path. Precedence:
 /// 1. Current working directory `./config.toml`
-/// 2. User personal `$XDG_CONFIG_HOME/veil/config.toml` (or `~/.config/veil/config.toml`)
-/// 3. System-wide `/etc/veil/config.toml`
-/// 4. Distro/package fallback `/usr/share/veil-host/config.toml`
+/// 2. User personal `$XDG_CONFIG_HOME/theia/config.toml` (or `~/.config/theia/config.toml`)
+/// 3. System-wide `/etc/theia/config.toml`
+/// 4. Distro/package fallback `/usr/share/theia-host/config.toml`
 pub fn config_path() -> Option<std::path::PathBuf> {
     [
         std::path::PathBuf::from("config.toml"),
         dirs_config().join("config.toml"),
         std::path::PathBuf::from(format!("/etc/{}/config.toml", app_dir())),
         std::path::PathBuf::from(if is_bare() {
-            "/usr/share/veil-bare/config.toml"
+            "/usr/share/theia-bare/config.toml"
         } else {
-            "/usr/share/veil-host/config.toml"
+            "/usr/share/theia-host/config.toml"
         }),
     ]
     .into_iter()
@@ -255,14 +328,14 @@ pub fn config_path() -> Option<std::path::PathBuf> {
 }
 
 /// Load config from default locations (`config_path()`). Falls back to defaults.
-pub fn load_user_config() -> VeilConfig {
+pub fn load_user_config() -> TheiaConfig {
     config_path().map(|p| load(&p)).unwrap_or_default()
 }
 
 /// Load config from `path`. Returns `Err(error_msg)` on read or parse failure.
-pub fn try_load(path: &Path) -> Result<VeilConfig, String> {
+pub fn try_load(path: &Path) -> Result<TheiaConfig, String> {
     if !path.exists() {
-        return Ok(VeilConfig::default());
+        return Ok(TheiaConfig::default());
     }
 
     let src = match std::fs::read_to_string(path) {
@@ -284,13 +357,13 @@ pub fn lint_source(src: &str) -> Vec<String> {
 
 /// Parse config text. A syntax error is an `Err` (with line and column from
 /// the TOML parser); everything else is lenient, key by key.
-pub fn parse_config(src: &str) -> Result<VeilConfig, String> {
+pub fn parse_config(src: &str) -> Result<TheiaConfig, String> {
     let root: Table = src.parse().map_err(|e| format!("{e}"))?;
     for w in lint_config(&root) {
         eprintln!("{w}");
     }
 
-    let d = VeilConfig::default();
+    let d = TheiaConfig::default();
 
     // Theme resolves first: it supplies the *default* background, which an
     // explicit `background = "#RRGGBB"` key then overrides — same
@@ -305,7 +378,7 @@ pub fn parse_config(src: &str) -> Result<VeilConfig, String> {
     if tbl(&root, "screenshot").is_some() {
         keybinds.chords = screenshot.chords();
     }
-    let mut cfg = VeilConfig {
+    let mut cfg = TheiaConfig {
         quality: string(&root, "quality")
             .map(|s| Quality::parse_str(&s))
             .unwrap_or(d.quality),
@@ -365,7 +438,7 @@ pub fn parse_config(src: &str) -> Result<VeilConfig, String> {
     Ok(cfg)
 }
 
-impl VeilConfig {
+impl TheiaConfig {
     /// Outside lite mode every component runs: the per-component switches
     /// only count when `lite_mode` is on.
     fn apply_lite_gate(&mut self) {
@@ -394,12 +467,12 @@ impl VeilConfig {
 }
 
 /// Load config from `path`. Falls back to defaults on any error or missing file.
-pub fn load(path: &Path) -> VeilConfig {
+pub fn load(path: &Path) -> TheiaConfig {
     match try_load(path) {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("[config] failed to parse {path:?}: {e}, using defaults");
-            VeilConfig::default()
+            TheiaConfig::default()
         }
     }
 }

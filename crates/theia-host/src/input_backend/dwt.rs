@@ -1,7 +1,7 @@
 //! Disable-while-typing for the touchpad.
 //!
 //! A palm resting on the pad while you type moves the pointer or taps by
-//! accident. This follows libinput's design, with Veil's gaming refinement:
+//! accident. This follows libinput's design, with Theia's gaming refinement:
 //!
 //! * **Two timeouts.** An isolated key press silences the pad for
 //!   [`SHORT_TIMEOUT`]; once typing is underway (a key pressed while the pad
@@ -70,7 +70,7 @@ const GAME_GRACE: Duration = Duration::from_secs(3);
 /// A key "held" longer than this lost its release (device gone, missed
 /// event): it stops counting, so the pad can never stay dead forever.
 const HELD_STALE: Duration = Duration::from_secs(8);
-/// `VEIL_DWT_DEBUG`: a key read this long after the kernel stamped it means
+/// `THEIA_DWT_DEBUG`: a key read this long after the kernel stamped it means
 /// the input thread stalled.
 const LAG_WARN: Duration = Duration::from_millis(40);
 
@@ -124,10 +124,10 @@ pub struct Typing {
 pub struct Dwt {
     /// `None` = disabled. Otherwise the timeout once typing is underway.
     timeout: Option<Duration>,
-    /// `Some` when `VEIL_DWT` is set: it wins over `[touchpad]` in config.toml
+    /// `Some` when `THEIA_DWT` is set: it wins over `[touchpad]` in config.toml
     /// and the timeout is never refreshed from the config.
     env: Option<Option<Duration>>,
-    /// `VEIL_DWT_DEBUG` is set: trace transitions and input stalls to stderr.
+    /// `THEIA_DWT_DEBUG` is set: trace transitions and input stalls to stderr.
     debug: bool,
     /// Held Ctrl/Alt/Super bits.
     mods: u8,
@@ -160,21 +160,21 @@ impl Dwt {
     }
 
     /// Default on. `[touchpad]` in config.toml sets it (`dwt`, `dwt_timeout`);
-    /// `VEIL_DWT` overrides that: `off` / `0` / `false` / `no` disables it, a
-    /// number is the timeout in milliseconds. `VEIL_DWT_DEBUG=1` traces it.
+    /// `THEIA_DWT` overrides that: `off` / `0` / `false` / `no` disables it, a
+    /// number is the timeout in milliseconds. `THEIA_DWT_DEBUG=1` traces it.
     pub fn configured() -> Self {
-        let env = std::env::var("VEIL_DWT")
+        let env = std::env::var("THEIA_DWT")
             .ok()
             .filter(|v| !v.trim().is_empty())
             .map(|v| parse_setting(Some(&v)));
         let mut dwt = Self::new(env.unwrap_or_else(config_timeout));
         dwt.env = env;
-        dwt.debug = std::env::var_os("VEIL_DWT_DEBUG").is_some_and(|v| !v.is_empty() && v != "0");
+        dwt.debug = std::env::var_os("THEIA_DWT_DEBUG").is_some_and(|v| !v.is_empty() && v != "0");
         dwt
     }
 
     /// Pick up a changed `[touchpad]` config (a reload). Cheap; call it
-    /// every loop. Does nothing while `VEIL_DWT` is set.
+    /// every loop. Does nothing while `THEIA_DWT` is set.
     pub fn refresh(&mut self) {
         if self.env.is_some() {
             return;
@@ -199,7 +199,7 @@ impl Dwt {
 
     fn trace(&self, what: &str) {
         if self.debug {
-            eprintln!("[veil-host] dwt: {what}");
+            eprintln!("[theia-host] dwt: {what}");
         }
     }
 
@@ -334,7 +334,7 @@ impl Dwt {
     }
 }
 
-/// `VEIL_DWT` → timeout. Unset or unparsable = the default.
+/// `THEIA_DWT` → timeout. Unset or unparsable = the default.
 fn parse_setting(v: Option<&str>) -> Option<Duration> {
     match v.map(str::trim) {
         None | Some("") => Some(DEFAULT_TIMEOUT),

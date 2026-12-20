@@ -30,15 +30,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y dpkg-dev libxkbcommon-dev libseat-dev libgbm-dev libdrm-dev libegl1-mesa-dev libfontconfig1-dev libfreetype6-dev libinput-dev libpam0g-dev libudev-dev libwayland-dev pkg-config build-essential
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-      - name: Build full session (veil)
-        run: cargo build --release --locked -p veil --bin veil
-      - name: Build compositor only (veil-bare)
-        run: cargo build --release --locked -p veil --no-default-features --bin veil-bare
+      - name: Build full session (theia)
+        run: cargo build --release --locked -p theia --bin theia
+      - name: Build compositor only (theia-bare)
+        run: cargo build --release --locked -p theia --no-default-features --bin theia-bare
       - name: Stage binaries
         run: |
           mkdir -p out
-          cp target/release/veil      out/veil-host-${{ matrix.target }}
-          cp target/release/veil-bare out/veil-bare-${{ matrix.target }}
+          cp target/release/theia      out/theia-host-${{ matrix.target }}
+          cp target/release/theia-bare out/theia-bare-${{ matrix.target }}
       # Built here, on the matching architecture, because dpkg-shlibdeps has
       # to resolve the binary's libraries to write accurate Depends lines.
       - name: Create .deb packages
@@ -46,8 +46,8 @@ jobs:
           VERSION: ${{ github.event.inputs.version }}
         run: |
           chmod +x dist/build-deb.sh
-          dist/build-deb.sh veil      out/veil-host-${{ matrix.target }} "$VERSION" ${{ matrix.deb_arch }} out
-          dist/build-deb.sh veil-bare out/veil-bare-${{ matrix.target }} "$VERSION" ${{ matrix.deb_arch }} out
+          dist/build-deb.sh theia      out/theia-host-${{ matrix.target }} "$VERSION" ${{ matrix.deb_arch }} out
+          dist/build-deb.sh theia-bare out/theia-bare-${{ matrix.target }} "$VERSION" ${{ matrix.deb_arch }} out
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
@@ -69,13 +69,13 @@ jobs:
         run: |
           cd release
           cp ../config.toml config.toml
-          for f in veil-host-*-linux-gnu veil-bare-*-linux-gnu; do
+          for f in theia-host-*-linux-gnu theia-bare-*-linux-gnu; do
             tar -czf "${f}.tar.gz" "$f"
           done
       - name: Checksums
         run: |
           cd release
-          sha256sum veil-host-* veil-bare-* config.toml *.deb > SHA256SUMS
+          sha256sum theia-host-* theia-bare-* config.toml *.deb > SHA256SUMS
           cat SHA256SUMS
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7

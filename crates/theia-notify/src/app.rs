@@ -1,4 +1,4 @@
-//! The notify process: the D-Bus service, the Veil IPC client, one layer
+//! The notify process: the D-Bus service, the Theia IPC client, one layer
 //! surface per toast, and the single loop that ties them to [`Core`].
 //!
 //! The loop sleeps in `poll(2)` on a waker fd (poked by the D-Bus and IPC
@@ -21,8 +21,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use veil_ipc::notify::{Control, PanelMode};
-use veil_ui::{
+use theia_ipc::notify::{Control, PanelMode};
+use theia_ui::{
     Anchor, FontConfig, KeyboardInteractivity, Layer, LayerOptions, LayerShellClient, OutputFilter,
     TextSystem, Theme, UiInputEvent,
 };
@@ -80,15 +80,15 @@ impl Default for Config {
     }
 }
 
-/// `$XDG_RUNTIME_DIR/veil/notify-history.json`, so it survives a crash and not a logout.
+/// `$XDG_RUNTIME_DIR/theia/notify-history.json`, so it survives a crash and not a logout.
 pub fn default_history_path() -> PathBuf {
     if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
-        PathBuf::from(dir).join("veil").join("notify-history.json")
+        PathBuf::from(dir).join("theia").join("notify-history.json")
     } else {
         // SAFETY: geteuid has no preconditions and cannot fail.
         let uid = unsafe { libc::geteuid() };
         std::env::temp_dir()
-            .join(format!("veil-notify-{uid}"))
+            .join(format!("theia-notify-{uid}"))
             .join("notify-history.json")
     }
 }
@@ -315,7 +315,7 @@ impl App {
     fn apply_palette(&mut self, palette: &Value) {
         if palette.is_object() {
             let tokens =
-                veil_palette::Tokens::from_hex_lookup(|k| palette.get(k).and_then(|x| x.as_str()));
+                theia_palette::Tokens::from_hex_lookup(|k| palette.get(k).and_then(|x| x.as_str()));
             self.theme = Theme::from_palette(&tokens);
             for s in self.surfaces.values_mut() {
                 s.dirty = true;
@@ -412,7 +412,7 @@ impl App {
         };
 
         let opts = LayerOptions {
-            namespace: "veil-notify-panel".into(),
+            namespace: "theia-notify-panel".into(),
             layer: Layer::Overlay,
             // Top-right, same quadrant as toasts but a separate surface.
             anchor: Anchor::TOP | Anchor::RIGHT,
@@ -622,7 +622,7 @@ impl App {
                 PanelAction::Dnd => {
                     self.engine.on_control(
                         Control {
-                            dnd: Some(veil_ipc::notify::DndMode::Toggle),
+                            dnd: Some(theia_ipc::notify::DndMode::Toggle),
                             panel: None,
                         },
                         now,
@@ -709,7 +709,7 @@ impl App {
             None => None,
         };
         let opts = LayerOptions {
-            namespace: "veil-notify".into(),
+            namespace: "theia-notify".into(),
             layer: Layer::Overlay,
             anchor: Anchor::TOP | Anchor::RIGHT,
             size: (layout.width, layout.height),
@@ -841,11 +841,11 @@ impl App {
     }
 }
 
-/// `veil shell notify`: run until SIGTERM or SIGINT.
+/// `theia shell notify`: run until SIGTERM or SIGINT.
 pub fn run_notify() -> Result<(), String> {
     // Reached through the multi-call binary, so the subscriber is set up here.
     // stderr, because the session log only captures stderr.
-    let filter = std::env::var("VEIL_LOG")
+    let filter = std::env::var("THEIA_LOG")
         .ok()
         .and_then(|f| tracing_subscriber::EnvFilter::try_new(f).ok())
         .unwrap_or_else(|| tracing_subscriber::EnvFilter::new("info"));
@@ -853,7 +853,7 @@ pub fn run_notify() -> Result<(), String> {
         .with_writer(std::io::stderr)
         .with_env_filter(filter)
         .try_init();
-    tracing::info!("Starting veil-notify...");
+    tracing::info!("Starting theia-notify...");
 
     let (app, handle) = App::new(Config::default(), Overrides::default())?;
     SIGNAL_FD.store(handle.waker_fd(), Ordering::Relaxed);
@@ -883,7 +883,7 @@ mod tests {
         if let Some(rt) = std::env::var_os("XDG_RUNTIME_DIR") {
             assert_eq!(
                 p,
-                PathBuf::from(rt).join("veil").join("notify-history.json")
+                PathBuf::from(rt).join("theia").join("notify-history.json")
             );
         }
     }

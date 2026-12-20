@@ -1,9 +1,9 @@
-//! `veil shell screenshot [full|area|window] [--no-save] [--no-copy] [--no-notify]`
+//! `theia shell screenshot [full|area|window] [--no-save] [--no-copy] [--no-notify]`
 //!
 //! A one-shot wrapper: pick what to capture, let `grim` take it, then save
 //! the PNG and/or put it on the clipboard with `wl-copy`, and announce the
 //! result with a desktop notification. The compositor side is
-//! `wlr-screencopy` (see `veil-host::screencopy`); this crate only
+//! `wlr-screencopy` (see `theia-host::screencopy`); this crate only
 //! orchestrates, so any capture tool that speaks that protocol keeps working
 //! next to it.
 //!
@@ -15,7 +15,7 @@
 //!
 //! What each kind saves/copies, where files go and whether a notification is
 //! shown come from the `[screenshot]` table in config.toml; the flags above can
-//! only turn things off for one run. Files land in `$VEIL_SCREENSHOT_DIR`,
+//! only turn things off for one run. Files land in `$THEIA_SCREENSHOT_DIR`,
 //! else `screenshot.dir`, else `~/Pictures/Screenshots`. The saved path is
 //! printed on stdout. The notification goes to whatever owns
 //! `org.freedesktop.Notifications`, so it works with other daemons too.
@@ -27,11 +27,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use veil_config::ScreenshotConfig;
-pub use veil_config::ScreenshotKind;
+use theia_config::ScreenshotConfig;
+pub use theia_config::ScreenshotKind;
 
 const USAGE: &str =
-    "usage: veil shell screenshot [full|area|window] [--no-save] [--no-copy] [--no-notify]";
+    "usage: theia shell screenshot [full|area|window] [--no-save] [--no-copy] [--no-notify]";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
@@ -48,7 +48,7 @@ pub struct Outcome {
     pub copied: bool,
 }
 
-/// Parse what follows `veil shell screenshot`. Defaults come from `cfg`
+/// Parse what follows `theia shell screenshot`. Defaults come from `cfg`
 /// (per kind); the flags only switch things off.
 pub fn parse_args(args: &[String], cfg: &ScreenshotConfig) -> Result<Options, String> {
     let mut kind = None;
@@ -108,7 +108,7 @@ pub fn expand_home(path: &str, home: Option<&Path>) -> PathBuf {
     }
 }
 
-/// `$VEIL_SCREENSHOT_DIR` (when non-empty), else the config `dir`, else
+/// `$THEIA_SCREENSHOT_DIR` (when non-empty), else the config `dir`, else
 /// `<home>/Pictures/Screenshots`.
 pub fn screenshots_dir(
     env_dir: Option<&str>,
@@ -122,7 +122,7 @@ pub fn screenshots_dir(
         return Ok(expand_home(d, home));
     }
     home.map(|h| h.join("Pictures").join("Screenshots"))
-        .ok_or_else(|| "HOME is not set; set screenshot.dir or VEIL_SCREENSHOT_DIR".to_string())
+        .ok_or_else(|| "HOME is not set; set screenshot.dir or THEIA_SCREENSHOT_DIR".to_string())
 }
 
 /// `dir/name`, or `dir/name-1.png`, `-2`, … if two shots share a second.
@@ -159,7 +159,7 @@ fn escape_markup(s: &str) -> String {
 
 fn tool_missing(name: &str, e: std::io::Error) -> String {
     if e.kind() == std::io::ErrorKind::NotFound {
-        format!("`{name}` is not installed (veil-screenshot needs it)")
+        format!("`{name}` is not installed (theia-screenshot needs it)")
     } else {
         format!("could not run `{name}`: {e}")
     }
@@ -224,29 +224,29 @@ fn copy_to_clipboard(png: &[u8]) -> Result<(), String> {
 /// Ask the compositor for the focused window's rectangle.
 fn focused_window() -> Result<serde_json::Value, String> {
     let sock =
-        std::env::var("VEIL_IPC_SOCKET").map_or_else(|_| veil_ipc::socket_path(), PathBuf::from);
+        std::env::var("THEIA_IPC_SOCKET").map_or_else(|_| theia_ipc::socket_path(), PathBuf::from);
     let mut stream = UnixStream::connect(&sock)
         .map_err(|e| format!("cannot reach the compositor at {}: {e}", sock.display()))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(3)))
         .map_err(|e| e.to_string())?;
 
-    let hello = veil_ipc::ClientMessage::Hello {
-        version: veil_ipc::PROTOCOL_VERSION,
-        name: "veil-screenshot".into(),
+    let hello = theia_ipc::ClientMessage::Hello {
+        version: theia_ipc::PROTOCOL_VERSION,
+        name: "theia-screenshot".into(),
     };
-    let cmd = veil_ipc::ClientMessage::Cmd {
+    let cmd = theia_ipc::ClientMessage::Cmd {
         id: 1,
         cmd: "window.focused".into(),
         args: serde_json::Value::Null,
     };
     for msg in [&hello, &cmd] {
         stream
-            .write_all(&veil_ipc::encode(msg).map_err(|e| e.to_string())?)
+            .write_all(&theia_ipc::encode(msg).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     }
 
-    let mut frames = veil_ipc::FrameBuffer::new();
+    let mut frames = theia_ipc::FrameBuffer::new();
     let mut buf = [0u8; 4096];
     loop {
         let n = stream
@@ -256,8 +256,8 @@ fn focused_window() -> Result<serde_json::Value, String> {
             return Err("the compositor closed the connection".into());
         }
         frames.push(&buf[..n]).map_err(|e| e.to_string())?;
-        while let Ok(Some(m)) = frames.next_frame::<veil_ipc::ServerMessage>() {
-            if let veil_ipc::ServerMessage::Reply {
+        while let Ok(Some(m)) = frames.next_frame::<theia_ipc::ServerMessage>() {
+            if let theia_ipc::ServerMessage::Reply {
                 ok, error, data, ..
             } = m
             {
@@ -286,7 +286,7 @@ fn notify(summary: &str, body: &str) -> Result<(), String> {
             Some("org.freedesktop.Notifications"),
             "Notify",
             &(
-                "Veil",
+                "Theia",
                 0u32,
                 "camera-photo",
                 summary,
@@ -321,7 +321,7 @@ pub fn capture(opts: &Options, cfg: &ScreenshotConfig) -> Result<Option<Outcome>
     };
     if opts.save {
         let dir = screenshots_dir(
-            std::env::var("VEIL_SCREENSHOT_DIR").ok().as_deref(),
+            std::env::var("THEIA_SCREENSHOT_DIR").ok().as_deref(),
             cfg.dir.as_deref(),
             std::env::var_os("HOME").map(PathBuf::from).as_deref(),
         )?;
@@ -336,7 +336,7 @@ pub fn capture(opts: &Options, cfg: &ScreenshotConfig) -> Result<Option<Outcome>
             Ok(()) => outcome.copied = true,
             // A saved file is still a result; only fail if the clipboard was the point.
             Err(e) if outcome.saved.is_some() => {
-                eprintln!("[veil shell screenshot] clipboard: {e}");
+                eprintln!("[theia shell screenshot] clipboard: {e}");
             }
             Err(e) => return Err(e),
         }
@@ -344,9 +344,9 @@ pub fn capture(opts: &Options, cfg: &ScreenshotConfig) -> Result<Option<Outcome>
     Ok(Some(outcome))
 }
 
-/// Entry point for `veil shell screenshot ...`.
+/// Entry point for `theia shell screenshot ...`.
 pub fn run_screenshot() -> Result<(), String> {
-    let cfg = veil_config::load_user_config().screenshot;
+    let cfg = theia_config::load_user_config().screenshot;
     let args: Vec<String> = std::env::args().skip(3).collect();
     let opts = parse_args(&args, &cfg)?;
     // Spawned from a key press there is no terminal: a toast is the only
@@ -360,7 +360,7 @@ pub fn run_screenshot() -> Result<(), String> {
         };
         if let Some((summary, body)) = toast {
             if let Err(e) = notify(summary, &body) {
-                eprintln!("[veil shell screenshot] {e}");
+                eprintln!("[theia shell screenshot] {e}");
             }
         }
     }
@@ -522,12 +522,12 @@ mod tests {
     }
 
     /// Needs a notification daemon on the session bus and shows a real toast:
-    /// `cargo test -p veil-screenshot -- --ignored`.
+    /// `cargo test -p theia-screenshot -- --ignored`.
     #[test]
     #[ignore = "needs a running notification daemon"]
     fn notify_reaches_a_running_daemon() {
         notify(
-            "Veil screenshot test",
+            "Theia screenshot test",
             "Copied to clipboard\n/tmp/example.png",
         )
         .expect("a daemon answers Notify");

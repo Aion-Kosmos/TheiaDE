@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 
 use crate::font5x7::fill_rect;
-use veil_text::{Role, TextSystem};
+use theia_text::{Role, TextSystem};
 
 /// Preview size in pixels (16:9).
 pub const THUMB_W: u32 = 224;
@@ -276,7 +276,7 @@ impl WallpaperChooser {
         let generation = Arc::clone(&self.generation);
         let tx = self.tx.clone();
         let spawned = std::thread::Builder::new()
-            .name("veil-wp-thumbs".into())
+            .name("theia-wp-thumbs".into())
             .spawn(move || {
                 for (slot, path) in jobs {
                     if generation.load(Ordering::Relaxed) != my_gen {
@@ -341,7 +341,7 @@ impl WallpaperChooser {
     /// Draw the panel centred on a `w`×`h` RGBA buffer.
     pub fn draw(
         &self,
-        theme: &veil_config::Theme,
+        theme: &theia_config::Theme,
         ts: &mut TextSystem,
         back: &mut [u8],
         w: u32,
@@ -680,9 +680,9 @@ mod tests {
             Hit::Outside
         );
         let mut buf = vec![0u8; (w * h * 4) as usize];
-        let mut ts = veil_text::TextSystem::new(&veil_text::FontConfig::default());
+        let mut ts = theia_text::TextSystem::new(&theia_text::FontConfig::default());
         c.draw(
-            &veil_config::Theme::for_name(veil_config::ThemeName::Default),
+            &theia_config::Theme::for_name(theia_config::ThemeName::Default),
             &mut ts,
             &mut buf,
             w,
@@ -706,9 +706,9 @@ mod tests {
         let g = geometry(w, h);
         c.set_view(g.cols, g.rows);
         let mut buf = vec![0u8; (w * h * 4) as usize];
-        let mut ts = veil_text::TextSystem::new(&veil_text::FontConfig::default());
+        let mut ts = theia_text::TextSystem::new(&theia_text::FontConfig::default());
         c.draw(
-            &veil_config::Theme::for_name(veil_config::ThemeName::Default),
+            &theia_config::Theme::for_name(theia_config::ThemeName::Default),
             &mut ts,
             &mut buf,
             w,

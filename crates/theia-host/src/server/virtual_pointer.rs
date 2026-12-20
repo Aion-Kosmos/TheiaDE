@@ -9,7 +9,7 @@
 //! - `motion_absolute` maps `x / x_extent` over the whole monitor layout (the
 //!   same scaling `PointerMotionAbs` uses); the `_with_output` variant is
 //!   treated the same, the output hint is not used.
-//! - Scrolling is vertical only, like the rest of Veil. `axis` and
+//! - Scrolling is vertical only, like the rest of Theia. `axis` and
 //!   `axis_discrete` of one `frame` are one scroll: the discrete step wins,
 //!   else the pixel value is converted (about 15 px per notch).
 //!

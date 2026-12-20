@@ -456,7 +456,7 @@ mod tests {
     fn env() -> ScanEnv {
         ScanEnv {
             dirs: vec![],
-            desktops: vec!["Veil".into()],
+            desktops: vec!["Theia".into()],
             terminal: Some(vec!["foot".into(), "-e".into()]),
         }
     }
@@ -516,8 +516,8 @@ mod tests {
     #[test]
     fn only_show_in_and_not_show_in_follow_the_current_desktop() {
         assert!(parse_str(&entry("OnlyShowIn=GNOME;KDE;")).is_none());
-        assert!(parse_str(&entry("OnlyShowIn=GNOME;Veil;")).is_some());
-        assert!(parse_str(&entry("NotShowIn=Veil;")).is_none());
+        assert!(parse_str(&entry("OnlyShowIn=GNOME;Theia;")).is_some());
+        assert!(parse_str(&entry("NotShowIn=Theia;")).is_none());
         assert!(parse_str(&entry("NotShowIn=GNOME;")).is_some());
         // an unset desktop shows nothing that names desktops
         let mut e = env();
@@ -530,7 +530,7 @@ mod tests {
     #[test]
     fn try_exec_hides_what_is_not_installed() {
         assert!(parse_str(&entry("TryExec=/definitely/not/installed")).is_none());
-        assert!(parse_str(&entry("TryExec=definitely-not-installed-veil")).is_none());
+        assert!(parse_str(&entry("TryExec=definitely-not-installed-theia")).is_none());
         assert!(parse_str(&entry("TryExec=sh")).is_some());
         assert!(parse_str(&entry("TryExec=/bin/sh")).is_some());
     }

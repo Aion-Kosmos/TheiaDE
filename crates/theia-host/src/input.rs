@@ -1,6 +1,6 @@
 //! Input commands pushed into the host compositor.
 //!
-//! Mirrors `veil-compositor::InputCmd` shape so the CLI can swap
+//! Mirrors `theia-compositor::InputCmd` shape so the CLI can swap
 //! WaylandInput / UInputHandle / Host transparently. Kept independent
 //! to avoid a cross-crate dep cycle.
 
@@ -155,5 +155,5 @@ pub enum InputCmd {
 
 // TODO: routing layer that takes an InputCmd and calls into
 //   smithay::input::Seat::keyboard()/pointer(). Modifier diffing
-//   already proven in veil-compositor::uinput_input::dispatch —
+//   already proven in theia-compositor::uinput_input::dispatch —
 //   port that logic here once the seat exists.

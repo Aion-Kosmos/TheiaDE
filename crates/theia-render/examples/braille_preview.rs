@@ -1,6 +1,6 @@
 //! Preview the sub-cell renderers on an image.
 //!
-//! cargo run -p veil-render --example braille_preview -- <image> \
+//! cargo run -p theia-render --example braille_preview -- <image> \
 //!     [--cols N] [--rows N] [--halfblock | --quadrant] [--midrange] [--dump] [--png out.png]
 //!
 //! Default mode is braille, printed to stdout as truecolor ANSI.
@@ -11,7 +11,7 @@
 
 use image::{Rgb, RgbImage};
 use std::fmt::Write as _;
-use veil_render::{
+use theia_render::{
     rgba_to_braille_with, rgba_to_halfblocks, rgba_to_quadrant_with, BrailleCell, Threshold,
     QUAD_CP,
 };

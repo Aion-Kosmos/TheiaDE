@@ -62,7 +62,7 @@ impl SettingsApp {
                 .map(|l| format!("{} {}", l.key, l.command))
                 .collect(),
         );
-        if let Some(def) = veil_config::schema::find("keybinds.apps") {
+        if let Some(def) = theia_config::schema::find("keybinds.apps") {
             if let Err(e) = def.check(&items) {
                 self.status = Status::Err(e);
                 return false;

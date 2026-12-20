@@ -25,7 +25,7 @@ impl BarPosition {
 
 /// the `[bar]` table of config.toml. Only what's configurable about the bar —
 /// tile rendering (workspace widget, clock, app shortcuts) is a fixed
-/// three-column layout in veil-host, not something exposed here. Notably
+/// three-column layout in theia-host, not something exposed here. Notably
 /// NOT configured here: which apps show up as shortcuts — those are
 /// derived straight from `keybinds.apps`/top-level `apps` (every
 /// `Action::Launch` bind becomes a tile) instead of a separate list, so an
@@ -34,7 +34,7 @@ impl BarPosition {
 pub struct BarConfig {
     pub enabled: bool,
     pub position: BarPosition,
-    /// Run the supervised `veil shell bar` (layer-shell) instead of the
+    /// Run the supervised `theia shell bar` (layer-shell) instead of the
     /// built-in 12px bar. If it dies the built-in bar comes back by itself.
     pub shell: bool,
     /// Shell bar height in logical px at the default font size (it scales
@@ -140,11 +140,11 @@ impl Default for WindowsConfig {
     }
 }
 
-/// The `[notify]` table — the supervised notification daemon (`veil shell notify`).
+/// The `[notify]` table — the supervised notification daemon (`theia shell notify`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotifyConfig {
-    /// Start the supervised `veil shell notify` with the session. Turn it off
-    /// to run a different notification daemon: veil-notify queues behind an
+    /// Start the supervised `theia shell notify` with the session. Turn it off
+    /// to run a different notification daemon: theia-notify queues behind an
     /// existing owner of the D-Bus name, so the other daemon wins, but there is
     /// nothing gained by running both.
     pub shell: bool,
@@ -168,10 +168,10 @@ impl Default for NotifyConfig {
     }
 }
 
-/// The `[osd]` table — the supervised on-screen display (`veil shell osd`).
+/// The `[osd]` table — the supervised on-screen display (`theia shell osd`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OsdConfig {
-    /// Start the supervised `veil shell osd` with the session. Off, or while
+    /// Start the supervised `theia shell osd` with the session. Off, or while
     /// it is down, the compositor draws its built-in OSD instead.
     pub shell: bool,
     /// The whole OSD, built-in fallback included. Off (lite mode only) means
@@ -192,7 +192,7 @@ impl Default for OsdConfig {
 /// The `[components]` table: the on-demand shell pieces. Each switch turns
 /// the component *and* the compositor's built-in fallback for it off, so the
 /// key does nothing at all. Only honoured with `lite_mode = true`
-/// (`VeilConfig::lite_mode`); otherwise all of it is on. Screenshots have no
+/// (`TheiaConfig::lite_mode`); otherwise all of it is on. Screenshots have no
 /// switch: they are always available.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentsConfig {
@@ -202,8 +202,8 @@ pub struct ComponentsConfig {
     pub power: bool,
     /// The settings app (`keybinds.settings`).
     pub settings: bool,
-    /// Veil's own lock screen: idle lock, lid-close lock, `veil ctl lock`.
-    /// Off, Veil never locks by itself; any `ext-session-lock` client you run
+    /// Theia's own lock screen: idle lock, lid-close lock, `theia ctl lock`.
+    /// Off, Theia never locks by itself; any `ext-session-lock` client you run
     /// (hyprlock, gtklock, ...) still can.
     pub lock: bool,
 }
@@ -220,7 +220,7 @@ impl Default for ComponentsConfig {
 }
 
 /// The `[polkit]` table — the supervised PolicyKit authentication agent
-/// (`veil shell polkit`).
+/// (`theia shell polkit`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolkitConfig {
     /// Start the supervised agent with the session. Turn it off when another
@@ -242,7 +242,7 @@ impl Default for PolkitConfig {
 /// enabled = true
 /// radius = 8
 /// windows = true
-/// namespaces = { "veil-bar" = false }
+/// namespaces = { "theia-bar" = false }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlurConfig {
@@ -253,7 +253,7 @@ pub struct BlurConfig {
     /// Also blur toplevel windows that ask for it (translucent terminals).
     pub windows: bool,
     /// Per layer-shell namespace override; a namespace not listed follows
-    /// `enabled`. `["veil-bar"] = false` turns the bar's blur off.
+    /// `enabled`. `["theia-bar"] = false` turns the bar's blur off.
     pub namespaces: std::collections::BTreeMap<String, bool>,
 }
 
@@ -507,7 +507,7 @@ pub struct WallpaperConfig {
     pub fit: WallpaperFit,
 }
 
-/// The `[font]` table: the one place fonts are chosen. Every Veil surface (the
+/// The `[font]` table: the one place fonts are chosen. Every Theia surface (the
 /// bar, the launcher, the help overlay, ...) reads this, and editing it takes
 /// effect live. All fields are optional; unset ones fall back to a sensible
 /// installed font. A family can be a name ("Inter") or an absolute path.
@@ -548,7 +548,7 @@ impl FontWeight {
 
 /// The `[keyboard]` table: XKB layout and key repeat. Empty strings leave the
 /// choice to xkbcommon (its `XKB_DEFAULT_*` environment variables, else the
-/// built-in US layout), which is what Veil did before this table existed.
+/// built-in US layout), which is what Theia did before this table existed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyboardConfig {
     /// XKB layout name(s), e.g. `"us"` or `"us,de"`. Empty = xkbcommon default.
@@ -576,17 +576,17 @@ impl Default for KeyboardConfig {
 }
 
 /// The `[touchpad]` table. On a bare TTY these are applied to every touchpad
-/// through libinput (the `VEIL_INPUT=evdev` fallback reader implements only
+/// through libinput (the `THEIA_INPUT=evdev` fallback reader implements only
 /// part of them: scroll, tap, speed and typing detection).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TouchpadConfig {
     /// Ignore the pad for a moment after typing, so a resting palm does not
-    /// move the pointer. The `VEIL_DWT` environment variable still overrides.
+    /// move the pointer. The `THEIA_DWT` environment variable still overrides.
     pub dwt: bool,
     /// How long after the last typed key the pad stays disabled.
     pub dwt_timeout_ms: u32,
     /// Two-finger scroll moves the content with the fingers (the default,
-    /// and what Veil always did before this was configurable).
+    /// and what Theia always did before this was configurable).
     pub natural_scroll: bool,
     /// A quick touch is a left click. Physical clicks always work.
     pub tap_to_click: bool,

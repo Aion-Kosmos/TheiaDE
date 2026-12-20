@@ -20,10 +20,10 @@ pub(super) fn build_dmabuf_feedback(gpu: &Option<GpuImporter>) -> Option<DmabufF
         .unwrap_or(0);
 
     if dev_t == 0 {
-        eprintln!("[veil-host] dmabuf: no DRM render node found, feedback dev_t=0");
+        eprintln!("[theia-host] dmabuf: no DRM render node found, feedback dev_t=0");
     } else {
         eprintln!(
-            "[veil-host] dmabuf feedback: dev_t={dev_t:#x} (renderD{})",
+            "[theia-host] dmabuf feedback: dev_t={dev_t:#x} (renderD{})",
             (dev_t & 0xFF)
         );
     }
@@ -64,16 +64,16 @@ pub(super) fn build_dmabuf_feedback(gpu: &Option<GpuImporter>) -> Option<DmabufF
             }
         }
         eprintln!(
-            "[veil-host] dmabuf feedback: {} formats (GPU detile enabled)",
+            "[theia-host] dmabuf feedback: {} formats (GPU detile enabled)",
             formats.len()
         );
     } else {
-        eprintln!("[veil-host] dmabuf feedback: linear-only (no GPU importer)");
+        eprintln!("[theia-host] dmabuf feedback: linear-only (no GPU importer)");
     }
 
     DmabufFeedbackBuilder::new(dev_t, formats)
         .build()
-        .map_err(|e| eprintln!("[veil-host] dmabuf feedback build failed: {e} — dmabuf disabled, clients fall back to shm"))
+        .map_err(|e| eprintln!("[theia-host] dmabuf feedback build failed: {e} — dmabuf disabled, clients fall back to shm"))
         .ok()
 }
 

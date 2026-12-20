@@ -38,7 +38,7 @@ use wayland_protocols::ext::background_effect::v1::client::{
 #[derive(Debug, Clone)]
 pub enum UiInputEvent {
     /// `output` is the wl_output name of the surface the pointer is over
-    /// ("veil-host-1" under veil), so a multi-monitor client knows which
+    /// ("theia-host-1" under theia), so a multi-monitor client knows which
     /// surface's layout `x`/`y` belong to.
     Motion {
         x: f64,
@@ -107,7 +107,7 @@ pub struct LayerOptions {
 
 struct OutputSurface {
     output_id: u32,
-    /// wl_output name ("veil-host-1" under veil), "" if the compositor sent none.
+    /// wl_output name ("theia-host-1" under theia), "" if the compositor sent none.
     name: String,
     layer_surface: SctLayerSurface,
     pool: SlotPool,

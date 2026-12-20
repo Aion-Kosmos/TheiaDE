@@ -6,7 +6,7 @@
 
 use crate::output_management::HeadInfo;
 use std::collections::BTreeMap;
-use veil_config::{DisplayConfig, ModeSpec};
+use theia_config::{DisplayConfig, ModeSpec};
 
 /// `(width, height, refresh in millihertz)` of one listed mode.
 pub type ModeKey = (u32, u32, u32);

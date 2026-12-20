@@ -1,4 +1,4 @@
-//! Supervised on-screen display for the Veil desktop shell (`veil shell osd`).
+//! Supervised on-screen display for the Theia desktop shell (`theia shell osd`).
 //!
 //! The compositor sends `osd` events (volume and brightness levels, config
 //! errors, "component failed" notices). This process shows each as a small
@@ -20,14 +20,14 @@ use std::time::{Duration, Instant};
 use client::{Client, Incoming};
 use model::Model;
 use serde_json::Value;
-use veil_ipc::osd::OsdEvent;
-use veil_palette::Tokens;
-use veil_ui::{
+use theia_ipc::osd::OsdEvent;
+use theia_palette::Tokens;
+use theia_ui::{
     Anchor, FontConfig, KeyboardInteractivity, Layer, LayerOptions, LayerShellClient, Metrics,
     OutputFilter, TextSystem, Theme,
 };
 
-/// Entry point for `veil shell osd`.
+/// Entry point for `theia shell osd`.
 pub fn run_osd() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -35,7 +35,7 @@ pub fn run_osd() -> Result<(), Box<dyn std::error::Error>> {
         .ok();
 
     let socket =
-        std::env::var("VEIL_IPC_SOCKET").map_or_else(|_| veil_ipc::socket_path(), PathBuf::from);
+        std::env::var("THEIA_IPC_SOCKET").map_or_else(|_| theia_ipc::socket_path(), PathBuf::from);
     let mut app = App::new();
     let mut backoff = Duration::from_secs(1);
     loop {
@@ -180,7 +180,7 @@ impl App {
     fn open_surface(&self, output: &str) -> Option<Shown> {
         let g = render::geometry(&self.metrics);
         let opts = |filter| LayerOptions {
-            namespace: "veil-osd".into(),
+            namespace: "theia-osd".into(),
             layer: Layer::Overlay,
             // Anchored to the bottom edge only, so it centres horizontally.
             anchor: Anchor::BOTTOM,

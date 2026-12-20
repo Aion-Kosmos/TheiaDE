@@ -1,5 +1,5 @@
 [package]
-name    = "veil-host"
+name    = "theia-host"
 version = "4.0.2"
 edition = "2021"
 license.workspace    = true
@@ -19,11 +19,11 @@ futures-lite       = { workspace = true }
 async-channel      = { workspace = true }
 tracing            = { workspace = true }
 chrono             = { workspace = true }
-veil-render        = { path = "../veil-render" }
-veil-config        = { path = "../veil-config" }
-veil-ipc           = { path = "../veil-ipc" }
-veil-palette       = { path = "../veil-palette" }
-veil-text          = { path = "../veil-text" }
+theia-render        = { path = "../theia-render" }
+theia-config        = { path = "../theia-config" }
+theia-ipc           = { path = "../theia-ipc" }
+theia-palette       = { path = "../theia-palette" }
+theia-text          = { path = "../theia-text" }
 serde              = { workspace = true }
 serde_json         = { workspace = true }
 crossterm          = { workspace = true }
@@ -32,7 +32,7 @@ input              = { workspace = true }
 drm                = { workspace = true }
 libseat            = { workspace = true }
 libc               = { workspace = true }
-# Wallpaper decode: PNG + JPEG only, same minimal surface as veil-login.
+# Wallpaper decode: PNG + JPEG only, same minimal surface as cerberus.
 image              = { workspace = true, features = ["png", "jpeg"] }
 wayland-protocols  = { workspace = true }
 wayland-server     = { workspace = true }
@@ -44,7 +44,7 @@ mimalloc           = { workspace = true }
 [dev-dependencies]
 tempfile           = { workspace = true }
 # Real notify client against the real IPC server (one end-to-end test in ipc.rs).
-veil-notify        = { path = "../veil-notify" }
+theia-notify        = { path = "../theia-notify" }
 
 [lints]
 workspace = true

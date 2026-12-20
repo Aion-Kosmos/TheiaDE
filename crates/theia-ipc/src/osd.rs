@@ -2,7 +2,7 @@
 //!
 //! One event shape for everything the compositor wants on screen briefly:
 //! volume and brightness levels, config errors, "component failed" notices.
-//! The compositor is the only sender and `veil-osd` the only subscriber, so
+//! The compositor is the only sender and `theia-osd` the only subscriber, so
 //! this is a one-way, additive part of protocol v1.
 
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,7 @@ pub struct OsdEvent {
     pub progress: Option<u8>,
     #[serde(default = "default_timeout")]
     pub timeout_ms: u32,
-    /// `wl_output` name to show on (`veil-host-0`). Empty means the first output.
+    /// `wl_output` name to show on (`theia-host-0`). Empty means the first output.
     #[serde(default)]
     pub output: String,
 }
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let ev = OsdEvent::new("Brightness", "70%", Some(70), 1500, "veil-host-1");
+        let ev = OsdEvent::new("Brightness", "70%", Some(70), 1500, "theia-host-1");
         assert_eq!(OsdEvent::from_json(&ev.to_json()), Some(ev));
     }
 

@@ -2,13 +2,13 @@
 //! means, the colours the host's own chrome (launcher, help, overlays) takes
 //! from them, and the `palette.json` file other processes can read.
 //!
-//! The derivation itself lives in `veil-palette`; this file is only glue.
+//! The derivation itself lives in `theia-palette`; this file is only glue.
 
 use std::io::Write;
 use std::path::PathBuf;
 
-use veil_config::{Theme, ThemeMode, ThemeName};
-use veil_palette::{Mode, Tokens};
+use theia_config::{Theme, ThemeMode, ThemeName};
+use theia_palette::{Mode, Tokens};
 
 pub fn mode_of(m: ThemeMode) -> Mode {
     match m {
@@ -23,15 +23,15 @@ pub fn mode_of(m: ThemeMode) -> Mode {
 /// status colours and accent-fill text derived from the preset's accent.
 pub fn tokens_for_preset(t: &Theme) -> Tokens {
     let rgb = |c: [u8; 4]| [c[0], c[1], c[2]];
-    let base = veil_palette::from_accent(rgb(t.accent), Mode::Dark);
+    let base = theia_palette::from_accent(rgb(t.accent), Mode::Dark);
     let panel = rgb(t.panel_bg);
     Tokens {
         bg: panel,
-        surface: veil_palette::mix_rgb(panel, rgb(t.highlight), 0.5),
+        surface: theia_palette::mix_rgb(panel, rgb(t.highlight), 0.5),
         surface_hi: rgb(t.highlight),
         // Presets use a bright border for overlay outlines; a full-strength
         // 1px line along the whole bar would shout, so soften it.
-        border: veil_palette::mix_rgb(panel, rgb(t.border), 0.35),
+        border: theia_palette::mix_rgb(panel, rgb(t.border), 0.35),
         text: rgb(t.text),
         text_dim: rgb(t.text_dim),
         accent: rgb(t.accent),
@@ -75,10 +75,10 @@ pub fn to_json(t: &Tokens) -> serde_json::Value {
     serde_json::Value::Object(m)
 }
 
-/// `$XDG_RUNTIME_DIR/veil/palette.json`.
+/// `$XDG_RUNTIME_DIR/theia/palette.json`.
 pub fn file_path() -> Option<PathBuf> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR")?;
-    Some(PathBuf::from(dir).join("veil").join("palette.json"))
+    Some(PathBuf::from(dir).join("theia").join("palette.json"))
 }
 
 /// Write palette.json atomically (temp file, then rename) so a reader never
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn chrome_follows_the_tokens() {
-        let tok = veil_palette::from_accent([200, 90, 60], Mode::Dark);
+        let tok = theia_palette::from_accent([200, 90, 60], Mode::Dark);
         let c = chrome_theme(&tok);
         assert_eq!(&c.accent[..3], &tok.accent);
         assert_eq!(&c.text[..3], &tok.text);
@@ -171,7 +171,7 @@ mod tests {
                 .get(name)
                 .and_then(|v| v.as_str())
                 .unwrap_or_else(|| panic!("missing {name}"));
-            assert!(veil_palette::parse_hex(v).is_some(), "{name} = {v}");
+            assert!(theia_palette::parse_hex(v).is_some(), "{name} = {v}");
         }
     }
 }

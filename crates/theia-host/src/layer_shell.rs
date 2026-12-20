@@ -249,10 +249,10 @@ mod tests {
     #[test]
     fn supervised_client_keeps_overlay_and_exclusive() {
         let p = LayerPolicy::default();
-        let trusted = p.is_trusted("veil-launch", true);
+        let trusted = p.is_trusted("theia-launch", true);
         let (layer, kbd) = p.sanitize(
             trusted,
-            "veil-launch",
+            "theia-launch",
             Layer::Overlay,
             KeyboardInteractivity::Exclusive,
         );
@@ -267,11 +267,11 @@ mod tests {
         // A hostile client can name itself anything. Only the supervisor's
         // PID check or an explicit `shell.trusted` entry counts.
         let p = LayerPolicy::default();
-        let trusted = p.is_trusted("veil-launch", false);
+        let trusted = p.is_trusted("theia-launch", false);
         assert!(!trusted);
         let (layer, kbd) = p.sanitize(
             trusted,
-            "veil-launch",
+            "theia-launch",
             Layer::Overlay,
             KeyboardInteractivity::Exclusive,
         );
@@ -297,11 +297,11 @@ mod tests {
     fn exclusive_only_on_top_and_overlay_even_when_trusted() {
         let p = LayerPolicy::default();
         for layer in [Layer::Background, Layer::Bottom] {
-            let (l, k) = p.sanitize(true, "veil-bar", layer, KeyboardInteractivity::Exclusive);
+            let (l, k) = p.sanitize(true, "theia-bar", layer, KeyboardInteractivity::Exclusive);
             assert_eq!((l, k), (layer, KeyboardInteractivity::OnDemand));
         }
         for layer in [Layer::Top, Layer::Overlay] {
-            let (_, k) = p.sanitize(true, "veil-bar", layer, KeyboardInteractivity::Exclusive);
+            let (_, k) = p.sanitize(true, "theia-bar", layer, KeyboardInteractivity::Exclusive);
             assert_eq!(k, KeyboardInteractivity::Exclusive);
         }
     }

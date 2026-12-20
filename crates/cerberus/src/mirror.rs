@@ -150,19 +150,19 @@ impl Mirror {
                 .flat_map(|i| res.filter_crtcs(i.possible_crtcs()))
                 .find(|c| !used.contains(c));
             let Some(crtc) = crtc else {
-                eprintln!("[velogin] mirror: no free CRTC for {name}");
+                eprintln!("[cerberus] mirror: no free CRTC for {name}");
                 continue;
             };
             match Self::make(card, con.handle(), crtc, mode, w, h2, name.clone()) {
                 Ok(s) => {
                     eprintln!(
-                        "[velogin] mirror: {name} {w}x{h2}@{:.2}Hz on {crtc:?}",
+                        "[cerberus] mirror: {name} {w}x{h2}@{:.2}Hz on {crtc:?}",
                         info.mhz as f32 / 1000.0
                     );
                     used.push(crtc);
                     outs.push(s);
                 }
-                Err(e) => eprintln!("[velogin] mirror: {name} failed: {e}"),
+                Err(e) => eprintln!("[cerberus] mirror: {name} failed: {e}"),
             }
         }
         Some(outs)
@@ -246,7 +246,7 @@ impl Mirror {
             let _ = self.card.set_crtc(o.crtc, None, (0, 0), &[], None);
             let _ = self.card.destroy_framebuffer(o.fb);
             let _ = self.card.destroy_dumb_buffer(o.db);
-            eprintln!("[velogin] mirror: released {}", o.name);
+            eprintln!("[cerberus] mirror: released {}", o.name);
         }
         // `self.card` (our dup of the master fd) closes here.
     }
@@ -342,7 +342,7 @@ pub fn start<C: slint::ComponentHandle + 'static>(ui: &C) -> Option<MirrorHandle
             .is_ok()
     };
     if !notifier_ok {
-        eprintln!("[velogin] mirror: no render notifier, falling back to fixed-rate snapshots");
+        eprintln!("[cerberus] mirror: no render notifier, falling back to fixed-rate snapshots");
     }
 
     let weak = ui.as_weak();

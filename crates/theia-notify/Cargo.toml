@@ -1,14 +1,14 @@
 [package]
-name        = "veil-notify"
+name        = "theia-notify"
 version     = "0.1.0"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Veil notification service: data model, markup sanitiser, history store, rate limiter"
+description = "Theia notification service: data model, markup sanitiser, history store, rate limiter"
 
 # Steps 1 and 2 are pure logic. Step 3 adds the D-Bus service (zbus, driven by
-# one worker thread, same pattern as veil-bar's media widget). Step 4 adds
-# veil-ipc (the compositor connection). Step 5 adds veil-ui (layer surfaces, drawing).
+# one worker thread, same pattern as theia-bar's media widget). Step 4 adds
+# theia-ipc (the compositor connection). Step 5 adds theia-ui (layer surfaces, drawing).
 [dependencies]
 serde             = { workspace = true }
 serde_json        = { workspace = true }
@@ -19,9 +19,9 @@ libc              = { workspace = true }
 zbus              = { workspace = true }
 crossbeam-channel = { workspace = true }
 futures-lite      = { workspace = true }
-veil-ipc          = { path = "../veil-ipc" }
-veil-ui           = { path = "../veil-ui" }
-veil-palette      = { path = "../veil-palette" }
+theia-ipc          = { path = "../theia-ipc" }
+theia-ui           = { path = "../theia-ui" }
+theia-palette      = { path = "../theia-palette" }
 tiny-skia         = { workspace = true }
 
 [dev-dependencies]

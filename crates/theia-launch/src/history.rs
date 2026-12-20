@@ -46,8 +46,8 @@ impl History {
         }
     }
 
-    /// `$XDG_STATE_HOME/veil/launcher-history`, falling back to
-    /// `~/.local/state/veil/launcher-history`.
+    /// `$XDG_STATE_HOME/theia/launcher-history`, falling back to
+    /// `~/.local/state/theia/launcher-history`.
     pub fn default_path() -> Option<PathBuf> {
         let base = std::env::var_os("XDG_STATE_HOME")
             .filter(|v| !v.is_empty())
@@ -57,7 +57,7 @@ impl History {
                     .filter(|v| !v.is_empty())
                     .map(|h| Path::new(&h).join(".local/state"))
             })?;
-        Some(base.join("veil").join("launcher-history"))
+        Some(base.join("theia").join("launcher-history"))
     }
 
     /// Ranking bonus for `id` at `now` (unix seconds): up to 120 for how often

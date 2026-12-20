@@ -1,16 +1,16 @@
 //! GPU dmabuf importer — the detile path for tiled/compressed client buffers.
 //!
-//! veil's fast path CPU-mmaps *linear* dmabufs (see `server::import_dmabuf`).
+//! theia's fast path CPU-mmaps *linear* dmabufs (see `server::import_dmabuf`).
 //! GPU compositors (niri, Hyprland, sway) and most GL/Vulkan apps hand us
 //! *tiled* buffers (AMD DCC / implicit modifiers) whose memory layout the CPU
 //! can't read directly — mmapping one and reading it pixel-by-pixel stalls the
-//! compositor thread for seconds (the freeze veil used to hit on GPU apps).
+//! compositor thread for seconds (the freeze theia used to hit on GPU apps).
 //!
 //! This imports such a buffer as an EGLImage: the DRM driver, which knows the
 //! tiling, samples it into a normal texture, and we read that back as linear
 //! RGBA straight into the existing blit path. Any modifier the render node
 //! supports now works. If EGL/GLES can't be brought up (headless i686, no GPU),
-//! [`GpuImporter::new`] returns `None` and veil stays CPU-only + linear-only —
+//! [`GpuImporter::new`] returns `None` and theia stays CPU-only + linear-only —
 //! no regression to the minimum-hardware mode.
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
@@ -35,21 +35,21 @@ impl GpuImporter {
     pub fn new() -> Option<Self> {
         let fd = open_render_node()?;
         let gbm = GbmDevice::new(DrmDeviceFd::new(DeviceFd::from(fd)))
-            .map_err(|e| eprintln!("[veil-host] gpu: gbm open failed: {e}"))
+            .map_err(|e| eprintln!("[theia-host] gpu: gbm open failed: {e}"))
             .ok()?;
         // SAFETY: `gbm` outlives the display for the program's lifetime (moved in).
         let display = unsafe { EGLDisplay::new(gbm) }
-            .map_err(|e| eprintln!("[veil-host] gpu: EGL display failed: {e}"))
+            .map_err(|e| eprintln!("[theia-host] gpu: EGL display failed: {e}"))
             .ok()?;
         let context = EGLContext::new(&display)
-            .map_err(|e| eprintln!("[veil-host] gpu: EGL context failed: {e}"))
+            .map_err(|e| eprintln!("[theia-host] gpu: EGL context failed: {e}"))
             .ok()?;
         // SAFETY: context is current-able on this (the compositor) thread and
         // never moved off it — GpuImporter lives in State, which is thread-local.
         let renderer = unsafe { GlesRenderer::new(context) }
-            .map_err(|e| eprintln!("[veil-host] gpu: GLES renderer failed: {e}"))
+            .map_err(|e| eprintln!("[theia-host] gpu: GLES renderer failed: {e}"))
             .ok()?;
-        eprintln!("[veil-host] gpu: dmabuf importer ready (tiled buffers enabled)");
+        eprintln!("[theia-host] gpu: dmabuf importer ready (tiled buffers enabled)");
         Some(Self { renderer })
     }
 
@@ -70,7 +70,7 @@ impl GpuImporter {
             Err(e) => {
                 let f = dmabuf.format();
                 eprintln!(
-                    "[veil-host] gpu: rejecting dmabuf {:?} modifier {:?} ({} plane(s), {}x{}): {e}",
+                    "[theia-host] gpu: rejecting dmabuf {:?} modifier {:?} ({} plane(s), {}x{}): {e}",
                     f.code,
                     f.modifier,
                     dmabuf.num_planes(),
@@ -104,7 +104,7 @@ impl GpuImporter {
         let tex = self
             .renderer
             .import_dmabuf(dmabuf, None)
-            .map_err(|e| eprintln!("[veil-host] gpu: import_dmabuf failed: {e}"))
+            .map_err(|e| eprintln!("[theia-host] gpu: import_dmabuf failed: {e}"))
             .ok()?;
         let full_len = w as usize * h as usize * 4;
         // A partial read needs last frame's pixels to patch.
@@ -120,7 +120,7 @@ impl GpuImporter {
             let mapping = self
                 .renderer
                 .copy_texture(&tex, region, Fourcc::Abgr8888)
-                .map_err(|e| eprintln!("[veil-host] gpu: copy_texture failed: {e}"))
+                .map_err(|e| eprintln!("[theia-host] gpu: copy_texture failed: {e}"))
                 .ok();
             match mapping.as_ref().map(|m| self.renderer.map_texture(m)) {
                 Some(Ok(src)) if part.is_some() => {
@@ -141,7 +141,7 @@ impl GpuImporter {
                     true
                 }
                 Some(Err(e)) => {
-                    eprintln!("[veil-host] gpu: map_texture failed: {e}");
+                    eprintln!("[theia-host] gpu: map_texture failed: {e}");
                     false
                 }
                 None => false,
@@ -177,6 +177,6 @@ pub(crate) fn open_render_node() -> Option<OwnedFd> {
             return Some(OwnedFd::from(f));
         }
     }
-    eprintln!("[veil-host] gpu: no accessible DRM render node");
+    eprintln!("[theia-host] gpu: no accessible DRM render node");
     None
 }

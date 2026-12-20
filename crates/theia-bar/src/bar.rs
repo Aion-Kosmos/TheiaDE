@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_ipc::BarSettings;
-use veil_text::{FontConfig, TextSystem};
-use veil_ui::{clear, fill_rect, Action, Metrics, Theme, Widget};
+use theia_ipc::BarSettings;
+use theia_text::{FontConfig, TextSystem};
+use theia_ui::{clear, fill_rect, Action, Metrics, Theme, Widget};
 
 use crate::registry;
 use crate::widgets::{AudioWidget, NotificationsWidget, WindowTitleWidget, WorkspacesWidget};
@@ -194,11 +194,11 @@ impl BarLayout {
         }
     }
 
-    /// Monitor index behind a wl_output name. Veil names them `veil-host-<n>`;
+    /// Monitor index behind a wl_output name. Theia names them `theia-host-<n>`;
     /// anything else (or no name) is monitor 0.
     fn monitor_of(output_name: &str) -> usize {
         output_name
-            .strip_prefix("veil-host-")
+            .strip_prefix("theia-host-")
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
     }
@@ -355,7 +355,7 @@ impl BarLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use veil_ipc::CustomWidget as CustomCfg;
+    use theia_ipc::CustomWidget as CustomCfg;
 
     #[test]
     fn bar_layout_render_produces_non_empty_buffer() {
@@ -470,10 +470,10 @@ mod tests {
             ..Default::default()
         };
         let mut bar = BarLayout::with_settings(s, &FontConfig::default());
-        bar.render_for("veil-host-0", 800, 36);
+        bar.render_for("theia-host-0", 800, 36);
         // The workspaces pill row starts at the left padding.
         let act = bar
-            .on_press("veil-host-0", 8.0 + 35.0)
+            .on_press("theia-host-0", 8.0 + 35.0)
             .expect("workspace click");
         assert_eq!(
             act,
@@ -483,12 +483,12 @@ mod tests {
             }
         );
         // Far right, inside the audio widget: mute toggle.
-        let act = bar.on_press("veil-host-0", 790.0).expect("audio click");
+        let act = bar.on_press("theia-host-0", 790.0).expect("audio click");
         assert!(matches!(act, Action::Ipc { ref cmd, .. } if cmd == "volume.step"));
         // Empty space between the sections hits nothing.
-        assert!(bar.on_press("veil-host-0", 400.0).is_none());
+        assert!(bar.on_press("theia-host-0", 400.0).is_none());
         // An output that never rendered has no hit map.
-        assert!(bar.on_press("veil-host-9", 10.0).is_none());
+        assert!(bar.on_press("theia-host-9", 10.0).is_none());
     }
 
     #[test]
@@ -500,8 +500,8 @@ mod tests {
             ..Default::default()
         };
         let mut bar = BarLayout::with_settings(s, &FontConfig::default());
-        bar.render_for("veil-host-0", 800, 36);
-        let up = bar.on_scroll("veil-host-0", 790.0, -1.0).unwrap();
+        bar.render_for("theia-host-0", 800, 36);
+        let up = bar.on_scroll("theia-host-0", 790.0, -1.0).unwrap();
         assert_eq!(
             up,
             Action::Ipc {
@@ -509,7 +509,7 @@ mod tests {
                 args: serde_json::json!({ "delta": 5 })
             }
         );
-        let down = bar.on_scroll("veil-host-0", 790.0, 1.0).unwrap();
+        let down = bar.on_scroll("theia-host-0", 790.0, 1.0).unwrap();
         assert_eq!(
             down,
             Action::Ipc {
@@ -564,9 +564,9 @@ mod monitor_tests {
     use super::BarLayout;
 
     #[test]
-    fn monitor_index_comes_from_the_veil_output_name() {
-        assert_eq!(BarLayout::monitor_of("veil-host-0"), 0);
-        assert_eq!(BarLayout::monitor_of("veil-host-1"), 1);
+    fn monitor_index_comes_from_the_theia_output_name() {
+        assert_eq!(BarLayout::monitor_of("theia-host-0"), 0);
+        assert_eq!(BarLayout::monitor_of("theia-host-1"), 1);
         // Not ours (another compositor, or no name): monitor 0.
         assert_eq!(BarLayout::monitor_of("DP-2"), 0);
         assert_eq!(BarLayout::monitor_of(""), 0);
@@ -576,8 +576,8 @@ mod monitor_tests {
     fn each_monitor_draws_its_own_workspace_state() {
         let mut bar = BarLayout::new(36);
         bar.on_workspaces(vec![(1, vec![1]), (3, vec![3, 4])]);
-        let a = bar.render_for("veil-host-0", 400, 36);
-        let b = bar.render_for("veil-host-1", 400, 36);
+        let a = bar.render_for("theia-host-0", 400, 36);
+        let b = bar.render_for("theia-host-1", 400, 36);
         assert!(!a.is_empty() && !b.is_empty());
         assert_ne!(a, b, "monitor 1 must not render monitor 0's workspaces");
     }

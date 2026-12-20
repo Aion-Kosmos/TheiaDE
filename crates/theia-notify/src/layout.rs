@@ -3,7 +3,7 @@
 //! Every toast is its own layer surface anchored top-right, so a toast's
 //! position is just its top margin. The compositor measures that margin from
 //! the usable area, which already excludes the bar (checked on the real host in
-//! `crates/veil/tests/layer_shell.rs`), so `margin_top` is only the visual gap
+//! `crates/theia/tests/layer_shell.rs`), so `margin_top` is only the visual gap
 //! and must not include the bar height. Gaps between toasts are real gaps:
 //! nothing is there, so clicks fall through without any input-region tricks.
 

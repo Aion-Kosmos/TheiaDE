@@ -68,13 +68,13 @@ impl std::error::Error for WriteError {}
 pub struct Report {
     /// The file that was written (symlinks resolved).
     pub path: PathBuf,
-    /// Set when Veil is reading a *different* config file than the one just
+    /// Set when Theia is reading a *different* config file than the one just
     /// written (a `./config.toml` in the compositor's working directory takes
     /// precedence over the user's), so the change will not take effect.
     pub shadowed_by: Option<PathBuf>,
 }
 
-/// `$XDG_CONFIG_HOME/veil/config.toml` (`veil-bare` in the bare build): the
+/// `$XDG_CONFIG_HOME/theia/config.toml` (`theia-bare` in the bare build): the
 /// file settings are written to.
 pub fn user_config_path() -> PathBuf {
     crate::dirs_config().join("config.toml")
@@ -83,7 +83,7 @@ pub fn user_config_path() -> PathBuf {
 /// Apply `edits` to the user's config file, creating it if needed.
 ///
 /// If no user file exists yet but a system-wide one does, the user file is
-/// seeded from it: Veil reads exactly one file, so a new user file would
+/// seeded from it: Theia reads exactly one file, so a new user file would
 /// otherwise silently replace every system default.
 pub fn apply(edits: &[Edit]) -> Result<Report, WriteError> {
     let target = resolve_symlink(&user_config_path())?;
@@ -386,7 +386,7 @@ fn write_atomic(target: &Path, data: &str) -> std::io::Result<()> {
         || "config.toml".into(),
         |n| n.to_string_lossy().into_owned(),
     );
-    let tmp = dir.join(format!(".{name}.veil-tmp-{}", std::process::id()));
+    let tmp = dir.join(format!(".{name}.theia-tmp-{}", std::process::id()));
     let _ = fs::remove_file(&tmp);
 
     let result = (|| {
@@ -428,7 +428,7 @@ mod tests {
     }
 
     fn tmpdir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("veil-writer-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("theia-writer-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -436,7 +436,7 @@ mod tests {
 
     #[test]
     fn keeps_comments_order_and_spacing() {
-        let src = "# my veil\nfps = 60 # cap\n\n[bar]\n# tall please\nheight = 40 # px\nposition = \"top\"\n";
+        let src = "# my theia\nfps = 60 # cap\n\n[bar]\n# tall please\nheight = 40 # px\nposition = \"top\"\n";
         let out = apply_edits(src, &[set("bar.height", int(36))]).unwrap();
         assert_eq!(out, src.replace("height = 40 # px", "height = 36 # px"));
     }
@@ -698,7 +698,7 @@ mod tests {
     #[test]
     fn writes_a_file_atomically_and_creates_directories() {
         let d = tmpdir("create");
-        let target = d.join("nested/veil/config.toml");
+        let target = d.join("nested/theia/config.toml");
         let report = apply_at(&target, None, &[set("fps", int(90))]).unwrap();
         assert_eq!(report.path, target);
         assert_eq!(fs::read_to_string(&target).unwrap(), "fps = 90\n");
@@ -734,7 +734,7 @@ mod tests {
     #[test]
     fn a_symlinked_config_stays_a_symlink() {
         let d = tmpdir("link");
-        let real = d.join("dotfiles/veil.toml");
+        let real = d.join("dotfiles/theia.toml");
         fs::create_dir_all(real.parent().unwrap()).unwrap();
         fs::write(&real, "fps = 30 # keep\n").unwrap();
         let link = d.join("config.toml");

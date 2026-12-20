@@ -88,7 +88,7 @@ impl MediaWorker {
         let (cmd_tx, cmd_rx) = mpsc::channel::<MediaCmd>();
         let (osd_tx, osd_rx) = mpsc::channel::<OsdUpdate>();
         let spawned = std::thread::Builder::new()
-            .name("veil-media".into())
+            .name("theia-media".into())
             .spawn(move || {
                 let mut runner = Runner::new();
                 runner.refresh();
@@ -102,7 +102,7 @@ impl MediaWorker {
                 rx: osd_rx,
             },
             Err(e) => {
-                eprintln!("[veil-media] could not start worker: {e}; media keys disabled");
+                eprintln!("[theia-media] could not start worker: {e}; media keys disabled");
                 Self {
                     tx: None,
                     rx: osd_rx,
@@ -181,7 +181,7 @@ impl Runner {
     fn new() -> Self {
         let (apply, rx) = mpsc::channel::<u8>();
         let _ = std::thread::Builder::new()
-            .name("veil-volume-set".into())
+            .name("theia-volume-set".into())
             .spawn(move || {
                 while let Ok(mut target) = rx.recv() {
                     while let Ok(newer) = rx.try_recv() {
@@ -540,7 +540,7 @@ mod tests {
 
     #[test]
     fn missing_helpers_are_not_applied() {
-        assert!(run("definitely-not-a-real-binary-veil", &[]).is_none());
+        assert!(run("definitely-not-a-real-binary-theia", &[]).is_none());
         assert!(applied("false", &[]).is_none());
         assert_eq!(applied("true", &[]).as_deref(), Some(""));
     }

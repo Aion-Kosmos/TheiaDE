@@ -25,7 +25,7 @@ impl Urgency {
 }
 
 /// Caps applied to everything an app sends. Defaults are proposals; they become
-/// `notify.*` config keys when the crate is wired to `veil-config`.
+/// `notify.*` config keys when the crate is wired to `theia-config`.
 #[derive(Clone, Debug)]
 pub struct Limits {
     pub max_summary: usize,

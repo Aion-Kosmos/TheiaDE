@@ -1,8 +1,8 @@
 //! Drawing the OSD pill. Pure: a pixmap in, premultiplied RGBA bytes out.
 
 use tiny_skia::Pixmap;
-use veil_ipc::osd::{OsdEvent, OsdKind};
-use veil_ui::{fill_rounded_rect, stroke_rounded_rect, Metrics, Role, TextSystem, Theme};
+use theia_ipc::osd::{OsdEvent, OsdKind};
+use theia_ui::{fill_rounded_rect, stroke_rounded_rect, Metrics, Role, TextSystem, Theme};
 
 /// Surface geometry for one font size. Every size scales from `font.size`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

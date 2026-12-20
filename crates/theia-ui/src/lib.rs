@@ -1,4 +1,4 @@
-//! veil-ui: Drawing kit, theme tokens, widget trait, and layer-shell client runtime.
+//! theia-ui: Drawing kit, theme tokens, widget trait, and layer-shell client runtime.
 
 pub mod draw;
 pub mod layer;
@@ -18,5 +18,5 @@ pub use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity
 pub use theme::{Theme, ThemeTokens};
 pub use widget::{Action, Metrics, Widget};
 
-// Re-export veil-text for convenience
-pub use veil_text::{FontConfig, Role, TextSystem};
+// Re-export theia-text for convenience
+pub use theia_text::{FontConfig, Role, TextSystem};

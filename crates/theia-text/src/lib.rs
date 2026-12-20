@@ -1,6 +1,6 @@
-//! veil-text: font resolution, glyph rasterization and text measurement.
+//! theia-text: font resolution, glyph rasterization and text measurement.
 //!
-//! One text engine for every Veil surface. Fonts are chosen by *family name*
+//! One text engine for every Theia surface. Fonts are chosen by *family name*
 //! (`font.family = "Inter"`) through an index of what is installed, can be
 //! changed live with [`TextSystem::reload`], and always bottom out in a
 //! built-in 5x7 bitmap font, so text never fails to appear.
@@ -818,7 +818,7 @@ mod tests {
     #[test]
     fn text_system_fallback_measure_and_ellipsize() {
         let mut ts = TextSystem::bitmap_only();
-        let (w, h) = ts.measure("Veil Desktop", Role::UI, 14.0);
+        let (w, h) = ts.measure("Theia Desktop", Role::UI, 14.0);
         assert!(w > 0.0);
         assert!(h > 0.0);
 
@@ -839,7 +839,7 @@ mod tests {
 
         let advance = ts.draw(
             &mut pixmap,
-            "Veil",
+            "Theia",
             10.0,
             10.0,
             Role::UI,
@@ -1029,8 +1029,8 @@ mod tests {
             },
             None,
         );
-        let (ws, _) = small.measure("Veil Desktop", Role::UI, 14.0);
-        let (wb, _) = big.measure("Veil Desktop", Role::UI, 14.0);
+        let (ws, _) = small.measure("Theia Desktop", Role::UI, 14.0);
+        let (wb, _) = big.measure("Theia Desktop", Role::UI, 14.0);
         assert!(
             (wb / ws - 2.0).abs() < 0.1,
             "28px base should be about twice 14px: {ws} vs {wb}"

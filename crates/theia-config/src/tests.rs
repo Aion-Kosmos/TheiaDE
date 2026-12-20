@@ -118,11 +118,11 @@ mod env_tests {
 mod app_bind_tests {
     use crate::*;
 
-    fn load_str(_name: &str, src: &str) -> VeilConfig {
+    fn load_str(_name: &str, src: &str) -> TheiaConfig {
         parse_config(src).unwrap()
     }
 
-    fn launches(cfg: &VeilConfig) -> Vec<(char, String)> {
+    fn launches(cfg: &TheiaConfig) -> Vec<(char, String)> {
         cfg.keybinds
             .binds
             .iter()
@@ -175,7 +175,7 @@ mod app_bind_tests {
     #[test]
     fn screenshot_keys_are_opt_in() {
         // No `screenshot` table: nothing is grabbed, but the defaults for
-        // save/copy/notify still apply to `veil shell screenshot`.
+        // save/copy/notify still apply to `theia shell screenshot`.
         let c = load_str("ss-default", "fps = 0");
         assert!(c.screenshot.shell && c.screenshot.notify);
         assert_eq!(c.screenshot.dir, None);
@@ -774,7 +774,7 @@ mod blur_tests {
     #[test]
     fn defaults_when_absent() {
         assert_eq!(parse(""), BlurConfig::default());
-        assert!(BlurConfig::default().layer_allowed("veil-bar"));
+        assert!(BlurConfig::default().layer_allowed("theia-bar"));
     }
 
     #[test]
@@ -789,11 +789,11 @@ mod blur_tests {
     #[test]
     fn namespace_override_beats_the_default() {
         let c =
-            parse(r#"blur = { namespaces = { "veil-bar" = false, "veil-osd" = true, junk = 3 } }"#);
-        assert!(!c.layer_allowed("veil-bar"));
-        assert!(c.layer_allowed("veil-osd"));
-        assert!(c.layer_allowed("veil-notify"));
-        assert!(!parse("blur = { enabled = false }").layer_allowed("veil-osd"));
+            parse(r#"blur = { namespaces = { "theia-bar" = false, "theia-osd" = true, junk = 3 } }"#);
+        assert!(!c.layer_allowed("theia-bar"));
+        assert!(c.layer_allowed("theia-osd"));
+        assert!(c.layer_allowed("theia-notify"));
+        assert!(!parse("blur = { enabled = false }").layer_allowed("theia-osd"));
     }
 }
 
@@ -924,7 +924,7 @@ mod idle_tests {
 mod input_tests {
     use crate::*;
 
-    fn cfg(src: &str) -> VeilConfig {
+    fn cfg(src: &str) -> TheiaConfig {
         parse_config(src).expect("valid test config")
     }
 
@@ -1202,7 +1202,7 @@ mod autostart_tests {
 
     #[test]
     fn autostart_defaults_to_nothing_and_ignores_a_wrong_type() {
-        assert!(VeilConfig::default().autostart.is_empty());
+        assert!(TheiaConfig::default().autostart.is_empty());
         assert!(parse_config("").unwrap().autostart.is_empty());
         assert!(parse_config("autostart = \"foot\"\n")
             .unwrap()
@@ -1232,5 +1232,85 @@ mod autostart_tests {
         assert!(warnings[0].contains("`autostart`"), "{warnings:?}");
         let ok: toml::Table = "autostart = [\"foot\"]\n".parse().unwrap();
         assert!(lint_config(&ok).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod legacy_migration_tests {
+    use crate::*;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("theia-mig-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn an_old_config_is_copied_and_the_old_folder_is_left_alone() {
+        let root = scratch("copy");
+        let (old, new) = (root.join("veil"), root.join("theia"));
+        std::fs::create_dir_all(old.join("sub")).unwrap();
+        std::fs::write(old.join("config.toml"), "theme = \"nord\"\n").unwrap();
+        std::fs::write(old.join("sub/extra.txt"), "x").unwrap();
+
+        assert!(migrate_dir(&old, &new));
+        assert_eq!(
+            std::fs::read_to_string(new.join("config.toml")).unwrap(),
+            "theme = \"nord\"\n"
+        );
+        assert_eq!(std::fs::read_to_string(new.join("sub/extra.txt")).unwrap(), "x");
+        assert!(old.join("config.toml").exists(), "the old folder is untouched");
+        // Nothing half-built is left beside it.
+        let stray = std::fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().contains("migrating"));
+        assert!(!stray);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_existing_new_config_is_never_overwritten() {
+        let root = scratch("keep");
+        let (old, new) = (root.join("veil"), root.join("theia"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("config.toml"), "old").unwrap();
+        std::fs::write(new.join("config.toml"), "mine").unwrap();
+
+        assert!(!migrate_dir(&old, &new));
+        assert_eq!(std::fs::read_to_string(new.join("config.toml")).unwrap(), "mine");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn no_old_config_means_nothing_happens() {
+        let root = scratch("none");
+        let new = root.join("theia");
+        assert!(!migrate_dir(&root.join("veil"), &new));
+        assert!(!new.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_absolute_symlink_stays_a_link_and_a_relative_one_becomes_a_file() {
+        let root = scratch("links");
+        let (old, new) = (root.join("veil"), root.join("theia"));
+        std::fs::create_dir_all(&old).unwrap();
+        let dotfile = root.join("dotfiles.toml");
+        std::fs::write(&dotfile, "from dotfiles").unwrap();
+        std::os::unix::fs::symlink(&dotfile, old.join("config.toml")).unwrap();
+        std::fs::write(old.join("real.toml"), "real").unwrap();
+        std::os::unix::fs::symlink("real.toml", old.join("rel.toml")).unwrap();
+
+        assert!(migrate_dir(&old, &new));
+        assert_eq!(std::fs::read_link(new.join("config.toml")).unwrap(), dotfile);
+        assert!(!std::fs::symlink_metadata(new.join("rel.toml"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(std::fs::read_to_string(new.join("rel.toml")).unwrap(), "real");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

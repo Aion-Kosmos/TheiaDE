@@ -1,9 +1,9 @@
-# veil-text
+# theia-text
 
-Vector text rasterization, measurement, and glyph caching for Veil using `fontdue` 0.9 with a guaranteed 5x7 bitmap fallback.
+Vector text rasterization, measurement, and glyph caching for Theia using `fontdue` 0.9 with a guaranteed 5x7 bitmap fallback.
 
 ## What it is
-`veil-text` provides a clean, Wayland-free text rendering API used across all Veil UI components and built-in compositor overlays. It resolves fonts at runtime, rasterizes glyphs with grayscale anti-aliasing into `tiny-skia` buffers, routes Nerd Font code points automatically to icon fonts, and falls back to a 5x7 pixel font when no fonts are installed.
+`theia-text` provides a clean, Wayland-free text rendering API used across all Theia UI components and built-in compositor overlays. It resolves fonts at runtime, rasterizes glyphs with grayscale anti-aliasing into `tiny-skia` buffers, routes Nerd Font code points automatically to icon fonts, and falls back to a 5x7 pixel font when no fonts are installed.
 
 ## Public Contract
 - `Role`: `UI`, `Mono`, `Icons`.
@@ -18,5 +18,5 @@ Vector text rasterization, measurement, and glyph caching for Veil using `fontdu
 
 ## How to test
 ```bash
-cargo test -p veil-text
+cargo test -p theia-text
 ```

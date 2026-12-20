@@ -1,14 +1,14 @@
-//! The power menu as a `veil_ui::modal` app: key and pointer mapping, and what
+//! The power menu as a `theia_ui::modal` app: key and pointer mapping, and what
 //! each action runs. All the Wayland plumbing lives in the modal module.
 
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
 
-use veil_palette::Tokens;
-use veil_text::FontConfig;
-use veil_ui::modal::{Flow, Key, ModalApp, Pointer};
-use veil_ui::Keysym;
+use theia_palette::Tokens;
+use theia_text::FontConfig;
+use theia_ui::modal::{Flow, Key, ModalApp, Pointer};
+use theia_ui::Keysym;
 
 use crate::panel::{Action, ClickZone, Panel};
 
@@ -137,7 +137,7 @@ impl ModalApp for PowerApp {
 /// Ask the compositor to do it over IPC; with no compositor (the menu run on
 /// its own) fall back to the system tools.
 fn run_action(ipc: &mut Option<UnixStream>, action: Action) {
-    tracing::info!("veil-power: executing action {action:?}");
+    tracing::info!("theia-power: executing action {action:?}");
     let cmd = match action {
         Action::Lock => Some("session.lock"),
         Action::Logout => Some("session.logout"),
@@ -148,12 +148,12 @@ fn run_action(ipc: &mut Option<UnixStream>, action: Action) {
     };
 
     if let (Some(cmd), Some(stream)) = (cmd, ipc.as_mut()) {
-        let msg = veil_ipc::ClientMessage::Cmd {
+        let msg = theia_ipc::ClientMessage::Cmd {
             id: 1,
             cmd: cmd.to_string(),
             args: serde_json::Value::Null,
         };
-        if veil_ipc::encode(&msg).is_ok_and(|bytes| stream.write_all(&bytes).is_ok()) {
+        if theia_ipc::encode(&msg).is_ok_and(|bytes| stream.write_all(&bytes).is_ok()) {
             return;
         }
     }
@@ -161,12 +161,12 @@ fn run_action(ipc: &mut Option<UnixStream>, action: Action) {
     // Standalone fallback
     match action {
         Action::Lock => {
-            let _ = Command::new("veil-lock")
+            let _ = Command::new("theia-lock")
                 .spawn()
                 .or_else(|_| Command::new("swaylock").arg("-f").spawn());
         }
         Action::Logout => {
-            let _ = Command::new("pkill").args(["-TERM", "veil"]).spawn();
+            let _ = Command::new("pkill").args(["-TERM", "theia"]).spawn();
         }
         Action::Suspend => {
             let _ = Command::new("systemctl").arg("suspend").spawn();

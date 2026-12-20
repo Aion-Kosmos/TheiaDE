@@ -1,15 +1,15 @@
 //! The launcher window: what is typed, what matches, and how it is drawn.
-//! Plugged into `veil_ui::modal`, which does the Wayland side; this module
+//! Plugged into `theia_ui::modal`, which does the Wayland side; this module
 //! only turns keys and pointer events into state and state into pixels, so
 //! all of it is tested without a display.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tiny_skia::{Color, Pixmap, PixmapPaint, Transform};
-use veil_palette::Tokens;
-use veil_text::{FontConfig, Role, TextSystem};
-use veil_ui::modal::{Flow, Key, ModalApp, Pointer};
-use veil_ui::{fill_rect, fill_rounded_rect, stroke_rounded_rect, Keysym, Metrics, Theme};
+use theia_palette::Tokens;
+use theia_text::{FontConfig, Role, TextSystem};
+use theia_ui::modal::{Flow, Key, ModalApp, Pointer};
+use theia_ui::{fill_rect, fill_rounded_rect, stroke_rounded_rect, Keysym, Metrics, Theme};
 
 use crate::desktop::App;
 use crate::history::History;

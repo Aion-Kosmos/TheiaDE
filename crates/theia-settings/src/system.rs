@@ -853,7 +853,7 @@ pub fn spawn_worker() -> (Jobs, Receiver<Done>) {
     let (job_tx, job_rx) = mpsc::channel::<Job>();
     let (done_tx, done_rx) = mpsc::channel::<Done>();
     let _ = std::thread::Builder::new()
-        .name("veil-settings-worker".into())
+        .name("theia-settings-worker".into())
         .spawn(move || {
             while let Ok(first) = job_rx.recv() {
                 let mut batch = vec![first];

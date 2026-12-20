@@ -357,7 +357,7 @@ fn activate(state: &mut State, surface: &WlSurface) {
         return;
     }
     if ws != state.monitors[mon].active_workspace {
-        dispatch_action(state, veil_config::Action::SwitchWorkspace(ws + 1));
+        dispatch_action(state, theia_config::Action::SwitchWorkspace(ws + 1));
     }
     let pos = state
         .toplevels

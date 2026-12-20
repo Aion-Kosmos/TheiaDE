@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use image::imageops::{self, FilterType};
 use image::{Rgba, RgbaImage};
-use veil_config::{WallpaperConfig, WallpaperFit};
+use theia_config::{WallpaperConfig, WallpaperFit};
 
 /// Longest side we'll decode. Far past any real display, short of a decode bomb.
 const MAX_DIM: u32 = 16_384;
@@ -112,7 +112,7 @@ impl WallpaperEngine {
         let files = self.files.clone();
         let (start, fit) = (self.idx, cfg.fit);
         let spawned = std::thread::Builder::new()
-            .name("veil-wallpaper".into())
+            .name("theia-wallpaper".into())
             .spawn(move || {
                 // Try the chosen file, then the rest in order: one corrupt
                 // image must not blank the wallpaper.

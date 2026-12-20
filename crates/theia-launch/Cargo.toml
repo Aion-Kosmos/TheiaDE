@@ -1,15 +1,15 @@
 [package]
-name        = "veil-launch"
+name        = "theia-launch"
 version     = "0.1.0"
 edition     = "2021"
 license.workspace    = true
 repository.workspace = true
-description = "Supervised on-demand app launcher for Veil"
+description = "Supervised on-demand app launcher for Theia"
 
 [dependencies]
-veil-ui                = { path = "../veil-ui" }
-veil-text              = { path = "../veil-text" }
-veil-palette           = { path = "../veil-palette" }
+theia-ui                = { path = "../theia-ui" }
+theia-text              = { path = "../theia-text" }
+theia-palette           = { path = "../theia-palette" }
 tiny-skia              = { workspace = true }
 resvg                  = { workspace = true }
 tracing                = { workspace = true }

@@ -1,6 +1,6 @@
 //! Terminal output backend: Kitty graphics protocol, halfblock, or ASCII.
 //!
-//! Wraps the existing veil-render functions (rgba_to_halfblocks, compute_luma, etc.)
+//! Wraps the existing theia-render functions (rgba_to_halfblocks, compute_luma, etc.)
 //! and renders to stdout via escape codes.
 
 use crossterm::{
@@ -8,8 +8,8 @@ use crossterm::{
     terminal::{self, ClearType},
 };
 use std::io::{self, Write};
-use veil_render::gpu::GpuEncoder;
-use veil_render::{
+use theia_render::gpu::GpuEncoder;
+use theia_render::{
     apply_hysteresis, compute_luma, luma_to_chars, render_kitty_frame, rgba_to_halfblocks,
     ColorDepth, HalfblockEmitter,
 };
@@ -28,8 +28,8 @@ impl TerminalMode {
     /// Map a (resolved) config quality onto a render mode. `Auto`/`Sixel`
     /// shouldn't arrive here (`resolved_quality` removes them) but fall back
     /// to the detector rather than guessing.
-    fn from_quality(q: &veil_config::Quality) -> Self {
-        use veil_config::Quality as Q;
+    fn from_quality(q: &theia_config::Quality) -> Self {
+        use theia_config::Quality as Q;
         match q {
             Q::Kitty => Self::Kitty,
             Q::Pixel => Self::Halfblock(ColorDepth::True),
@@ -37,7 +37,7 @@ impl TerminalMode {
             Q::Pixel16 => Self::Halfblock(ColorDepth::Ansi16),
             Q::AsciiLuma => Self::Ascii,
             Q::AsciiEdge => Self::AsciiEdge,
-            Q::Auto | Q::Sixel => Self::from_quality(&veil_config::detect_quality()),
+            Q::Auto | Q::Sixel => Self::from_quality(&theia_config::detect_quality()),
         }
     }
 }
@@ -61,7 +61,7 @@ pub struct TerminalOutput {
 impl TerminalOutput {
     /// `opts.gpu`: from config.toml. `None` (`gpu_render = false`) skips GPU
     /// init outright, same effect as if no Vulkan adapter existed, and the CPU
-    /// path in veil-render is used instead. `Some(power)` is `gpu_power`.
+    /// path in theia-render is used instead. `Some(power)` is `gpu_power`.
     /// `opts.quality`: the resolved config.toml `quality`.
     pub fn new(opts: TerminalOpts) -> io::Result<Self> {
         let (cols, rows) = super::terminal_cells();
@@ -90,7 +90,7 @@ impl TerminalOutput {
         // (which never used the GPU path to begin with).
         let gpu = match opts.gpu {
             Some(power) if !matches!(mode, TerminalMode::Kitty) => {
-                GpuEncoder::new(power == veil_config::GpuPower::Low)
+                GpuEncoder::new(power == theia_config::GpuPower::Low)
             }
             _ => None,
         };
@@ -138,7 +138,7 @@ impl TerminalOutput {
         let g = gpu.as_mut()?;
         let r = f(g);
         if g.is_dead() {
-            eprintln!("[veil-host] GPU encoder lost, CPU encoder from now on");
+            eprintln!("[theia-host] GPU encoder lost, CPU encoder from now on");
             *gpu = None;
         }
         r

@@ -1,8 +1,8 @@
-# veil-polkit
+# theia-polkit
 
-`veil-polkit` is a native Polkit (PolicyKit) authentication agent for the Veil desktop ecosystem.
+`theia-polkit` is a native Polkit (PolicyKit) authentication agent for the Theia desktop ecosystem.
 
-It runs as a supervised child process (`veil shell polkit`), registers with the PolicyKit daemon over D-Bus on the system bus (`org.freedesktop.PolicyKit1.AuthenticationAgent`), and presents a styled, hardware-accelerated Wayland modal dialog using `veil-ui` (`wlr-layer-shell`, `tiny-skia`, `veil-text`, and `veil-palette`) whenever a privileged operation requires authentication.
+It runs as a supervised child process (`theia shell polkit`), registers with the PolicyKit daemon over D-Bus on the system bus (`org.freedesktop.PolicyKit1.AuthenticationAgent`), and presents a styled, hardware-accelerated Wayland modal dialog using `theia-ui` (`wlr-layer-shell`, `tiny-skia`, `theia-text`, and `theia-palette`) whenever a privileged operation requires authentication.
 
 ## Features
 
@@ -14,14 +14,14 @@ It runs as a supervised child process (`veil shell polkit`), registers with the 
   - Bullet-masked password entry with a 500ms blinking focus cursor
   - Live verification feedback and clear, red inline error messages on bad credentials
   - Cancel and Authenticate buttons with full mouse hit-testing and keyboard control (`Enter` to submit, `Esc` to cancel)
-- **Automatic Supervisor Integration**: Monitored by `veil-host` with health pings, heartbeat keep-alives, and automatic restart on crash with exponential backoff.
+- **Automatic Supervisor Integration**: Monitored by `theia-host` with health pings, heartbeat keep-alives, and automatic restart on crash with exponential backoff.
 - **Session & Process Binding**: Resolves the session via `XDG_SESSION_ID`, `/proc/self/sessionid`, or `unix-process` PID/start-time fallback.
 
 ## Running & Testing
 
-Test standalone or via Veil multi-call binary:
+Test standalone or via Theia multi-call binary:
 
 ```bash
-cargo test -p veil-polkit
-cargo run -p veil -- shell polkit
+cargo test -p theia-polkit
+cargo run -p theia -- shell polkit
 ```

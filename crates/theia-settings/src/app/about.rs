@@ -33,7 +33,7 @@ impl AboutState {
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let spawned = std::thread::Builder::new()
-            .name("veil-settings-about".into())
+            .name("theia-settings-about".into())
             .spawn(move || {
                 let _ = tx.send(about::gather());
             });

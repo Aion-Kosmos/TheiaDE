@@ -1,6 +1,6 @@
-//! The schnazzy Polkit authentication modal dialog for Veil.
+//! The schnazzy Polkit authentication modal dialog for Theia.
 //!
-//! Implements `veil_ui::modal::ModalApp` with tiny-skia drawing:
+//! Implements `theia_ui::modal::ModalApp` with tiny-skia drawing:
 //! - Glassy backdrop blur and dimmed canvas
 //! - Centered card with rounded corners, subtle border, and elevation
 //! - Security lock icon badge with themed accent coloring
@@ -15,13 +15,13 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender};
 use tiny_skia::{Color, Pixmap};
-use veil_palette::Tokens;
-use veil_text::{FontConfig, Role, TextSystem};
-use veil_ui::draw::{
+use theia_palette::Tokens;
+use theia_text::{FontConfig, Role, TextSystem};
+use theia_ui::draw::{
     fill_circle, fill_rect, fill_rounded_rect, stroke_circle, stroke_rounded_rect,
 };
-use veil_ui::modal::{Flow, Key, ModalApp, Pointer};
-use veil_ui::Keysym;
+use theia_ui::modal::{Flow, Key, ModalApp, Pointer};
+use theia_ui::Keysym;
 use zeroize::Zeroizing;
 
 const CARD_W: f32 = 470.0;

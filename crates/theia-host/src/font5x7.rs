@@ -1,5 +1,5 @@
 //! Minimal built-in 5x7 bitmap font — the Super+/ help overlay is the only
-//! consumer. veil-host has no other text rendering anywhere in its pipeline
+//! consumer. theia-host has no other text rendering anywhere in its pipeline
 //! (the terminal/DRM outputs just scan out compositor RGBA), so this is a
 //! self-contained glyph table + a couple of blit helpers, not a general font
 //! stack.

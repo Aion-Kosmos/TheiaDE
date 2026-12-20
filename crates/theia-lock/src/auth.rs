@@ -11,7 +11,7 @@ use pam_client2::{Context, ConversationHandler, ErrorCode, Flag};
 use zeroize::Zeroizing;
 
 /// PAM services tried in order: ours, then the two every distro ships.
-const SERVICES: [&str; 3] = ["veil-lock", "login", "system-auth"];
+const SERVICES: [&str; 3] = ["theia-lock", "login", "system-auth"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -70,7 +70,7 @@ impl ConversationHandler for Conv {
 pub fn authenticate(user: &str, password: Zeroizing<String>) -> Outcome {
     let Some(service) = pam_service() else {
         return Outcome::Error(
-            "No PAM service for the lock screen (install /etc/pam.d/veil-lock)".into(),
+            "No PAM service for the lock screen (install /etc/pam.d/theia-lock)".into(),
         );
     };
     let (Ok(user_c), Ok(pw_c)) = (CString::new(user), CString::new(password.as_bytes())) else {
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn the_service_list_ends_in_something_every_system_has() {
-        assert_eq!(SERVICES[0], "veil-lock");
+        assert_eq!(SERVICES[0], "theia-lock");
         assert!(SERVICES.contains(&"system-auth"));
     }
 }

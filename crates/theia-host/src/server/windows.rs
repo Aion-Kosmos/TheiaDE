@@ -174,10 +174,10 @@ pub(super) fn begin_window_drag(state: &mut State, idx: usize, button: u32) -> b
     }
     let mods = state.keyboard.modifier_state();
     let held = match state.keybinds.mod_key {
-        veil_config::ModKey::Super => mods.logo,
-        veil_config::ModKey::Ctrl => mods.ctrl,
-        veil_config::ModKey::Alt => mods.alt,
-        veil_config::ModKey::Shift => mods.shift,
+        theia_config::ModKey::Super => mods.logo,
+        theia_config::ModKey::Ctrl => mods.ctrl,
+        theia_config::ModKey::Alt => mods.alt,
+        theia_config::ModKey::Shift => mods.shift,
     };
     if !held {
         return false;

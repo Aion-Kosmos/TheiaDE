@@ -3,8 +3,8 @@
 
 use chrono::{Datelike, Local, NaiveDate};
 use tiny_skia::{Color, Pixmap};
-use veil_text::{Role, TextSystem};
-use veil_ui::{
+use theia_text::{Role, TextSystem};
+use theia_ui::{
     clear, fill_rect, fill_rounded_rect, stroke_rounded_rect, Metrics, Theme,
 };
 

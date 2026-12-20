@@ -1,10 +1,10 @@
-//! veil-bare: the compositor without the shell. Same code, built without the
+//! theia-bare: the compositor without the shell. Same code, built without the
 //! `shell` feature for a small install:
 //!
-//!   cargo build --release -p veil --no-default-features --bin veil-bare
+//!   cargo build --release -p theia --no-default-features --bin theia-bare
 //!
-//! Its config is `~/.config/veil-bare/config.toml` (same format and keys as
-//! `veil`'s, minus the shell parts). A starter is written on first run, and
+//! Its config is `~/.config/theia-bare/config.toml` (same format and keys as
+//! `theia`'s, minus the shell parts). A starter is written on first run, and
 //! the keybind help opens by itself that once.
 
 #[path = "app.rs"]
@@ -41,11 +41,11 @@ fn pick_terminal() -> String {
 /// Write the starter config if there is none yet, and ask for the help overlay
 /// on that first run. Returns whether it was written.
 fn ensure_starter_config() -> bool {
-    veil_config::set_bare(true);
-    if veil_config::config_path().is_some() {
+    theia_config::set_bare(true);
+    if theia_config::config_path().is_some() {
         return false;
     }
-    let path = veil_config::writer::user_config_path();
+    let path = theia_config::writer::user_config_path();
     if let Some(dir) = path.parent() {
         if std::fs::create_dir_all(dir).is_err() {
             return false;
@@ -53,11 +53,11 @@ fn ensure_starter_config() -> bool {
     }
     match std::fs::write(&path, STARTER.replace("@TERMINAL@", &pick_terminal())) {
         Ok(()) => {
-            eprintln!("[veil-bare] wrote a starter config to {}", path.display());
+            eprintln!("[theia-bare] wrote a starter config to {}", path.display());
             true
         }
         Err(e) => {
-            eprintln!("[veil-bare] could not write {}: {e}", path.display());
+            eprintln!("[theia-bare] could not write {}: {e}", path.display());
             false
         }
     }
@@ -68,7 +68,7 @@ fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let is_ctl = args.get(1).is_some_and(|a| a == "ctl" || a == "shell");
     if !is_ctl && ensure_starter_config() {
-        std::env::set_var("VEIL_SHOW_HELP", "1");
+        std::env::set_var("THEIA_SHOW_HELP", "1");
     }
     app::run(true)
 }
@@ -79,19 +79,19 @@ mod tests {
 
     #[test]
     fn the_starter_config_is_clean_and_ready_to_use() {
-        veil_config::set_bare(true);
+        theia_config::set_bare(true);
         let src = STARTER.replace("@TERMINAL@", "foot");
-        let warnings = veil_config::lint_source(&src);
+        let warnings = theia_config::lint_source(&src);
         assert!(
             warnings.is_empty(),
             "starter has config warnings: {warnings:?}"
         );
-        let cfg = veil_config::parse_config(&src).unwrap();
+        let cfg = theia_config::parse_config(&src).unwrap();
         // The terminal bind, and nothing left to fill in.
         assert!(!src.contains('@'));
         assert!(
             cfg.keybinds.binds.iter().any(|(key, action)| *key == '\r'
-                && matches!(action, veil_config::Action::Launch(cmd) if cmd == "foot")),
+                && matches!(action, theia_config::Action::Launch(cmd) if cmd == "foot")),
             "Super+Enter must start the terminal: {:?}",
             cfg.keybinds.binds
         );
@@ -104,14 +104,14 @@ mod tests {
 
     #[test]
     fn only_the_launcher_is_on_until_the_user_opts_in() {
-        veil_config::set_bare(true);
+        theia_config::set_bare(true);
         let starter = STARTER.replace("@TERMINAL@", "foot");
         // The starter says so explicitly...
-        let cfg = veil_config::parse_config(&starter).unwrap();
+        let cfg = theia_config::parse_config(&starter).unwrap();
         assert!(cfg.components.launch);
         assert!(!cfg.bar.enabled && !cfg.components.power && !cfg.osd.enabled);
         // ...and so do the built-in defaults (no file, or the keys deleted).
-        let bare_default = veil_config::VeilConfig::default();
+        let bare_default = theia_config::TheiaConfig::default();
         assert!(bare_default.components.launch);
         assert!(!bare_default.bar.enabled);
         assert!(!bare_default.components.power && !bare_default.osd.enabled);
@@ -126,12 +126,12 @@ mod tests {
                 "enabled = false             # on-screen",
                 "enabled = true              # on-screen",
             );
-        assert!(veil_config::lint_source(&on).is_empty());
-        let cfg = veil_config::parse_config(&on).unwrap();
+        assert!(theia_config::lint_source(&on).is_empty());
+        let cfg = theia_config::parse_config(&on).unwrap();
         assert!(cfg.bar.enabled && cfg.components.power && cfg.osd.enabled);
         // And the launcher can still be switched off.
         let off = starter.replace("launch = true ", "launch = false");
-        assert!(!veil_config::parse_config(&off).unwrap().components.launch);
+        assert!(!theia_config::parse_config(&off).unwrap().components.launch);
     }
 
     #[test]

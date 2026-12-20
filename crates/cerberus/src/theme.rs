@@ -1,4 +1,4 @@
-//! Wallpaper-derived dynamic theming engine for velogin.
+//! Wallpaper-derived dynamic theming engine for cerberus.
 //!
 //! Samples an active wallpaper image to extract a dominant, vibrant accent color,
 //! then generates a harmonized palette (accent, secondary, dark accent, tinted

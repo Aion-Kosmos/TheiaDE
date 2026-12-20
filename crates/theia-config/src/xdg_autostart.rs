@@ -9,9 +9,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The desktop name Veil gives the apps it starts (`XDG_CURRENT_DESKTOP`),
+/// The desktop name Theia gives the apps it starts (`XDG_CURRENT_DESKTOP`),
 /// which `OnlyShowIn` and `NotShowIn` are matched against.
-pub const DESKTOP: &str = "veil";
+pub const DESKTOP: &str = "theia";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct XdgEntry {
@@ -182,7 +182,7 @@ mod tests {
 
     fn dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "veil-xdg-{tag}-{}-{}",
+            "theia-xdg-{tag}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -203,7 +203,7 @@ mod tests {
         parse_entry(
             "t.desktop",
             &format!("[Desktop Entry]\n{body}\n"),
-            "veil",
+            "theia",
             YES,
         )
     }
@@ -230,24 +230,24 @@ mod tests {
     #[test]
     fn show_in_lists_are_matched_against_the_desktop_name() {
         assert!(entry("Exec=x\nOnlyShowIn=GNOME;KDE;\n").is_none());
-        assert!(entry("Exec=x\nOnlyShowIn=GNOME;Veil;\n").is_some());
+        assert!(entry("Exec=x\nOnlyShowIn=GNOME;Theia;\n").is_some());
         assert!(entry("Exec=x\nOnlyShowIn=\n").is_some());
-        assert!(entry("Exec=x\nNotShowIn=veil;\n").is_none());
+        assert!(entry("Exec=x\nNotShowIn=theia;\n").is_none());
         assert!(entry("Exec=x\nNotShowIn=GNOME;\n").is_some());
     }
 
     #[test]
     fn try_exec_must_exist() {
         let body = "[Desktop Entry]\nExec=x\nTryExec=gone\n";
-        assert!(parse_entry("t.desktop", body, "veil", &|_| false).is_none());
-        assert!(parse_entry("t.desktop", body, "veil", &|n| n == "gone").is_some());
+        assert!(parse_entry("t.desktop", body, "theia", &|_| false).is_none());
+        assert!(parse_entry("t.desktop", body, "theia", &|n| n == "gone").is_some());
     }
 
     #[test]
     fn only_the_desktop_entry_group_counts() {
         let body = "# c\n[Other]\nExec=wrong\n[Desktop Entry]\nExec=right\n[Desktop Action x]\nExec=wrong2\n";
         assert_eq!(
-            parse_entry("t.desktop", body, "veil", YES).unwrap().exec,
+            parse_entry("t.desktop", body, "theia", YES).unwrap().exec,
             "right"
         );
     }
@@ -261,7 +261,7 @@ mod tests {
         put(&sys, "notes.txt", "[Desktop Entry]\nExec=nope\n");
         put(&user, "a.desktop", "[Desktop Entry]\nExec=user-a\n");
         put(&user, "b.desktop", "[Desktop Entry]\nHidden=true\n");
-        let found = scan(&[user.clone(), sys.clone()], "veil", YES);
+        let found = scan(&[user.clone(), sys.clone()], "theia", YES);
         let execs: Vec<_> = found.iter().map(|e| e.exec.as_str()).collect();
         assert_eq!(
             execs,
@@ -269,7 +269,7 @@ mod tests {
             "b is masked, a replaced, notes.txt ignored"
         );
         // A directory that does not exist is simply skipped.
-        assert!(scan(&[user.join("missing")], "veil", YES).is_empty());
+        assert!(scan(&[user.join("missing")], "theia", YES).is_empty());
         let _ = std::fs::remove_dir_all(user);
         let _ = std::fs::remove_dir_all(sys);
     }

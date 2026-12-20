@@ -1,4 +1,4 @@
-//! Velogin — graphical TTY login manager (veil-login crate).
+//! Cerberus — graphical TTY login manager (cerberus crate).
 //!
 //! Slint greeter (DRM/KMS bare-TTY, or winit window when developing nested)
 //! → PAM auth → fork/setuid/exec into the chosen session. One login per
@@ -44,7 +44,7 @@ fn active_vt() -> Option<i32> {
 /// The VT this greeter *belongs to*: the VT of its own stdin tty (the unit sets
 /// `TTYPath=/dev/tty1`), then `$XDG_VTNR`, and only then whichever VT happens
 /// to be in front. Using the foreground VT first (the old behaviour) made every
-/// respawn land on whatever VT you had just switched to, so velogin hijacked
+/// respawn land on whatever VT you had just switched to, so cerberus hijacked
 /// tty2/tty3 and registered its logind session on the wrong VT.
 fn own_vt() -> i32 {
     let from_tty = unsafe {
@@ -73,7 +73,7 @@ fn wait_until_vt_active(vt: i32) {
     if active_vt().is_none_or(|a| a == vt) {
         return;
     }
-    eprintln!("[velogin] tty{vt} is not in front; waiting for it");
+    eprintln!("[cerberus] tty{vt} is not in front; waiting for it");
     while active_vt().is_some_and(|a| a != vt) {
         std::thread::sleep(std::time::Duration::from_millis(300));
     }
@@ -101,7 +101,7 @@ impl Drop for GreeterHolder {
 /// its session id.
 ///
 /// pam_systemd moves the process that calls `pam_open_session` into the new
-/// session's scope. If the main velogin process did that, it would still be
+/// session's scope. If the main cerberus process did that, it would still be
 /// "in a session" when it later opens the *user's* PAM session, and logind
 /// refuses to create a second session for a process that is already in one
 /// ("Already running in a session"). pam_systemd treats that as success and
@@ -178,13 +178,13 @@ fn open_greeter_session(vt: i32) -> Option<(GreeterHolder, String)> {
 /// also reads as EOF, so a crashed greeter can't leak its session).
 fn greeter_holder_child(vt: i32, info_wr: i32, keep_rd: i32) -> ! {
     let fail = |msg: &str| -> ! {
-        eprintln!("[velogin] greeter session: {msg}");
+        eprintln!("[cerberus] greeter session: {msg}");
         unsafe {
             libc::write(info_wr, b"-".as_ptr() as *const _, 1);
             libc::_exit(1)
         }
     };
-    let Ok(mut ctx) = pam_client2::Context::new("velogin", Some("root"), GreeterConv) else {
+    let Ok(mut ctx) = pam_client2::Context::new("cerberus", Some("root"), GreeterConv) else {
         fail("PAM context failed")
     };
     let _ = ctx.set_tty(Some(&format!("tty{vt}")));
@@ -230,13 +230,13 @@ fn check_prerequisites(dry_run: bool) {
     if dry_run {
         return;
     }
-    if !std::path::Path::new("/etc/pam.d/velogin").is_file() {
-        eprintln!("[velogin] missing /etc/pam.d/velogin — auth will always fail");
-        eprintln!("[velogin] install veil-login/dist/pam.d/velogin there, then retry");
+    if !std::path::Path::new("/etc/pam.d/cerberus").is_file() {
+        eprintln!("[cerberus] missing /etc/pam.d/cerberus — auth will always fail");
+        eprintln!("[cerberus] install cerberus/dist/pam.d/cerberus there, then retry");
     }
     if unsafe { libc::geteuid() } != 0 {
-        eprintln!("[velogin] not running as root — auth will fail for other users");
-        eprintln!("[velogin] (set VELOGIN_DRY_RUN=1 to test the UI without logging in)");
+        eprintln!("[cerberus] not running as root — auth will fail for other users");
+        eprintln!("[cerberus] (set CERBERUS_DRY_RUN=1 to test the UI without logging in)");
     }
 }
 
@@ -260,7 +260,7 @@ impl pam_client2::ConversationHandler for GreeterConv {
 }
 
 /// Boolean env var: unset, empty, `0`, `false`, `no`, `off` are all false.
-/// (`VELOGIN_DRY_RUN=0` used to *enable* dry run because only presence counted.)
+/// (`CERBERUS_DRY_RUN=0` used to *enable* dry run because only presence counted.)
 fn parse_flag(v: &str) -> bool {
     !matches!(
         v.trim().to_ascii_lowercase().as_str(),
@@ -293,12 +293,12 @@ fn main() {
         return;
     }
 
-    let dry_run = env_flag("VELOGIN_DRY_RUN");
+    let dry_run = env_flag("CERBERUS_DRY_RUN");
     check_prerequisites(dry_run);
 
     let sessions = session::detect();
     eprintln!(
-        "[velogin] sessions: {:?}",
+        "[cerberus] sessions: {:?}",
         sessions.iter().map(|s| s.name.as_str()).collect::<Vec<_>>()
     );
 
@@ -319,7 +319,7 @@ fn main() {
     // from a forked holder process: see open_greeter_session for why this
     // process must never join a logind session itself.
     let greeter_holder = if bare_tty {
-        eprintln!("[velogin] opening logind greeter session on seat0/tty{current_tty}…");
+        eprintln!("[cerberus] opening logind greeter session on seat0/tty{current_tty}…");
         if let Some((holder, id)) = open_greeter_session(current_tty) {
             std::env::set_var("XDG_SESSION_ID", id);
             std::env::set_var("XDG_SEAT", "seat0");
@@ -327,7 +327,7 @@ fn main() {
             std::env::set_var("LIBSEAT_BACKEND", "logind");
             Some(holder)
         } else {
-            eprintln!("[velogin] warning: failed to open logind greeter session");
+            eprintln!("[cerberus] warning: failed to open logind greeter session");
             None
         }
     } else {
@@ -343,7 +343,7 @@ fn main() {
     let ui = match LoginWindow::new() {
         Ok(ui) => ui,
         Err(e) => {
-            eprintln!("[velogin] failed to create UI: {e}");
+            eprintln!("[cerberus] failed to create UI: {e}");
             std::process::exit(1);
         }
     };
@@ -362,7 +362,7 @@ fn main() {
     if let Ok(hn) = std::fs::read_to_string("/etc/hostname") {
         ui.set_hostname(hn.trim().into());
     }
-    // Random pick from every image in /etc/velogin, never the same as last
+    // Random pick from every image in /etc/cerberus, never the same as last
     // login if there's a choice. Anything that fails to decode is skipped.
     let wallpaper = state::wallpaper_order(
         state::wallpaper_candidates(),
@@ -436,13 +436,13 @@ fn main() {
         }
     });
 
-    // Oh-shit key (HOME, bound in velogin.slint's killswitch
+    // Oh-shit key (HOME, bound in cerberus.slint's killswitch
     // FocusScope): bail exactly like closing the dev window — quit the event
     // loop with no PENDING login set, so the post-run() teardown below (drop
     // ui → release DRM/libseat, close_lingering_fds) runs and we exit
     // without spawning a session.
     ui.on_emergency_exit(|| {
-        eprintln!("[velogin] emergency exit (HOME) — bailing out");
+        eprintln!("[cerberus] emergency exit (HOME) — bailing out");
         let _ = slint::quit_event_loop();
     });
 
@@ -527,13 +527,13 @@ fn main() {
                             let _ = slint::quit_event_loop();
                         }
                         Err(e) => {
-                            eprintln!("[velogin] auth failed: {e}");
+                            eprintln!("[cerberus] auth failed: {e}");
                             ui.set_busy(false);
                             ui.set_password("".into());
-                            let msg = if std::path::Path::new("/etc/pam.d/velogin").is_file() {
+                            let msg = if std::path::Path::new("/etc/pam.d/cerberus").is_file() {
                                 "authentication failed".into()
                             } else {
-                                "missing /etc/pam.d/velogin".into()
+                                "missing /etc/pam.d/cerberus".into()
                             };
                             ui.set_error_msg(msg);
                             shake_card(&ui);
@@ -554,7 +554,7 @@ fn main() {
     // Mirror onto the other connected monitors (bare TTY only; best-effort).
     let mirror = if bare_tty { mirror::start(&ui) } else { None };
     if let Err(e) = ui.run() {
-        eprintln!("[velogin] event loop error: {e}");
+        eprintln!("[cerberus] event loop error: {e}");
         std::process::exit(1);
     }
 
@@ -587,12 +587,12 @@ fn main() {
         .cloned()
         .unwrap_or_else(|| sessions[0].clone());
     eprintln!(
-        "[velogin] logging {username} into {:?} ({})",
+        "[cerberus] logging {username} into {:?} ({})",
         entry.name, entry.exec
     );
 
     if dry_run {
-        eprintln!("[velogin] dry run — would exec: {:?}", entry.exec);
+        eprintln!("[cerberus] dry run — would exec: {:?}", entry.exec);
         return;
     }
 
@@ -606,12 +606,12 @@ fn main() {
     // image entirely (killing the lingering render/libseat threads) but keeps the
     // PID and controlling TTY, so systemd and the session choreography are intact.
     let err = reexec_into_session(&username, &password, &entry);
-    eprintln!("[velogin] failed to re-exec into session helper: {err}");
+    eprintln!("[cerberus] failed to re-exec into session helper: {err}");
     std::process::exit(1);
 }
 
 /// Stage 1 (greeter side): buffer the password into a pipe, then `execve`
-/// ourselves as `velogin --session <user> <name> <exec> <pipe_rd_fd>`. On
+/// ourselves as `cerberus --session <user> <name> <exec> <pipe_rd_fd>`. On
 /// success this never returns — the process becomes the clean session helper.
 /// Returns the failing errno only if the execve itself fails.
 ///
@@ -659,14 +659,14 @@ fn reexec_into_session(
 
     // Exec via /proc/self/exe, NOT current_exe(): if a package upgrade replaced
     // the binary while this greeter sat idle, current_exe() resolves to
-    // "/usr/local/bin/velogin (deleted)" and the execv below fails *after* a
+    // "/usr/local/bin/cerberus (deleted)" and the execv below fails *after* a
     // successful auth. /proc/self/exe re-execs the already-running inode no
     // matter what happened to its path.
     let exe_c = c"/proc/self/exe";
     // name/exec/user carried as argv (no secrets); a NUL in any is fatal but
     // can't occur for real session metadata.
     let args = [
-        CString::new("velogin"),
+        CString::new("cerberus"),
         CString::new("--session"),
         CString::new(username),
         CString::new(entry.name.as_bytes()),
@@ -704,7 +704,7 @@ fn run_session_helper(argv: &[String]) {
     // (root) is supposed to start it; refuse anyone else outright, and refuse
     // a password fd that isn't the pipe the greeter made.
     if unsafe { libc::geteuid() } != 0 {
-        eprintln!("[velogin:session] refusing to run: the session helper must be started by the root greeter");
+        eprintln!("[cerberus:session] refusing to run: the session helper must be started by the root greeter");
         std::process::exit(1);
     }
     let username = argv.get(2).cloned().unwrap_or_default();
@@ -712,7 +712,7 @@ fn run_session_helper(argv: &[String]) {
     let exec = argv.get(4).cloned().unwrap_or_default();
     let rd: i32 = argv.get(5).and_then(|s| s.parse().ok()).unwrap_or(-1);
     if !fd_is_pipe(rd) {
-        eprintln!("[velogin:session] refusing to run: fd {rd} is not the password pipe");
+        eprintln!("[cerberus:session] refusing to run: fd {rd} is not the password pipe");
         std::process::exit(1);
     }
 
@@ -722,13 +722,13 @@ fn run_session_helper(argv: &[String]) {
     let password = read_pipe_password(rd);
     let entry = session::SessionEntry { name, exec };
     eprintln!(
-        "[velogin:session] clean helper up, launching {username} into {:?}",
+        "[cerberus:session] clean helper up, launching {username} into {:?}",
         entry.name
     );
     match spawn::launch(&username, password, &entry) {
-        Ok(()) => eprintln!("[velogin:session] session ended, exiting (systemd respawns greeter)"),
+        Ok(()) => eprintln!("[cerberus:session] session ended, exiting (systemd respawns greeter)"),
         Err(e) => {
-            eprintln!("[velogin:session] launch failed: {e}");
+            eprintln!("[cerberus:session] launch failed: {e}");
             std::process::exit(1);
         }
     }
@@ -739,7 +739,7 @@ fn run_session_helper(argv: &[String]) {
 /// string instead of tripping Rust's I/O-safety double-close abort.
 fn read_pipe_password(fd: i32) -> String {
     if fd < 0 {
-        eprintln!("[velogin:session] no password fd — nothing to read");
+        eprintln!("[cerberus:session] no password fd — nothing to read");
         return String::new();
     }
     let mut buf = Vec::new();
@@ -751,7 +751,7 @@ fn read_pipe_password(fd: i32) -> String {
                 continue;
             }
             eprintln!(
-                "[velogin:session] reading password pipe failed: {}",
+                "[cerberus:session] reading password pipe failed: {}",
                 std::io::Error::last_os_error()
             );
             break;
@@ -768,7 +768,7 @@ fn read_pipe_password(fd: i32) -> String {
 /// Limits for decoding an image file. Avatars come from a user-writable
 /// settings panel and are decoded *as root before login*, so they are hard
 /// capped (file size, dimensions, decoder allocation) and decoded off the UI
-/// thread. The wallpaper lives in root-owned `/etc/velogin` and gets roomier
+/// thread. The wallpaper lives in root-owned `/etc/cerberus` and gets roomier
 /// limits (a 5K/8K background is legitimate).
 struct ImageCaps {
     max_bytes: u64,
@@ -885,7 +885,7 @@ fn decode_image(path: &std::path::Path, caps: &ImageCaps) -> Option<Pixels> {
         .ok()?;
     if bytes.len() as u64 > caps.max_bytes {
         eprintln!(
-            "[velogin] {} is over {} bytes; ignoring",
+            "[cerberus] {} is over {} bytes; ignoring",
             path.display(),
             caps.max_bytes
         );
@@ -902,7 +902,7 @@ fn decode_image(path: &std::path::Path, caps: &ImageCaps) -> Option<Pixels> {
     let img = match reader.decode() {
         Ok(i) => i.into_rgba8(),
         Err(e) => {
-            eprintln!("[velogin] cannot decode {}: {e}", path.display());
+            eprintln!("[cerberus] cannot decode {}: {e}", path.display());
             return None;
         }
     };
@@ -922,19 +922,19 @@ fn pop_char(s: &str) -> String {
 /// when the user comes back (Ctrl+Alt+F1). No-op failure under winit dev.
 fn switch_vt(n: i32) {
     const VT_ACTIVATE: libc::c_ulong = 0x5606;
-    eprintln!("[velogin] switching to tty{n}");
+    eprintln!("[cerberus] switching to tty{n}");
     unsafe {
         let fd = libc::open(c"/dev/tty0".as_ptr(), libc::O_RDWR | libc::O_CLOEXEC);
         if fd < 0 {
             eprintln!(
-                "[velogin] open /dev/tty0 failed: {}",
+                "[cerberus] open /dev/tty0 failed: {}",
                 std::io::Error::last_os_error()
             );
             return;
         }
         if libc::ioctl(fd, VT_ACTIVATE as _, n) < 0 {
             eprintln!(
-                "[velogin] VT_ACTIVATE failed: {}",
+                "[cerberus] VT_ACTIVATE failed: {}",
                 std::io::Error::last_os_error()
             );
         }
@@ -1013,10 +1013,10 @@ fn start_cooldown(ui: &LoginWindow, secs: u32) {
 }
 
 fn power_action(verb: &str) {
-    eprintln!("[velogin] {verb} requested");
+    eprintln!("[cerberus] {verb} requested");
     let st = std::process::Command::new("systemctl").arg(verb).status();
     if !st.is_ok_and(|s| s.success()) {
-        eprintln!("[velogin] systemctl {verb} failed");
+        eprintln!("[cerberus] systemctl {verb} failed");
     }
 }
 
@@ -1025,7 +1025,7 @@ mod tests {
     use super::*;
 
     fn write_png(name: &str, w: u32, h: u32) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("velogin-img-{name}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("cerberus-img-{name}-{}", std::process::id()));
         image::RgbaImage::new(w, h)
             .save_with_format(&p, image::ImageFormat::Png)
             .unwrap();
@@ -1087,7 +1087,7 @@ mod tests {
         );
         std::fs::remove_file(wide).unwrap();
 
-        let junk = std::env::temp_dir().join(format!("velogin-img-junk-{}", std::process::id()));
+        let junk = std::env::temp_dir().join(format!("cerberus-img-junk-{}", std::process::id()));
         std::fs::write(&junk, b"not an image at all").unwrap();
         assert!(decode_image(&junk, &AVATAR_CAPS).is_none());
         std::fs::remove_file(junk).unwrap();

@@ -27,7 +27,7 @@ impl KeyboardShortcutsInhibitHandler for State {
         &mut self._kb_inhibit
     }
     // N3: always granted, and honoured in the xkb filter: while the focused
-    // surface holds an active inhibitor, Veil's own chords (Alt+Tab, the
+    // surface holds an active inhibitor, Theia's own chords (Alt+Tab, the
     // keybinds) pass through to it, so VMs and remote-desktop clients get
     // them. Media keys, VT switching and the kill chord still work, and
     // Alt+Shift+Escape hands the shortcuts back (see `INHIBIT_ESCAPE`).
@@ -104,7 +104,7 @@ impl XWaylandShellHandler for State {
 
 impl XdgDecorationHandler for State {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
-        // Veil draws no titlebars, only a border. Saying "server side" is
+        // Theia draws no titlebars, only a border. Saying "server side" is
         // what makes toolkits (kitty/GLFW, GTK, Qt) drop their own, the same
         // as niri and sway do. Asking for client side did the opposite.
         toplevel.with_pending_state(|s| {
@@ -347,11 +347,11 @@ impl smithay::wayland::xdg_system_bell::XdgSystemBellHandler for State {
 }
 
 // Tags and descriptions live on the surface (Smithay's
-// `XdgToplevelTagSurfaceData`); nothing in Veil acts on them yet.
+// `XdgToplevelTagSurfaceData`); nothing in Theia acts on them yet.
 impl smithay::wayland::xdg_toplevel_tag::XdgToplevelTagHandler for State {}
 
 impl smithay::wayland::xwayland_keyboard_grab::XWaylandKeyboardGrabHandler for State {
-    /// Veil's keyboard focus is the `WlSurface` itself, X11 windows included.
+    /// Theia's keyboard focus is the `WlSurface` itself, X11 windows included.
     /// Compositor chords still run first (the xkb filter sits in front of any
     /// grab), so a grabbing X11 client cannot lock the user out.
     fn keyboard_focus_for_xsurface(&self, surface: &WlSurface) -> Option<WlSurface> {

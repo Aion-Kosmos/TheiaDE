@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Veil installer: downloads a release binary from GitHub, verifies its
+# Theia installer: downloads a release binary from GitHub, verifies its
 # checksum, and optionally installs the login-manager session.
 #
 # Usage:
@@ -7,11 +7,11 @@
 #   curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | FLAVOR=bare bash
 #
 # Options (env vars):
-#   FLAVOR            — "full" (default: compositor + shell, installs veil-host)
-#                       or "bare" (compositor only, installs veil-bare)
+#   FLAVOR            — "full" (default: compositor + shell, installs theia-host)
+#                       or "bare" (compositor only, installs theia-bare)
 #   INSTALL_DIR       — where to install binaries (default: /usr/local/bin)
 #   VERSION           — pin a specific tag (default: latest)
-#   VEIL_SKIP_VERIFY  — set to 1 to install without checking SHA256SUMS
+#   THEIA_SKIP_VERIFY  — set to 1 to install without checking SHA256SUMS
 #                       (only for releases that predate checksums)
 
 set -euo pipefail
@@ -31,10 +31,10 @@ die() { red "error: $*"; exit 1; }
 
 # ── flavor ────────────────────────────────────────────────────────────────────
 case "$FLAVOR" in
-  full) BIN="veil-host";  SESSION="veil-session";      DESKTOP="veil.desktop";      PORTALS="veil-portals.conf"
+  full) BIN="theia-host";  SESSION="theia-session";      DESKTOP="theia.desktop";      PORTALS="theia-portals.conf"
         # The lock screen's PAM service: the distro's own stack differs.
-        if [ -f /etc/pam.d/system-auth ]; then PAMFILE="veil-lock"; else PAMFILE="veil-lock.debian"; fi ;;
-  bare) BIN="veil-bare";  SESSION="veil-bare-session"; DESKTOP="veil-bare.desktop"; PORTALS="veil-bare-portals.conf"; PAMFILE="" ;;
+        if [ -f /etc/pam.d/system-auth ]; then PAMFILE="theia-lock"; else PAMFILE="theia-lock.debian"; fi ;;
+  bare) BIN="theia-bare";  SESSION="theia-bare-session"; DESKTOP="theia-bare.desktop"; PORTALS="theia-bare-portals.conf"; PAMFILE="" ;;
   *)    die "FLAVOR must be \"full\" or \"bare\" (got \"$FLAVOR\")" ;;
 esac
 
@@ -78,7 +78,7 @@ put_file() {
 OS="$(uname -s)"
 ARCH="$(uname -m)"
 
-[ "$OS" = "Linux" ] || die "Veil only supports Linux (got $OS)"
+[ "$OS" = "Linux" ] || die "Theia only supports Linux (got $OS)"
 
 case "$ARCH" in
   x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
@@ -113,12 +113,12 @@ bold "Downloading ${ASSET}..."
 fetch "${RELEASE_URL}/${ASSET}" "${TMP}/${BIN}" \
   || die "download failed — check that release ${VERSION} has asset ${ASSET}"
 
-if [ "${VEIL_SKIP_VERIFY:-0}" = "1" ]; then
-  info "skipping checksum verification (VEIL_SKIP_VERIFY=1)"
+if [ "${THEIA_SKIP_VERIFY:-0}" = "1" ]; then
+  info "skipping checksum verification (THEIA_SKIP_VERIFY=1)"
 else
   bold "Verifying checksum..."
   fetch "${RELEASE_URL}/SHA256SUMS" "${TMP}/SHA256SUMS" \
-    || die "release ${VERSION} has no SHA256SUMS. Refusing to install an unverified binary (set VEIL_SKIP_VERIFY=1 to override)."
+    || die "release ${VERSION} has no SHA256SUMS. Refusing to install an unverified binary (set THEIA_SKIP_VERIFY=1 to override)."
   want="$(awk -v a="$ASSET" '$2 == a { print $1 }' "${TMP}/SHA256SUMS")"
   [ -n "$want" ] || die "SHA256SUMS has no entry for ${ASSET}"
   got="$(sha256sum "${TMP}/${BIN}" | awk '{ print $1 }')"
@@ -131,11 +131,11 @@ bold "Installing to ${INSTALL_DIR}/${BIN}..."
 put_file "${TMP}/${BIN}" "${INSTALL_DIR}/${BIN}" 755
 
 # ── default config (full flavor only) ─────────────────────────────────────────
-# veil-bare writes its own ~/.config/veil-bare/config.toml on first run. For
+# theia-bare writes its own ~/.config/theia-bare/config.toml on first run. For
 # the full session, drop a starter config.toml so keybinds/output/background
 # are easy to find and edit. Never overwrites an existing one.
 if [ "$FLAVOR" = "full" ]; then
-  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/veil"
+  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/theia"
   CONFIG_FILE="${CONFIG_DIR}/config.toml"
 
   if [ -f "$CONFIG_FILE" ]; then
@@ -156,9 +156,9 @@ fi
 echo
 reply=""
 if [ -t 0 ]; then
-  read -r -p "Install Veil into your login manager (Wayland desktop session)? [y/N] " reply
+  read -r -p "Install Theia into your login manager (Wayland desktop session)? [y/N] " reply
 elif [ -e /dev/tty ]; then
-  read -r -p "Install Veil into your login manager (Wayland desktop session)? [y/N] " reply < /dev/tty 2>/dev/null || true
+  read -r -p "Install Theia into your login manager (Wayland desktop session)? [y/N] " reply < /dev/tty 2>/dev/null || true
 fi
 
 case "$reply" in
@@ -180,11 +180,11 @@ case "$reply" in
     done
 
     # Full session only: the lock screen's PAM service (never overwrites yours).
-    if [ -n "$PAMFILE" ] && [ ! -e /etc/pam.d/veil-lock ]; then
-      if [ -f "./crates/veil-lock/dist/pam.d/$PAMFILE" ]; then
-        cp "./crates/veil-lock/dist/pam.d/$PAMFILE" "$DIST/$PAMFILE"
+    if [ -n "$PAMFILE" ] && [ ! -e /etc/pam.d/theia-lock ]; then
+      if [ -f "./crates/theia-lock/dist/pam.d/$PAMFILE" ]; then
+        cp "./crates/theia-lock/dist/pam.d/$PAMFILE" "$DIST/$PAMFILE"
       else
-        fetch "https://raw.githubusercontent.com/${REPO}/${VERSION}/crates/veil-lock/dist/pam.d/${PAMFILE}" "$DIST/$PAMFILE" 2>/dev/null || true
+        fetch "https://raw.githubusercontent.com/${REPO}/${VERSION}/crates/theia-lock/dist/pam.d/${PAMFILE}" "$DIST/$PAMFILE" 2>/dev/null || true
       fi
     fi
 
@@ -192,14 +192,14 @@ case "$reply" in
       put_file "$DIST/$SESSION" "${INSTALL_DIR}/${SESSION}"                       755
       put_file "$DIST/$DESKTOP" "/usr/share/wayland-sessions/${DESKTOP}"          644
       put_file "$DIST/$PORTALS" "/usr/share/xdg-desktop-portal/${PORTALS}"        644
-      if [ -n "$PAMFILE" ] && [ -s "$DIST/$PAMFILE" ] && [ ! -e /etc/pam.d/veil-lock ]; then
-        put_file "$DIST/$PAMFILE" "/etc/pam.d/veil-lock" 644
-        info "installed : /etc/pam.d/veil-lock (lock screen authentication)"
+      if [ -n "$PAMFILE" ] && [ -s "$DIST/$PAMFILE" ] && [ ! -e /etc/pam.d/theia-lock ]; then
+        put_file "$DIST/$PAMFILE" "/etc/pam.d/theia-lock" 644
+        info "installed : /etc/pam.d/theia-lock (lock screen authentication)"
       fi
       info "installed : ${INSTALL_DIR}/${SESSION}"
       info "installed : /usr/share/wayland-sessions/${DESKTOP}"
       info "installed : /usr/share/xdg-desktop-portal/${PORTALS}"
-      green "Login manager session installed! Veil will now appear in your login manager."
+      green "Login manager session installed! Theia will now appear in your login manager."
       info "File choosers and screen sharing need xdg-desktop-portal, -gtk and -wlr (see dist/PACKAGES.md)."
     else
       info "couldn't fetch login session files (dist/) for ${VERSION}; skipping login manager entry"
@@ -211,7 +211,7 @@ case "$reply" in
 esac
 
 if [ "$FLAVOR" = "full" ]; then
-  green "Done. Run: veil-host probe"
+  green "Done. Run: theia-host probe"
 else
-  green "Done. Log out and pick \"Veil (bare)\" in your login manager, or run: veil-bare start"
+  green "Done. Log out and pick \"Theia (bare)\" in your login manager, or run: theia-bare start"
 fi

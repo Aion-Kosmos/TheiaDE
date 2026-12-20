@@ -16,8 +16,8 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tiny_skia::{FilterQuality, IntSize, Pixmap, PixmapPaint, Transform};
-use veil_text::{Role, TextSystem};
-use veil_ui::{fill_rounded_rect, Action, Metrics, Theme, Widget};
+use theia_text::{Role, TextSystem};
+use theia_ui::{fill_rounded_rect, Action, Metrics, Theme, Widget};
 
 const POLL: Duration = Duration::from_secs(2);
 const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
@@ -286,7 +286,7 @@ impl SystrayWidget {
         let (tx, rx) = mpsc::channel();
         let worker = shared.clone();
         if let Err(e) = std::thread::Builder::new()
-            .name("veil-bar-tray".into())
+            .name("theia-bar-tray".into())
             .spawn(move || futures_lite::future::block_on(worker_loop(worker, rx)))
         {
             tracing::warn!("bar: could not start the tray worker: {e}");
@@ -1053,7 +1053,7 @@ mod tests {
         let mut tray = SystrayWidget::new();
         let _item_conn = futures_lite::future::block_on(async {
             let conn = zbus::connection::Builder::session()
-                .name("org.veil.TestTrayItem")
+                .name("org.theia.TestTrayItem")
                 .serve_at(DEFAULT_ITEM_PATH, FakeItem)
                 .build()
                 .await
@@ -1065,7 +1065,7 @@ mod tests {
                     let p = zbus::Proxy::new(&conn, WATCHER_NAME, WATCHER_PATH, WATCHER_NAME)
                         .await
                         .ok()?;
-                    p.call_method("RegisterStatusNotifierItem", &("org.veil.TestTrayItem",))
+                    p.call_method("RegisterStatusNotifierItem", &("org.theia.TestTrayItem",))
                         .await
                         .ok()
                 }

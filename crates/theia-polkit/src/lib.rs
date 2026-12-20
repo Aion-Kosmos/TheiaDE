@@ -1,4 +1,4 @@
-//! veil-polkit: Native PolicyKit authentication agent for the Veil desktop shell.
+//! theia-polkit: Native PolicyKit authentication agent for the Theia desktop shell.
 
 pub mod agent;
 pub mod dbus;
@@ -15,16 +15,16 @@ use dbus::{
     is_already_registered, register_agent, resolve_session, AgentContext, PolkitAgent,
     AGENT_OBJECT_PATH,
 };
-use veil_ipc::{encode, ClientMessage};
+use theia_ipc::{encode, ClientMessage};
 
-/// Main entry point for `veil shell polkit`.
+/// Main entry point for `theia shell polkit`.
 pub fn run_polkit() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .try_init()
         .ok();
 
-    tracing::info!("Starting veil-polkit authentication agent...");
+    tracing::info!("Starting theia-polkit authentication agent...");
     tracing::info!(
         "polkit helper: socket {} = {}, binary = {:?}",
         agent::HELPER_SOCKET,
@@ -32,8 +32,8 @@ pub fn run_polkit() -> Result<(), Box<dyn std::error::Error>> {
         agent::find_helper()
     );
 
-    // 1. Connect to Veil IPC for theme tokens, font config, and supervisor registration
-    let link = veil_ui::link::connect("polkit");
+    // 1. Connect to Theia IPC for theme tokens, font config, and supervisor registration
+    let link = theia_ui::link::connect("polkit");
     let tokens = Arc::new(Mutex::new(link.tokens));
     let font_cfg = Arc::new(Mutex::new(link.font));
 
@@ -81,14 +81,14 @@ pub fn run_polkit() -> Result<(), Box<dyn std::error::Error>> {
         // here is a crash loop that ends in a "polkit failed" notice.
         match resolve_session(&conn).await {
             None => tracing::warn!(
-                "veil-polkit is idle: this process is not in a login session, so PolicyKit \
-                 would refuse it. Start Veil from a login (velogin, greetd, a tty) or set \
+                "theia-polkit is idle: this process is not in a login session, so PolicyKit \
+                 would refuse it. Start Theia from a login (cerberus, greetd, a tty) or set \
                  polkit.shell = false"
             ),
             Some(session) => match register_agent(&conn, &session).await {
-                Ok(()) => tracing::info!("veil-polkit is active and listening for authentication requests"),
+                Ok(()) => tracing::info!("theia-polkit is active and listening for authentication requests"),
                 Err(e) if is_already_registered(&e) => tracing::info!(
-                    "veil-polkit is idle: another authentication agent already serves session {session}"
+                    "theia-polkit is idle: another authentication agent already serves session {session}"
                 ),
                 Err(e) => {
                     tracing::error!("Failed to register with PolicyKit Authority: {e}");

@@ -16,7 +16,7 @@ use std::pin::pin;
 use std::sync::mpsc;
 
 use futures_lite::StreamExt;
-use veil_config::{IdleConfig, PowerProfile, PowerSource};
+use theia_config::{IdleConfig, PowerProfile, PowerSource};
 
 const UPOWER: (&str, &str, &str) = (
     "org.freedesktop.UPower",
@@ -76,7 +76,7 @@ impl PowerWatcher {
         let (policy_tx, policy_rx) = async_channel::unbounded();
         let (src_tx, src_rx) = mpsc::channel();
         let spawned = std::thread::Builder::new()
-            .name("veil-power".into())
+            .name("theia-power".into())
             .spawn(move || {
                 if let Err(e) = zbus::block_on(run(profiles, policy_rx, src_tx)) {
                     tracing::warn!("[power] watcher stopped: {e}");
@@ -90,7 +90,7 @@ impl PowerWatcher {
             },
             Err(e) => {
                 eprintln!(
-                    "[veil-power] could not start watcher: {e}; power source switching disabled"
+                    "[theia-power] could not start watcher: {e}; power source switching disabled"
                 );
                 Self {
                     profiles,
@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn profiles_follow_the_idle_overrides() {
-        let idle = veil_config::parse_config(
+        let idle = theia_config::parse_config(
             "[idle.ac]\npower_profile = \"performance\"\n[idle.battery]\npower_profile = \"power-saver\"\n",
         )
         .unwrap()

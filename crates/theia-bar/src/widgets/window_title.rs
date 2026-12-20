@@ -2,8 +2,8 @@
 
 use std::time::Instant;
 use tiny_skia::Pixmap;
-use veil_text::{Role, TextSystem};
-use veil_ui::{Metrics, Theme, Widget};
+use theia_text::{Role, TextSystem};
+use theia_ui::{Metrics, Theme, Widget};
 
 pub struct WindowTitleWidget {
     pub title: String,

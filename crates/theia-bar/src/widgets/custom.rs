@@ -6,8 +6,8 @@
 
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
-use veil_text::TextSystem;
-use veil_ui::{Metrics, Theme, Widget};
+use theia_text::TextSystem;
+use theia_ui::{Metrics, Theme, Widget};
 
 use crate::poll::{Poller, Seen};
 use crate::util::{label, run_shell, truncate_chars};

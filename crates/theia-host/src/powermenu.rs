@@ -11,7 +11,7 @@ pub enum PowerAction {
     Poweroff,
     Reboot,
     /// Same graceful-quit path as Shift+Alt+E — not a real logout (there's
-    /// no session manager here), just stops veil-host.
+    /// no session manager here), just stops theia-host.
     Logout,
 }
 

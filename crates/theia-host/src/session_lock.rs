@@ -1,6 +1,6 @@
 //! Host side of `ext-session-lock-v1`: the real session lock.
 //!
-//! The lock screen itself is a client (`veil shell lock`). What makes it a
+//! The lock screen itself is a client (`theia shell lock`). What makes it a
 //! *lock* is this module: while it is active the desktop is not composited,
 //! no keybind runs, and the keyboard goes only to a lock surface. The lock
 //! holds even if the client dies.
@@ -49,7 +49,7 @@ use smithay::wayland::session_lock::{
     ExtLockSurfaceUserData, LockSurface, SessionLockHandler, SessionLockManagerGlobalData,
     SessionLockManagerState, SessionLockState, SessionLocker,
 };
-use veil_text::Role;
+use theia_text::Role;
 
 use crate::layout::Rect;
 use crate::server::{self, State};
@@ -270,7 +270,7 @@ pub fn request(state: &mut State) -> bool {
         return true;
     }
     if !state.components.lock {
-        tracing::info!("session-lock: Veil's lock is turned off (components.lock); not locking");
+        tracing::info!("session-lock: Theia's lock is turned off (components.lock); not locking");
         return false;
     }
     if !available(state) {
@@ -487,7 +487,7 @@ pub fn paint(state: &mut State, idx: usize, w: u32, h: u32, clip: Rect) {
                     [200, 200, 200, 255],
                 ),
                 (
-                    "From a TTY: veil ctl restart lock",
+                    "From a TTY: theia ctl restart lock",
                     16.0,
                     [160, 160, 160, 255],
                 ),

@@ -1,7 +1,7 @@
 #%PAM-1.0
-# Velogin login manager PAM service — install to /etc/pam.d/velogin
+# Cerberus login manager PAM service — install to /etc/pam.d/cerberus
 #
-#   install -Dm644 dist/pam.d/velogin /etc/pam.d/velogin
+#   install -Dm644 dist/pam.d/cerberus /etc/pam.d/cerberus
 #
 # Used for both the pre-auth greeter session (XDG_SESSION_CLASS=greeter)
 # to acquire DRM master under systemd-logind, and the post-auth user

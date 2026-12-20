@@ -1,4 +1,4 @@
-//! What the About tab shows: this machine and this Veil, read from `/proc`,
+//! What the About tab shows: this machine and this Theia, read from `/proc`,
 //! `/sys` and `/etc`. Everything here may block (files, one short process), so
 //! the tab runs `gather` on a thread of its own.
 
@@ -89,10 +89,10 @@ fn gpus() -> Vec<String> {
         .collect()
 }
 
-/// `veil-host --version`, if it is on `PATH`: its first line.
-fn veil_host_version() -> Option<String> {
+/// `theia-host --version`, if it is on `PATH`: its first line.
+fn theia_host_version() -> Option<String> {
     let out = run(
-        Command::new("veil-host").arg("--version"),
+        Command::new("theia-host").arg("--version"),
         Duration::from_secs(2),
     )
     .ok()?;
@@ -115,13 +115,13 @@ pub fn gather() -> Rows {
         ));
     };
     add(
-        "Veil",
-        Some(veil_host_version().unwrap_or_else(|| "veil-host not found on PATH".into())),
+        "Theia",
+        Some(theia_host_version().unwrap_or_else(|| "theia-host not found on PATH".into())),
     );
     add("Settings app", Some(env!("CARGO_PKG_VERSION").to_string()));
     add(
         "Config file",
-        Some(veil_config::config_path().map_or_else(
+        Some(theia_config::config_path().map_or_else(
             || "none found, using defaults".to_string(),
             |p| p.display().to_string(),
         )),
@@ -267,7 +267,7 @@ mod tests {
     #[test]
     fn gathering_always_gives_the_core_rows() {
         let rows = gather();
-        for label in ["Veil", "Settings app", "System", "Kernel", "Uptime"] {
+        for label in ["Theia", "Settings app", "System", "Kernel", "Uptime"] {
             assert!(rows.iter().any(|(k, _)| k == label), "{label}");
         }
         assert!(rows.iter().all(|(_, v)| !v.is_empty()));

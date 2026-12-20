@@ -2,7 +2,7 @@
 //! and automatic switching on battery vs plugged in (`idle.battery.power_profile`
 //! and `idle.ac.power_profile`, which the compositor already follows via UPower).
 
-use veil_config::PowerProfile;
+use theia_config::PowerProfile;
 
 use super::*;
 
@@ -333,7 +333,7 @@ impl SettingsApp {
             t.text_dim,
         );
 
-        let bat_policy = self.cfg.idle.power_profile(veil_config::PowerSource::Battery);
+        let bat_policy = self.cfg.idle.power_profile(theia_config::PowerSource::Battery);
         self.draw_battery_policy_row(
             pm,
             lay.battery_row,
@@ -342,7 +342,7 @@ impl SettingsApp {
             policy_label(bat_policy),
         );
 
-        let ac_policy = self.cfg.idle.power_profile(veil_config::PowerSource::Ac);
+        let ac_policy = self.cfg.idle.power_profile(theia_config::PowerSource::Ac);
         self.draw_battery_policy_row(
             pm,
             lay.ac_row,
@@ -444,9 +444,9 @@ impl SettingsApp {
                 Flow::Redraw
             }
             1 => {
-                self.cycle_power_policy("idle.battery.power_profile", veil_config::PowerSource::Battery, dir)
+                self.cycle_power_policy("idle.battery.power_profile", theia_config::PowerSource::Battery, dir)
             }
-            2 => self.cycle_power_policy("idle.ac.power_profile", veil_config::PowerSource::Ac, dir),
+            2 => self.cycle_power_policy("idle.ac.power_profile", theia_config::PowerSource::Ac, dir),
             _ => Flow::Idle,
         }
     }
@@ -454,7 +454,7 @@ impl SettingsApp {
     fn cycle_power_policy(
         &mut self,
         path: &str,
-        source: veil_config::PowerSource,
+        source: theia_config::PowerSource,
         dir: i32,
     ) -> Flow {
         let current = self.cfg.idle.power_profile(source);
@@ -462,8 +462,8 @@ impl SettingsApp {
         let value = EditValue::Str(next.as_str().to_string());
         let args = model::request(path, Some(&value));
         let label = match source {
-            veil_config::PowerSource::Battery => "On battery",
-            veil_config::PowerSource::Ac => "Plugged in",
+            theia_config::PowerSource::Battery => "On battery",
+            theia_config::PowerSource::Ac => "Plugged in",
         };
         self.save(&args, &format!("{label}: {}", policy_label(next)));
         Flow::Redraw

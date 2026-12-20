@@ -30,17 +30,17 @@ fn harness(src: &str) -> Harness {
         if let Some(err) = e.borrow().clone() {
             return Err(err);
         }
-        let edits = veil_config::wire::edits_from_args(args)?;
+        let edits = theia_config::wire::edits_from_args(args)?;
         let out =
-            veil_config::writer::apply_edits(&f.borrow(), &edits).map_err(|e| e.to_string())?;
+            theia_config::writer::apply_edits(&f.borrow(), &edits).map_err(|e| e.to_string())?;
         *f.borrow_mut() = out;
         Ok(Some(
             json!({ "path": "/test/config.toml", "shadowed_by": sh.borrow().clone() }),
         ))
     });
     let f2 = file.clone();
-    let loader: Loader = Box::new(move || veil_config::parse_config(&f2.borrow()).expect("valid"));
-    let cfg = veil_config::parse_config(src).expect("valid test config");
+    let loader: Loader = Box::new(move || theia_config::parse_config(&f2.borrow()).expect("valid"));
+    let cfg = theia_config::parse_config(src).expect("valid test config");
     let mut app = SettingsApp::new(cfg, Tokens::default(), None, sender, loader);
     app.size = (1280, 800); // as if a frame had been drawn: pointer events are hit-tested against it
     Harness {
@@ -136,7 +136,7 @@ fn a_keybind_row_waits_for_a_key_and_saves_it() {
     assert!(h.file().contains("close = \"x\""), "{}", h.file());
     assert_eq!(
         h.app.cfg.keybinds.action_for('x'),
-        Some(veil_config::Action::Close)
+        Some(theia_config::Action::Close)
     );
     assert_eq!(
         h.app.cfg.keybinds.action_for('q'),
@@ -159,7 +159,7 @@ fn a_taken_key_is_refused_and_nothing_is_written() {
     assert_eq!(h.file(), "");
     assert_eq!(
         h.app.cfg.keybinds.action_for('q'),
-        Some(veil_config::Action::Close)
+        Some(theia_config::Action::Close)
     );
 }
 
@@ -182,7 +182,7 @@ fn backspace_while_capturing_unbinds_and_escape_cancels() {
     );
     assert_eq!(
         h.app.cfg.keybinds.action_for('q'),
-        Some(veil_config::Action::Close)
+        Some(theia_config::Action::Close)
     );
 }
 
@@ -392,24 +392,24 @@ fn a_launcher_is_added_by_pressing_its_key_then_typing_the_command() {
         "an empty command is refused"
     );
     assert!(h.sent().is_empty());
-    h.type_text("foot --app-id veil");
+    h.type_text("foot --app-id theia");
     h.key(Keysym::Return);
     assert_eq!(h.app.apps.mode, AppsMode::List);
     assert!(h.app.editing.is_none());
-    assert_eq!(launcher_list(&h), [pair("t", "foot --app-id veil")]);
+    assert_eq!(launcher_list(&h), [pair("t", "foot --app-id theia")]);
     assert!(
-        h.file().contains("[\"t\", \"foot --app-id veil\"]"),
+        h.file().contains("[\"t\", \"foot --app-id theia\"]"),
         "{}",
         h.file()
     );
     assert_eq!(
         h.app.status(),
-        &Status::Ok("Super+t now runs foot --app-id veil".into())
+        &Status::Ok("Super+t now runs foot --app-id theia".into())
     );
     // The compositor-side parser sees the same launcher.
     assert_eq!(
         h.app.cfg.keybinds.action_for('t'),
-        Some(veil_config::Action::Launch("foot --app-id veil".into()))
+        Some(theia_config::Action::Launch("foot --app-id theia".into()))
     );
 }
 
@@ -425,7 +425,7 @@ fn enter_can_be_a_launcher_key_and_a_taken_key_is_refused() {
     assert_eq!(launcher_list(&h), [pair("enter", "kitty")]);
     assert_eq!(
         h.app.cfg.keybinds.action_for('\r'),
-        Some(veil_config::Action::Launch("kitty".into()))
+        Some(theia_config::Action::Launch("kitty".into()))
     );
 
     let writes = h.sent().len();
@@ -540,11 +540,11 @@ fn editing_one_keybind_leaves_bare_binds_in_the_file_working() {
     h.type_text("n");
     assert_eq!(
         h.app.cfg.keybinds.action_for('n'),
-        Some(veil_config::Action::Swap)
+        Some(theia_config::Action::Swap)
     );
     assert_eq!(
         h.app.cfg.keybinds.action_for('x'),
-        Some(veil_config::Action::Close),
+        Some(theia_config::Action::Close),
         "the bare bind survived the new table"
     );
     assert_eq!(h.app.cfg.keybinds.action_for('q'), None);
@@ -705,7 +705,7 @@ fn tab_key_advances_through_all_tabs_including_wifi_and_audio() {
 #[test]
 fn shadowed_save_shows_a_warning() {
     let mut h = harness("");
-    *h.shadow.borrow_mut() = Some("/etc/veil/config.toml".to_string());
+    *h.shadow.borrow_mut() = Some("/etc/theia/config.toml".to_string());
     h.select("bar.enabled");
     h.key(Keysym::space);
     assert!(matches!(h.app.status(), Status::Warn(_)));
@@ -939,7 +939,7 @@ fn a_new_mode_is_written_and_undoing_it_restores_the_file() {
     pick_dp1_refresh(&mut h);
     h.key(Keysym::Right); // 144 -> 60
     h.key(Keysym::Return);
-    let cfg = veil_config::parse_config(&h.file()).unwrap();
+    let cfg = theia_config::parse_config(&h.file()).unwrap();
     assert_eq!(
         cfg.displays["DP-1"].mode.map(|m| m.to_string()),
         Some("2560x1440@60".into()),
@@ -959,7 +959,7 @@ fn a_new_mode_is_written_and_undoing_it_restores_the_file() {
     h.key(Keysym::Escape);
     assert!(h.app.displays.confirm.is_none());
     assert!(!h.file().contains("mode"), "{}", h.file());
-    assert!(veil_config::parse_config(&h.file())
+    assert!(theia_config::parse_config(&h.file())
         .unwrap()
         .displays
         .values()
@@ -1017,7 +1017,7 @@ fn moving_a_display_is_applied_at_once_with_nothing_to_confirm() {
         h.app.displays.confirm.is_none(),
         "a position is not dangerous"
     );
-    let cfg = veil_config::parse_config(&h.file()).unwrap();
+    let cfg = theia_config::parse_config(&h.file()).unwrap();
     assert_eq!(
         (cfg.displays["eDP-1"].x, cfg.displays["eDP-1"].y),
         (Some(0), Some(360))

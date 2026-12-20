@@ -4,8 +4,8 @@
 //! sent to the compositor to save it.
 
 use serde_json::{json, Value};
-use veil_config::schema::{EditValue, Kind, SettingDef, BAR_WIDGETS, SETTINGS};
-use veil_config::{Action, Chord, ChordAction, ScreenshotKind, VeilConfig, KEYBIND_FIELDS};
+use theia_config::schema::{EditValue, Kind, SettingDef, BAR_WIDGETS, SETTINGS};
+use theia_config::{Action, Chord, ChordAction, ScreenshotKind, TheiaConfig, KEYBIND_FIELDS};
 
 /// Tabs in the order they appear. Config tabs must match a tab name used in
 /// schema.rs; system tabs (WiFi, Bluetooth, Audio) are dynamic and have no schema rows.
@@ -368,7 +368,7 @@ pub fn request(path: &str, value: Option<&EditValue>) -> Value {
 /// for the status line. `None` when it is free (or the row is not a key).
 /// Only the first bind for a key ever fires, so a silent clash makes one of
 /// the two actions dead; refusing it is kinder than saving it.
-pub fn conflict(cfg: &VeilConfig, def: &SettingDef, value: &EditValue) -> Option<String> {
+pub fn conflict(cfg: &TheiaConfig, def: &SettingDef, value: &EditValue) -> Option<String> {
     let EditValue::Str(v) = value else {
         return None;
     };
@@ -423,13 +423,13 @@ pub struct Launcher {
 }
 
 /// The configured launchers in the order they are saved and shown.
-pub fn launchers(cfg: &VeilConfig) -> Vec<Launcher> {
-    let Some(EditValue::List(items)) = veil_config::schema::current(cfg, "keybinds.apps") else {
+pub fn launchers(cfg: &TheiaConfig) -> Vec<Launcher> {
+    let Some(EditValue::List(items)) = theia_config::schema::current(cfg, "keybinds.apps") else {
         return Vec::new();
     };
     items
         .iter()
-        .filter_map(|i| veil_config::schema::split_launcher(i))
+        .filter_map(|i| theia_config::schema::split_launcher(i))
         .map(|(k, c)| Launcher {
             key: k.to_string(),
             command: c.to_string(),
@@ -438,7 +438,7 @@ pub fn launchers(cfg: &VeilConfig) -> Vec<Launcher> {
 }
 
 /// `Super+T` style label for a launcher key.
-pub fn key_label(cfg: &VeilConfig, key: &str) -> String {
+pub fn key_label(cfg: &TheiaConfig, key: &str) -> String {
     let shown = if key.eq_ignore_ascii_case("enter") {
         "Enter".to_string()
     } else {
@@ -451,17 +451,17 @@ pub fn key_label(cfg: &VeilConfig, key: &str) -> String {
 /// being edited) or one of the built-in actions. Without this, the later
 /// bind would silently take the key from the earlier.
 pub fn launcher_clash(
-    cfg: &VeilConfig,
+    cfg: &TheiaConfig,
     entries: &[Launcher],
     at: Option<usize>,
     key: &str,
 ) -> Option<String> {
-    let ch = veil_config::schema::launcher_char(key)?;
+    let ch = theia_config::schema::launcher_char(key)?;
     let label = key_label(cfg, key);
     if let Some(other) = entries
         .iter()
         .enumerate()
-        .find(|(i, l)| Some(*i) != at && veil_config::schema::launcher_char(&l.key) == Some(ch))
+        .find(|(i, l)| Some(*i) != at && theia_config::schema::launcher_char(&l.key) == Some(ch))
         .map(|(_, l)| l)
     {
         return Some(format!("{label} already launches {}", other.command));
@@ -496,7 +496,7 @@ pub const SECTIONS: [(&str, &str); 3] = [
 ];
 
 /// The widget names in section `i` (0 left, 1 center, 2 right), as the file holds them.
-pub fn section(cfg: &VeilConfig, i: usize) -> &[String] {
+pub fn section(cfg: &TheiaConfig, i: usize) -> &[String] {
     match i {
         0 => &cfg.bar.left,
         1 => &cfg.bar.center,
@@ -506,7 +506,7 @@ pub fn section(cfg: &VeilConfig, i: usize) -> &[String] {
 
 /// What a widget is, in one line: its catalogue entry, a custom widget's
 /// command, or what is wrong with the name.
-pub fn describe(cfg: &VeilConfig, name: &str) -> String {
+pub fn describe(cfg: &TheiaConfig, name: &str) -> String {
     if let Some((_, about)) = BAR_WIDGETS.iter().find(|(n, _)| *n == name) {
         return (*about).to_string();
     }
@@ -515,12 +515,12 @@ pub fn describe(cfg: &VeilConfig, name: &str) -> String {
             Some(w) => format!("Runs `{}` every {}s", w.command, w.interval),
             None => format!("No bar.widgets.custom.{c} entry"),
         },
-        None => "Not a widget Veil knows".into(),
+        None => "Not a widget Theia knows".into(),
     }
 }
 
 /// Why the bar would leave `name` out, when it would.
-pub fn problem(cfg: &VeilConfig, name: &str) -> Option<String> {
+pub fn problem(cfg: &TheiaConfig, name: &str) -> Option<String> {
     match name {
         "weather" if cfg.bar.weather.is_none() => Some(
             "Weather shows nothing until it has a location: set Weather lat and lon on the Bar tab"
@@ -546,7 +546,7 @@ pub struct Addable {
 
 /// Every widget not already on the bar: the built-ins in catalogue order,
 /// then the `custom:` ones the config defines.
-pub fn addable(cfg: &VeilConfig) -> Vec<Addable> {
+pub fn addable(cfg: &TheiaConfig) -> Vec<Addable> {
     let placed = |n: &str| (0..SECTIONS.len()).any(|i| section(cfg, i).iter().any(|p| p == n));
     BAR_WIDGETS
         .iter()
@@ -605,7 +605,7 @@ pub fn layout_request(changes: &[(usize, Vec<String>)]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use veil_config::schema::find;
+    use theia_config::schema::find;
 
     fn def(path: &str) -> &'static SettingDef {
         find(path).unwrap_or_else(|| panic!("{path}"))
@@ -849,7 +849,7 @@ mod tests {
 
     #[test]
     fn what_the_model_sends_the_host_parser_accepts() {
-        // The wire format is defined by veil-host's config_set parser; build
+        // The wire format is defined by theia-host's config_set parser; build
         // the same JSON and run it through the schema the host validates with.
         for d in SETTINGS.iter().filter(|d| !d.path.contains('*')) {
             let sample = match d.kind {
@@ -880,8 +880,8 @@ mod tests {
         }
     }
 
-    fn cfg(src: &str) -> VeilConfig {
-        veil_config::parse_config(src).expect("valid test config")
+    fn cfg(src: &str) -> TheiaConfig {
+        theia_config::parse_config(src).expect("valid test config")
     }
 
     fn l(key: &str, command: &str) -> Launcher {
@@ -947,7 +947,7 @@ mod tests {
             args,
             json!({ "set": { "keybinds.apps": ["t foot", "enter kitty -1"] } })
         );
-        assert_eq!(veil_config::wire::edits_from_args(&args).unwrap().len(), 1);
+        assert_eq!(theia_config::wire::edits_from_args(&args).unwrap().len(), 1);
     }
 
     #[test]
@@ -1072,7 +1072,7 @@ mod tests {
             .contains("bar.widgets.custom.nope"));
         let located = cfg("[bar.widgets.weather]\nlat = 1.5\nlon = 2.5\n");
         assert_eq!(problem(&located, "weather"), None);
-        assert_eq!(describe(&c, "bogus"), "Not a widget Veil knows");
+        assert_eq!(describe(&c, "bogus"), "Not a widget Theia knows");
     }
 
     #[test]
@@ -1110,10 +1110,10 @@ mod tests {
             json!({ "set": { "bar.left": ["a"], "bar.right": [] } })
         );
         let args = layout_request(&[(1, vec!["clock".into()])]);
-        let edits = veil_config::wire::edits_from_args(&args).expect("the host accepts it");
+        let edits = theia_config::wire::edits_from_args(&args).expect("the host accepts it");
         assert_eq!(edits.len(), 1);
         assert!(
-            veil_config::schema::check("bar.center", &EditValue::List(vec!["clock".into()]))
+            theia_config::schema::check("bar.center", &EditValue::List(vec!["clock".into()]))
                 .is_ok()
         );
     }

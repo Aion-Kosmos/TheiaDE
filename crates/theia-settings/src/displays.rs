@@ -11,7 +11,7 @@
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use veil_config::{DisplayConfig, ModeSpec};
+use theia_config::{DisplayConfig, ModeSpec};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mode {
@@ -530,9 +530,9 @@ mod tests {
         let mut o = two();
         o[1].step_rate(1);
         for args in [apply_args(&o), revert_args(&o, &BTreeMap::new())] {
-            let edits = veil_config::wire::edits_from_args(&args).expect("a valid config.set");
-            let out = veil_config::writer::apply_edits("", &edits).expect("writes");
-            assert!(veil_config::parse_config(&out).is_ok(), "{out}");
+            let edits = theia_config::wire::edits_from_args(&args).expect("a valid config.set");
+            let out = theia_config::writer::apply_edits("", &edits).expect("writes");
+            assert!(theia_config::parse_config(&out).is_ok(), "{out}");
         }
     }
 }
