@@ -80,6 +80,6 @@ on; the built-in bar, power menu (Super+P) and OSD are opt-in in the starter
 config (`[bar] enabled`, `[components] power`, `[osd] enabled`). Autostart
 your own bar with `autostart = ["waybar"]`.
 
-On Arch: `theia-git` (the full desktop) and `theia-bare-git` (compositor only)
+On Arch: `theia-de-bin` / `theia-de-git` (the full desktop) and `theia-de-bare-bin` / `theia-de-bare-git` (compositor only), plus `cerberus-login-bin` for the login manager
 have PKGBUILDs in `dist/aur/`. Both can be installed; each adds its own
 session entry.

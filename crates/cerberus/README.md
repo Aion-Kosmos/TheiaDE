@@ -186,7 +186,7 @@ Flow:
 Requires Rust 1.70+:
 
 ```bash
-git clone https://github.com/TheHolyVeil/veilTDC.git
+git clone https://github.com/Aion-Kosmos/TheiaDE.git
 cd theia/cerberus
 
 cargo build --release

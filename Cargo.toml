@@ -23,7 +23,7 @@ resolver = "2"
 
 [workspace.package]
 license    = "GPL-3.0-only"
-repository = "https://github.com/TheHolyVeil/veilTDC"
+repository = "https://github.com/Aion-Kosmos/TheiaDE"
 
 [workspace.dependencies]
 # No default codecs: each crate opts into exactly what it decodes. cerberus

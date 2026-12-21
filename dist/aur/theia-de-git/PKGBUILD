@@ -2,15 +2,15 @@
 #
 # Theia, the full desktop: compositor plus shell (bar, launcher, notifications,
 # OSD, settings, lock screen, polkit agent). For the compositor alone see
-# theia-bare-git; the two install side by side and show up as two sessions.
-pkgname=theia-git
+# theia-de-bare-git; the two install side by side and show up as two sessions.
+pkgname=theia-de-git
 pkgver=4.34.4.r11.gef9b4b8
 pkgrel=1
 pkgdesc='Theia Wayland compositor and desktop shell'
 arch=('x86_64')
-url='https://github.com/TheHolyVeil/veilTDC'
+url='https://github.com/Aion-Kosmos/TheiaDE'
 license=('GPL-3.0-only')
-depends=('libdrm' 'mesa' 'seatd' 'systemd-libs' 'libxkbcommon' 'expat' 'pam')
+depends=('libinput' 'libdrm' 'mesa' 'seatd' 'systemd-libs' 'libxkbcommon' 'expat' 'pam')
 makedepends=('git' 'rust' 'pkgconf')
 optdepends=(
   'xdg-desktop-portal: file choosers and screen sharing'
@@ -23,8 +23,8 @@ optdepends=(
   'ttf-jetbrains-mono-nerd: bar and shell icons'
 )
 backup=('etc/pam.d/theia-lock')
-provides=("theia=${pkgver}")
-conflicts=('theia')
+provides=("theia-de=${pkgver}")
+conflicts=('theia-de')
 source=("${pkgname}::git+${url}.git")
 sha256sums=('SKIP')
 

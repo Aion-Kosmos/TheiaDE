@@ -6,7 +6,7 @@
 
 ## About
 
-Theia is a Wayland compositor **and** the desktop around it, written from scratch in Rust: tiling window management, a status bar, launcher, notifications, volume/brightness overlay, power menu, settings app, lock screen and PolicyKit agent. One project, one config file, one theme, no assembling a desktop out of six unrelated programs.
+Theia is a Wayland compositor **and** the desktop around it, written in Rust on top of [Smithay](https://github.com/Smithay/smithay): tiling window management, a status bar, launcher, notifications, volume/brightness overlay, power menu, settings app, lock screen and PolicyKit agent. One project, one config file, one theme, no assembling a desktop out of six unrelated programs.
 
 It is built for people who like tiling window managers but don't want a weekend of gluing parts together, and who don't want a heavy desktop environment either. You get a complete, themed session after one install. Every piece beyond the compositor is optional, so you can keep what you like and swap out the rest.
 
@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/9d17f54b-a278-426c-b4b3-5cdc728420e8
 - **You opt out, not in.** Run the full desktop, switch individual components off (`lite_mode`) to use your own bar, launcher or lock screen, or run `theia-bare`, the compositor alone. Same compositor in all three.
 - **It runs places most compositors don't.** On a bare TTY it drives the GPU directly (DRM/KMS). It can also run *inside a terminal*, drawing with kitty graphics, pixel or ASCII modes, so you can use it over SSH or on a machine with no display server at all.
 - **Windows move like they mean it.** New windows grow and fade in, closing ones shrink and fade out, and everything the layout moves (splits, resizes, swaps, layout toggles) glides to its place, redirecting smoothly if you change your mind mid-move. Rounded corners, borders and shadows are configurable, and so are the speed and easing of all of it (`animation_speed`, `animation_curve`).
-- **Two ways to tile.** Dwindle (binary split) or scroll (an endless strip with no window cap), switchable on the fly. Each workspace remembers its own layout, focus and split ratios. Dialogs and fixed-size windows float on their own.
+- **Three ways to tile.** Dwindle (binary split), scroll (an endless strip with no window cap) or monocle (one window fills the screen), switchable on the fly. Individual windows can also float. Each workspace remembers its own layout, focus and split ratios. Dialogs and fixed-size windows float on their own.
 - **Made for laptops too.** Per-power-source idle, lock, suspend and lid rules, power profile switching, touchpad options (natural scroll, tap, speed, click method), per-output display modes and positions, and a settings app with WiFi, audio and battery pages.
 - **Config you can read.** One commented TOML file, hot-reloaded with `Mod + ;`, and a small config is a fine config: anything you leave out uses a built-in default.
 - **Open and hackable.** All Rust, GPL-3.0, each component its own crate. If you want to change how something works, it is a small codebase you can read.
@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/9d17f54b-a278-426c-b4b3-5cdc728420e8
 
 1. Install it and pick **Theia** in your login manager (see [Installation](#installation)).
 2. `Alt + Enter` opens a terminal, `Alt + d` opens the launcher, `Alt + b` your browser (all configurable).
-3. Open a few windows; they tile automatically. `Alt + h / j / k / l` moves focus, `Alt + w` flips between dwindle and scroll, `Alt + 1..9` switches workspace.
+3. Open a few windows; they tile automatically. `Alt + h / j / k / l` moves focus, `Alt + w` cycles dwindle, scroll and monocle (`Alt + o` jumps straight to monocle), `Alt + 1..9` switches workspace.
 4. `Alt + ,` opens Settings (WiFi, audio, battery), `Alt + y` picks a wallpaper, and `Alt + /` shows every keybind.
 5. Make it yours: edit `~/.config/theia/config.toml` and press `Alt + ;`. A complete personal config can be this short:
 
@@ -86,10 +86,10 @@ Full and bare install side by side and show up as two separate sessions in your 
 
 ```bash
 # Full desktop (installs theia-host)
-curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Aion-Kosmos/TheiaDE/main/install.sh | bash
 
 # Compositor only (installs theia-bare)
-curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | FLAVOR=bare bash
+curl -fsSL https://raw.githubusercontent.com/Aion-Kosmos/TheiaDE/main/install.sh | FLAVOR=bare bash
 ```
 
 `wget -qO- ... | bash` works too. It detects x86_64 / aarch64, downloads the release binary, **verifies it against the release's `SHA256SUMS`**, and optionally installs the login-manager session, the portals config, and a starter `config.toml`.
@@ -109,7 +109,18 @@ Each release also ships raw binaries, `.tar.gz` files, `config.toml`, and `.deb`
 
 ### Arch / CachyOS (AUR)
 
-AUR packages (`theia-git`, `theia-bare-git`) are coming once they've been tested. Until then the PKGBUILDs are in [`dist/aur/`](dist/aur) if you want to build them yourself with `makepkg -si`.
+| Package | What |
+|---|---|
+| `theia-de-bin` | full desktop, prebuilt release binary |
+| `theia-de-bare-bin` | compositor only, prebuilt |
+| `cerberus-login-bin` | the Cerberus login manager, prebuilt (not enabled for you) |
+| `theia-de-git`, `theia-de-bare-git` | the same, built from source |
+
+```bash
+yay -S theia-de-bin        # or paru, or: git clone the AUR repo and makepkg -si
+```
+
+The packages are named `theia-de-*` because `theia` and `theia-bin` already belong to the unrelated Eclipse Theia IDE on the AUR. The PKGBUILDs also live in [`dist/aur/`](dist/aur).
 
 ### From source
 
@@ -128,7 +139,7 @@ cd dist && sudo ./install-bare.sh           # bare session
 `cerberus` is a graphical TTY login manager for Theia: PAM authentication, session selection, avatar and wallpaper support, DRM/KMS output. It is optional; any Wayland-aware display manager can start the Theia session.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/crates/cerberus/dist/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Aion-Kosmos/TheiaDE/main/crates/cerberus/dist/install.sh | sudo bash
 sudo systemctl disable getty@tty1.service
 sudo systemctl enable cerberus.service
 sudo reboot
@@ -185,7 +196,8 @@ Every key in the first table is remappable under `[keybinds]`.
 | Focus left / right / up / down | `Mod + h / l / k / j` | `focus_*` |
 | Swap with neighbour | `Mod + s` | `swap` |
 | Rotate split axis | `Mod + r` | `rotate` |
-| Toggle layout (dwindle / scroll) | `Mod + w` | `toggle_layout` |
+| Cycle layout (dwindle / scroll / monocle) | `Mod + w` | `toggle_layout` |
+| Toggle monocle | `Mod + o` | `monocle` |
 | Grow / shrink primary pane | `Mod + =` / `Mod + -` | `resize_grow` / `resize_shrink` |
 | Fullscreen (covers the bar) | `Mod + g` | `fullscreen` |
 | Fake fullscreen (keeps the bar) | `Mod + f` | `fake_fullscreen` |
@@ -303,7 +315,7 @@ Theia's own parts are separate crates, so each can be replaced or left out.
 ## Project structure
 
 ```text
-veilTDC/
+TheiaDE/
 ├── Cargo.toml  Cargo.lock  config.toml  install.sh
 ├── dist/             # session files, portals confs, install scripts, AUR PKGBUILDs, build-deb.sh
 ├── .github/          # CI: test, clippy, release, cerberus-release

@@ -2,16 +2,16 @@
 #
 # theia-bare: the Theia compositor without the shell, for people who bring their
 # own bar, notifications and lock screen (waybar, mako, hyprlock, ...) or run
-# DankMaterialShell. Same code as theia-git, built without the `shell` feature:
-# a smaller binary and no PAM dependency. Installs side by side with theia-git.
-pkgname=theia-bare-git
+# DankMaterialShell. Same code as theia-de-git, built without the `shell` feature:
+# a smaller binary and no PAM dependency. Installs side by side with theia-de-git.
+pkgname=theia-de-bare-git
 pkgver=4.34.4.r11.gef9b4b8
 pkgrel=1
 pkgdesc='Theia Wayland compositor, no shell (bring your own bar)'
 arch=('x86_64')
-url='https://github.com/TheHolyVeil/veilTDC'
+url='https://github.com/Aion-Kosmos/TheiaDE'
 license=('GPL-3.0-only')
-depends=('libdrm' 'mesa' 'seatd' 'systemd-libs' 'libxkbcommon' 'expat')
+depends=('libinput' 'libdrm' 'mesa' 'seatd' 'systemd-libs' 'libxkbcommon' 'expat')
 makedepends=('git' 'rust' 'pkgconf')
 optdepends=(
   'xdg-desktop-portal: file choosers and screen sharing'
@@ -25,8 +25,8 @@ optdepends=(
   'mako: notifications'
   'hyprlock: a lock screen (any ext-session-lock locker works)'
 )
-provides=("theia-bare=${pkgver}")
-conflicts=('theia-bare')
+provides=("theia-de-bare=${pkgver}")
+conflicts=('theia-de-bare')
 source=("${pkgname}::git+${url}.git")
 sha256sums=('SKIP')
 

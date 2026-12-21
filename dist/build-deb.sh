@@ -61,7 +61,7 @@ install -Dm644 "$root/TRADEMARK.md" "$doc/TRADEMARK.md"
 cat > "$work/copyright" <<'EOF'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Theia
-Source: https://github.com/TheHolyVeil/veilTDC
+Source: https://github.com/Aion-Kosmos/TheiaDE
 
 Files: *
 Copyright: 2026 viewerofall
@@ -95,7 +95,7 @@ size=$(du -sk "$pkg" | cut -f1)
   echo "Architecture: $arch"
   echo "Installed-Size: $size"
   echo "Maintainer: ${GITHUB_ACTOR:-viewerofall} <${GITHUB_ACTOR:-viewerofall}@users.noreply.github.com>"
-  echo "Homepage: https://github.com/TheHolyVeil/veilTDC"
+  echo "Homepage: https://github.com/Aion-Kosmos/TheiaDE"
   echo "Depends: $shlibs"
   echo "Recommends: xdg-desktop-portal, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, pipewire, wireplumber, polkitd"
   echo "Suggests: xwayland, fonts-jetbrains-mono"

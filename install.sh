@@ -3,8 +3,8 @@
 # checksum, and optionally installs the login-manager session.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/TheHolyVeil/veilTDC/main/install.sh | FLAVOR=bare bash
+#   curl -fsSL https://raw.githubusercontent.com/Aion-Kosmos/TheiaDE/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Aion-Kosmos/TheiaDE/main/install.sh | FLAVOR=bare bash
 #
 # Options (env vars):
 #   FLAVOR            — "full" (default: compositor + shell, installs theia-host)
@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-REPO="TheHolyVeil/veilTDC"
+REPO="Aion-Kosmos/TheiaDE"
 FLAVOR="${FLAVOR:-full}"
 INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
 VERSION="${VERSION:-}"

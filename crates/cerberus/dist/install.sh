@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="${REPO:-TheHolyVeil/veilTDC}"
+REPO="${REPO:-Aion-Kosmos/TheiaDE}"
 VERSION="${VERSION:-latest}"
 
 if [ "$(id -u)" -ne 0 ]; then
