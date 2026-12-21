@@ -158,7 +158,7 @@ reply=""
 if [ -t 0 ]; then
   read -r -p "Install Theia into your login manager (Wayland desktop session)? [y/N] " reply
 elif [ -e /dev/tty ]; then
-  read -r -p "Install Theia into your login manager (Wayland desktop session)? [y/N] " reply < /dev/tty 2>/dev/null || true
+  read -r -p "Install Theia into your login manager (Wayland desktop session)? [y/N] " reply < /dev/tty || true
 fi
 
 case "$reply" in

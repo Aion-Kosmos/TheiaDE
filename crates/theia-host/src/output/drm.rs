@@ -1061,6 +1061,7 @@ impl DrmOutput {
                 eprintln!("[theia-host] seat dispatch failed (further errors suppressed): {e}");
             }
         }
+        self.seat.serve_devices();
         if let Some(vt) = crate::seat::take_pending_vt() {
             if let Err(e) = self.seat.switch_session(vt) {
                 eprintln!("[theia-host] VT switch to {vt} failed: {e}");

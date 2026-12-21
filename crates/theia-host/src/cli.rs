@@ -351,14 +351,15 @@ pub fn run_cli() -> std::io::Result<()> {
             vcfg.touchpad.pointer_speed,
         );
         input_backend::set_click_method(&vcfg.touchpad.click_method);
-        let backend = input_backend::detect();
         let ctx = InputCtx {
             tx: host.input_sender(),
             running: running.clone(),
             host_stop: host.stop_flag(),
             geom: geom.clone(),
         };
-        std::thread::spawn(move || backend.run(ctx));
+        // Detect inside the thread: opening devices can wait on the frame loop
+        // below to serve them through libseat.
+        std::thread::spawn(move || input_backend::detect().run(ctx));
     }
 
     // ── Create output backend (auto-detect terminal vs DRM/KMS) ────────────────

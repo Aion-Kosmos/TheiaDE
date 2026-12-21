@@ -46,8 +46,9 @@ use input::event::tablet_tool::{ProximityState, TabletToolEvent, TabletToolEvent
 use input::event::touch::{TouchEvent, TouchEventPosition, TouchEventSlot};
 use input::event::{Event, EventTrait};
 use input::{ClickMethod, Device, DeviceCapability, Libinput, LibinputInterface};
+use std::collections::HashMap;
 use std::fs::OpenOptions;
-use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -178,28 +179,44 @@ fn configure(dev: &mut Device, cfg: &Cfg) {
 
 // --- device access ----------------------------------------------------------
 
-/// Opens `/dev/input/event*` directly, like the evdev backend did.
-struct Iface;
+/// Opens `/dev/input/event*` directly, falling back to the seat when denied.
+/// Maps each seat-opened fd to its broker id so it can be released.
+#[derive(Default)]
+struct Iface {
+    seat_fds: HashMap<RawFd, u64>,
+}
 
 impl LibinputInterface for Iface {
     fn open_restricted(&mut self, path: &Path, flags: i32) -> Result<OwnedFd, i32> {
         let acc = flags & libc::O_ACCMODE;
-        OpenOptions::new()
+        let direct = OpenOptions::new()
             .custom_flags(flags)
             .read(acc == libc::O_RDONLY || acc == libc::O_RDWR)
             .write(acc == libc::O_WRONLY || acc == libc::O_RDWR)
             .open(path)
             .map(OwnedFd::from)
-            .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))
+            .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO));
+        match direct {
+            Err(libc::EACCES | libc::EPERM) => {
+                let (id, fd) = crate::seat::request_device(path)?;
+                self.seat_fds.insert(fd.as_raw_fd(), id);
+                Ok(fd)
+            }
+            other => other,
+        }
     }
 
     fn close_restricted(&mut self, fd: OwnedFd) {
+        let id = self.seat_fds.remove(&fd.as_raw_fd());
         drop(fd);
+        if let Some(id) = id {
+            crate::seat::release_device(id);
+        }
     }
 }
 
 fn new_context() -> std::io::Result<Libinput> {
-    let mut li = Libinput::new_with_udev(Iface);
+    let mut li = Libinput::new_with_udev(Iface::default());
     li.udev_assign_seat("seat0")
         .map_err(|()| std::io::Error::other("libinput: cannot assign seat0"))?;
     Ok(li)
@@ -223,7 +240,7 @@ impl LibinputInput {
         if devices == 0 {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                "libinput sees no input devices (permissions? is your user in the 'input' group?)",
+                "libinput sees no input devices (seat denied access? check for a logind or seatd session)",
             ));
         }
         eprintln!("[theia-host] libinput: {devices} device(s) on seat0");
